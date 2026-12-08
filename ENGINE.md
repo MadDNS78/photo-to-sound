@@ -1,0 +1,60 @@
+# SoundScape / Engine 001
+
+## Non-negotiable boundary
+Image geometry supplies the signal. Mood supplies timbre and processing. No semantic recognition, AI-generated unrelated melody, random placeholder waveforms, or mandatory mirror photos. Geometry must be inspectable and reproducible. A photo is not an acoustic recording; the mapping is an authored sonification.
+
+## Architecture proposal
+Browser-only TypeScript/JavaScript, Canvas/ImageBitmap for raster processing, native Web Audio API for sound, SVG/Canvas for traces, IndexedDB for persistence. Select the simplest maintainable stack after inspecting repository. No third-party sound libraries, soundfonts or backend required. Keep pure geometry and PCM functions testable outside UI.
+
+## Extraction pipeline (candidate, to validate)
+1. Decode supported image with orientation handled; maintain original for display/export. Resize analysis copy to bounded resolution (e.g. 1024px max dimension, adjustable).
+2. Compute luminance and local gradients (e.g. Sobel); optional denoising. Color edges may contribute to geometry if useful, not instrument selection.
+3. Find coherent contour candidates across columns, favor strong gradients, continuity, horizontal coverage and selected region. A dynamic-programming path with smoothness penalty is one candidate, not an approved final algorithm. Avoid assuming brightest sky or horizontal horizon.
+4. Store actual path coordinates and confidence/coverage. Handle gaps explicitly (interpolate short gaps only, flag large gaps). Show source overlay before playback. Offer user crop/region, candidate selection or reference axis when useful. Manual tracing is an optional recovery experiment, not yet a fixed scope item.
+5. Resample geometry to a consistent array, preserve both raw and processed values. Define reference axis (default mean/center as appropriate), convert y orientation consistently, remove DC for audio as needed, smooth gently, normalize with near-flat guard. Avoid division by zero. No forced mirror symmetry.
+
+Interpretation working modes: Contour (coherent path), Horizon/reference axis (same or selected path measured relative to user axis), Fragment (local region). These are extraction controls, not three mandatory separate algorithms. Axis offsets may disappear after DC removal; do not promise audible effects when mathematically absent. Complex textures, vertical-only shapes and low-contrast images can be ambiguous. Show low confidence and allow adjustment; never fabricate success.
+
+## Audio experiment
+A landscape scanned once over 5–10 seconds as direct PCM is often mostly subaudible. Do not mistake a slow contour for a naturally audible audio waveform. Test three explicit mappings:
+- Raw/wavetable: treat centered resampled geometry as one periodic waveform, repeat at audible pitch (initial test 110–220 Hz); handle endpoint discontinuity and band-limit harmonics to avoid aliasing. Distinguish a repeated cycle from a one-pass scan.
+- Frequency mapping: scan contour over duration, map normalized height into a bounded frequency range, integrate oscillator phase continuously. Geometric differences determine pitch movement, no generated note progression.
+- Amplitude mapping: scan geometry as envelope for an audible carrier, with bounded gain and short ramps. Mapping is indirect but tied to real geometry.
+
+Begin with known sine/triangle/step/flat paths and evaluate which mapping is pleasant and distinguishable. Use a sensible default only after tests; expose experiments in dev lab. Raw/Pure should be available as a minimally processed interpretation. Duration, pitch range and smoothing are implementation tuning, not approved product commitments. Use gentle gain ramps, headroom, safe default volume, limiter/compressor if necessary, no abrupt clicks. Avoid ultrasonic/DC output and nonfinite samples. Start AudioContext from user gesture; handle suspension, interruption and stop/cleanup. Stereo optional later unless validated without invented channel data.
+
+## Mood engine
+Mood suggestion may derive from global luminance, contrast, saturation, color temperature and edge density. These statistics only affect mood recommendation, not substitute for the geometric signal. No scene/object classification. Initial rules deterministic, transparent, overridable; do not imply emotion recognition. Presets below are hypotheses to audition, not finalized DSP values:
+| Mood | Candidate treatment |
+|---|---|
+| Still | softer filter, slow envelope, gentle space |
+| Depth | lower register, darker filter, resonance kept safe |
+| Warmth | gentle harmonic color and rounded transients |
+| Raw | less smoothing/processing, controlled peaks |
+| Drift | spacious tails or slower scan |
+| Pure | minimal treatment, source mapping exposed |
+
+Apply only controlled processing of the source-derived signal; effects may add harmonics but no unrelated melody or accompaniment. Persist selected mood and parameter/engine versions for reproducibility. Use the same render path for playback/export when feasible (OfflineAudioContext or deterministic PCM renderer). WAV PCM export is the baseline; test audiovisual export separately.
+
+## Validation and release gates
+- Unit tests for coordinate conversion, contour tracking on synthetic silhouettes, interpolation, normalization, flat inputs, deterministic output, duration, finite samples, clipping and mapping differences.
+- Fixture photos: mountain ridge, treeline, rocks, mirror lake, low contrast and ambiguous non-nature image. Use authorized assets. Inspect overlays against actual pixels; test that input changes alter output.
+- Browser tests: desktop and mobile, user gesture audio, interruption, loop/stop, memory, crop, persistence reload, denied camera permissions, share/download fallback and installed/offline behavior. Verify rather than assume iOS support.
+- Human listening: compare shapes under same mood and same shape under different moods. Assess distinguishability, pleasantness, harshness, latency. Record limitations and tuning decisions.
+- Performance: bound input resolution and processing, dispose old buffers/object URLs; use a worker if measured UI blocking warrants it.
+
+No deployment claim until actual build/test/host verification. Algorithms, defaults and browser support remain unvalidated at specification stage.
+
+## Build 001 production renderers
+
+Engine 2 renders new frequency-mapped moments with a softer contour-to-pitch glide, lightly detuned partials, a low register, and damped reflections. Still, Depth, Warmth, Raw, and Drift vary register, brightness, and room. Pure and the Signal Lab retain the direct mappings. A saved moment uses its stored engine version for playback and export. A newly saved mood variation uses Engine 2. Playback and exports consume the same deterministic PCM, with the original mood durations and mono 44.1 kHz WAV format.
+
+Engine 3 uses seven CC0 recordings of upright piano, concert harp, and bowed and plucked cello. In the five arranged moods, the strongest contour changes in each span set the timing and dynamics of individual notes. Contour height selects pitches within a shared scale, and turning points can add a quieter response from a second instrument. Notes retain their own attacks and decays. There are no stock loops or accompaniment tracks. The mood selects the instrumentation, register, density, and room reflections. Pure and the lab still use their direct mappings, and earlier saved moments still use their stored engine version. [Instrument recordings and credits](web/assets/INSTRUMENTS.md)
+
+Engine 4 adds a soft-knee compressor, early room reflections, and a damped hall to the recorded instrument arrangements. The compressor acts before reflections so the tail can decay naturally. Each mood has its own room and hall levels and adds 1.2–2.2 seconds to the existing phrase for the decay. These effects render into the same PCM used for playback, loops, WAV, and video export. Pure and saved versions 1–3 retain their original rendering.
+
+Engine 5 gives the instrument scan 55% more time, uses two more contour landmarks per arrangement, and varies the timing of the responding instrument with contour movement. Two short modulated delays give the recorded instruments a light chorus before the longer hall decay. The visual playhead uses the lead notes’ contour positions and their scheduled times. It rests at the end during the decay. Pure and saved versions 1–4 retain their original rendering.
+
+Engine 6 gives each recorded instrument its own attack, release, brightness and gain. Descending contours and the strongest interior gesture bring the answering voice forward. Turning points and steep rises also trigger responses, while calmer contours remain sparse. The bus compressor leaves more headroom for differences in presence. The note timeline, total duration, chorus and reverb still match the Engine 5 arrangement. Pure and saved versions 1–5 retain their original rendering.
+
+Engine 7 adds recorded solo contrabass and two additional cello articulations to Still, Depth, Warmth, and Drift. Low notes come from the same contour-derived pitches and are placed at the opening and selected bends and accents. Strong changes can trigger a short spiccato stroke. Longer cello phrases use alternating recorded bows with a varied onset and swell. Raw and Pure render as before, and Engine 1–6 saved audio remains reproducible.

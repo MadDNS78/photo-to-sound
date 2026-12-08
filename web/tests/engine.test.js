@@ -1,0 +1,137 @@
+import { readFile } from 'node:fs/promises';
+import { compress, renderOrchestra } from '../src/orchestra.js';
+import { loadInstruments } from '../src/instruments.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ENGINE_VERSION, contourTimeline, durationFor, extract, interpolateGaps, normalize, positionAt, render, wav, MOODS, SAMPLE_RATE } from '../src/engine.js';
+import { fixture } from '../src/fixtures.js';
+
+test('tracks a continuous silhouette in source coordinates', () => {
+  const width = 128, height = 80;
+  const ridge = x => 32 + Math.round(14 * Math.sin(x / 16));
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const index = (y * width + x) * 4;
+      data.fill(y < ridge(x) ? 225 : 30, index, index + 3);
+      data[index + 3] = 255;
+    }
+  }
+  const result = extract({ data, width, height });
+  assert.ok(result.confidence > 0.95);
+  for (const [x, y] of result.segment) assert.ok(Math.abs(y * height - ridge(Math.floor(x * width))) <= 1.5);
+  assert.ok(result.samples[40] < result.samples[103]);
+  data.fill(128);
+  assert.equal(extract({ data, width, height }).samples, null);
+});
+
+test('interpolates short gaps and leaves unsupported spans open', () => {
+  assert.deepEqual(interpolateGaps([0, 9, 2, 8, 8, 8, 6], [1, 0, 1, 0, 0, 0, 1], 2), [0, 1, 2, null, null, null, 6]);
+  assert.ok(normalize([0.4, 0.40001, 0.4]).every(value => value === 0));
+});
+
+test('three mappings are reproducible, distinct, bounded and ramped', async () => {
+  const tones = [];
+  for (const mapping of ['frequency', 'amplitude', 'wavetable']) {
+    const reference = render(normalize(fixture('sine')), 'Pure', mapping);
+    assert.deepEqual(reference, render(normalize(fixture('sine')), 'Pure', mapping));
+    for (const name of ['triangle', 'step', 'flat']) assert.notDeepEqual(reference, render(normalize(fixture(name)), 'Pure', mapping));
+    assert.equal(reference.length, MOODS.Pure.duration * SAMPLE_RATE);
+    assert.ok(reference.every(value => Number.isFinite(value) && Math.abs(value) < 0.35));
+    assert.ok(reference[0] === 0 && reference.at(-1) === 0);
+    tones.push(reference);
+  }
+  assert.notDeepEqual(tones[0], tones[1]);
+  assert.notDeepEqual(tones[1], tones[2]);
+  const file = await wav(tones[0]).arrayBuffer();
+  const header = new DataView(file);
+  assert.equal(header.getUint32(0), 0x52494646);
+  assert.equal(header.getUint32(24, true), SAMPLE_RATE);
+  assert.equal(file.byteLength, 44 + tones[0].length * 2);
+});
+
+test('cinematic moods remain contour-driven and preserve Pure and legacy rendering', () => {
+  const sine = normalize(fixture('sine'));
+  const triangle = normalize(fixture('triangle'));
+  const power = signal => signal.reduce((sum, value) => sum + value ** 2, 0) / signal.length;
+  for (const mood of Object.keys(MOODS).filter(name => name !== 'Pure')) {
+    const audio = render(sine, mood, 'frequency', SAMPLE_RATE, 2);
+    assert.equal(audio.length, MOODS[mood].duration * SAMPLE_RATE);
+    assert.ok(audio.every(value => Number.isFinite(value) && Math.abs(value) <= 0.32));
+    assert.ok(audio[0] === 0 && audio.at(-1) === 0);
+    assert.ok(power(audio) > 0.0007);
+    assert.ok(power(audio.subarray(0, 4410)) < power(audio.subarray(44100, 48510)));
+    assert.notDeepEqual(audio, render(triangle, mood, 'frequency', SAMPLE_RATE, 2));
+    assert.notDeepEqual(audio, render(sine, mood, 'frequency', SAMPLE_RATE, 1));
+  }
+  assert.deepEqual(render(sine, 'Drift', 'frequency', SAMPLE_RATE, 2), render(sine, 'Drift', 'frequency', SAMPLE_RATE, 2));
+  for (const mapping of ['frequency', 'amplitude', 'wavetable']) {
+    assert.deepEqual(render(sine, 'Pure', mapping, SAMPLE_RATE, ENGINE_VERSION),
+      render(sine, 'Pure', mapping, SAMPLE_RATE, 1));
+  }
+});
+
+test('sampled instruments follow the contour and retain natural phrases across moods', async () => {
+  const bank = await loadInstruments(async name => {
+    const bytes = await readFile(new URL('../assets/' + name + '.wav', import.meta.url));
+    return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  });
+  const sine = normalize(fixture('sine'));
+  const step = normalize(fixture('step'));
+  const signals = [];
+  const mutedBass = { ...bank, bass: bank.bass.map(take => ({ ...take, pcm: new Float32Array(take.pcm.length) })) };
+  for (const mood of Object.keys(MOODS)) {
+    if (mood === 'Pure') continue;
+    const run = contour => render(contour, mood, 'frequency', SAMPLE_RATE, ENGINE_VERSION, bank);
+    const signal = run(sine);
+    assert.equal(signal.length, Math.round(SAMPLE_RATE * durationFor(mood, 'frequency', ENGINE_VERSION)));
+    const previous = render(sine, mood, 'frequency', SAMPLE_RATE, 3, bank);
+    assert.equal(previous.length, MOODS[mood].duration * SAMPLE_RATE);
+    assert.notDeepEqual(signal.slice(0, previous.length), previous);
+    assert.ok(signal.subarray(previous.length).some(sample => Math.abs(sample) > 0.0001));
+    assert.ok(signal.every(sample => Number.isFinite(sample) && Math.abs(sample) < 0.48));
+    assert.ok(signal[0] === 0 && signal.at(-1) === 0);
+    const power = signal.reduce((sum, value) => sum + value ** 2, 0) / signal.length;
+    assert.ok(power > 0.0004, mood + ' should have audible sample energy');
+    assert.deepEqual(run(sine), signal);
+    assert.notDeepEqual(run(step), signal);
+    const previousMix = render(sine, mood, 'frequency', SAMPLE_RATE, 6, bank);
+    if (mood === 'Raw') assert.deepEqual(signal, previousMix);
+    else {
+      assert.notDeepEqual(signal, previousMix);
+      assert.notDeepEqual(signal, render(sine, mood, 'frequency', SAMPLE_RATE, ENGINE_VERSION, mutedBass));
+    }
+    signals.push(signal);
+  }
+  assert.notDeepEqual(signals[1], signals[2]);
+  assert.notDeepEqual(signals[2], signals[3]);
+});
+
+test('the room arrives early, the hall decays, and compression checks loud sustained peaks', () => {
+  const impulse = new Float32Array(22050 / 2);
+  impulse[0] = 0.5;
+  const result = renderOrchestra(impulse, 'Drift', 22050);
+  const windowPeak = (a, b) => result.subarray(a * 22050, b * 22050).reduce((max, value) => Math.max(max, Math.abs(value)), 0);
+  assert.ok(windowPeak(0.01, 0.048) > 0.04);
+  assert.ok(windowPeak(0.12, 0.65) > 0.007);
+  assert.ok(windowPeak(1.3, 2.2) < windowPeak(0.12, 0.65) * 0.1);
+  assert.ok(result.at(-1) === 0);
+  assert.ok(renderOrchestra(new Float32Array(100), 'Raw', 22050).every(value => value === 0));
+
+  const level = peak => compress(Float32Array.from({ length: 22050 }, (_, i) => peak * Math.sin(i / 10)), 22050);
+  const outputPeak = values => values.subarray(11025).reduce((max, value) => Math.max(max, Math.abs(value)), 0);
+  assert.ok(outputPeak(level(0.03)) > 0.04);
+  assert.ok(outputPeak(level(0.75)) < 0.62);
+});
+
+test('playback reaches the extracted note positions and rests at the end during reverb', () => {
+  const shape = normalize(fixture('triangle'));
+  const scan = contourTimeline(shape, 'Drift', 'frequency', ENGINE_VERSION);
+  assert.equal(positionAt(scan, 0), 0);
+  for (const point of scan) assert.equal(positionAt(scan, point.time), point.position);
+  assert.ok(scan.every((point, i) => i === 0 || point.time > scan[i - 1].time && point.position > scan[i - 1].position));
+  assert.ok(scan.at(-1).time < durationFor('Drift', 'frequency', ENGINE_VERSION));
+  assert.equal(positionAt(scan, durationFor('Drift', 'frequency', ENGINE_VERSION)), 1);
+  assert.equal(positionAt(contourTimeline(shape, 'Pure', 'frequency', ENGINE_VERSION), 3), 0.5);
+  assert.deepEqual(contourTimeline(shape, 'Pure', 'wavetable', ENGINE_VERSION), []);
+});

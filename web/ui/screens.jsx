@@ -1,0 +1,185 @@
+import { Fragment } from 'react';
+import { CacheProvider } from '@emotion/react';
+import createCache from '@emotion/cache';
+import createEmotionServer from '@emotion/server/create-instance';
+import { renderToString } from 'react-dom/server';
+import { GlobalStyles, ThemeProvider } from '@mui/material';
+import { GlassButton, GlassIconButton, GlassInput, GlassSelect, GlassSurface, PlaybackProgress, PlaybackSlider, RegionSlider, theme, variables } from './theme.js';
+
+function PhotoIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 4-4 5 5M15 8h.1"/></svg>;
+}
+
+function App() {
+  return <Fragment>
+  <header className="masthead">
+    <a className="wordmark" href="#capture">
+      <svg viewBox="0 0 34 24" width="34" height="24" aria-hidden="true">
+        <path d="M2 11v2m5-5v8m5-12v16m5-19v22m5-17v12m5-9v6m5-4v2"/>
+      </svg>
+      SoundScape.
+    </a>
+    <nav aria-label="Main"><a href="#capture" id="nav-capture">Capture</a><a href="#collection" id="nav-collection">Collection</a></nav>
+  </header>
+  <main>
+    <p id="notice" className="status-note" role="status" hidden></p>
+    <section id="capture" aria-labelledby="capture-title">
+      <figure className="brand-photo">
+        <img src="./assets/lake-reference.png" alt="Mountain ridges reflected in a lake at dawn with illustrative lines" width="1536" height="480" fetchPriority="high" />
+      </figure>
+      <div className="hero-copy">
+        <h1 id="capture-title" tabIndex="-1">Turn a moment<br /> into sound.</h1>
+        <div className="actions">
+          <GlassButton type="button" variant="contained" data-pick="import">Import a photo</GlassButton>
+          <GlassButton type="button" data-pick="camera">Use camera</GlassButton>
+        </div>
+      </div>
+    </section>
+    <section id="moment" aria-labelledby="moment-title" hidden>
+      <div className="moment-stage">
+        <div className="moment-heading">
+          <p className="hero-kicker">Image <span>→</span> Contour <span>→</span> Sound</p>
+          <h1 id="moment-title" tabIndex="-1"></h1>
+          <GlassButton type="button" className="import-action" data-pick="import"><PhotoIcon />Import a photo</GlassButton>
+        </div>
+        <div className="photo">
+          <img id="photo" alt="Photo used for this SoundScape" />
+          <svg id="photo-wave" preserveAspectRatio="none" aria-hidden="true" hidden>
+            <defs>
+              <clipPath id="played-wave-clip"><rect id="played-wave-window" width="0" /></clipPath>
+            </defs>
+            <g id="contour-amplitude" />
+            <use href="#contour-amplitude" clipPath="url(#played-wave-clip)" />
+          </svg>
+          <canvas id="trace" role="img" aria-label="Extracted contour over the source photo"></canvas>
+          <canvas id="trace-playback" aria-hidden="true"></canvas>
+        </div>
+        <GlassSurface className="player-panel">
+          <div className="transport">
+            <GlassIconButton id="play" type="button" variant="contained" aria-label="Play" title="Play">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path className="play-symbol" d="m9 5 11 7-11 7z" />
+                <path className="pause-symbol" d="M9 5v14m6-14v14" />
+              </svg>
+            </GlassIconButton>
+            <svg id="audio-wave" viewBox="0 0 640 128" preserveAspectRatio="none" role="img" aria-label="Amplitude of the rendered audio" hidden>
+              <g id="rendered-amplitude" />
+            </svg>
+            <GlassButton id="loop" type="button" aria-label="Loop" aria-pressed="false" title="Loop">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15m-14 16-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3" /></svg>Loop
+            </GlassButton>
+          </div>
+          <div className="timing">
+
+            <PlaybackSlider id="progress" type="range" min="0" max="1" step="0.01" defaultValue="0" aria-label="Playback position" disabled />
+            <span aria-hidden="true"><span id="elapsed">0:00</span> / <span id="total">0:00</span></span>
+          </div>
+          <p id="audio-status" className="status-note" role="status" hidden></p>
+          <div className="player-options">
+            <div className="mood">
+              <label htmlFor="mood">Mood</label>
+              <GlassSelect id="mood" label="Mood"><option>Still</option><option>Depth</option><option>Warmth</option><option>Raw</option><option>Drift</option><option>Pure</option></GlassSelect>
+              <p id="suggested" hidden></p>
+            </div>
+            <div className="actions player-actions">
+              <GlassButton id="save" type="button" aria-label="Save" title="Save">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path className="bookmark" d="M6 4h12v16l-6-4-6 4z" /><path className="saved-mark" d="m6 12 4 4 8-8" /></svg><span id="save-label">Save</span>
+              </GlassButton>
+              <GlassButton id="share" type="button" aria-label="Share" title="Share">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M7 10H4v10h16V10h-3" /></svg>Share
+              </GlassButton>
+            </div>
+          </div>
+          <details id="interpretation" className="interpretation" open>
+            <summary>Image interpretation</summary>
+            <div className="trace-options">
+              <label><input id="overlay" type="checkbox" defaultChecked /> Extracted contour</label>
+              <svg id="contour-wave" viewBox="0 0 640 128" preserveAspectRatio="none" role="img" aria-label="Extracted contour profile" hidden></svg>
+              <GlassButton id="correct" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>Adjust Region</GlassButton>
+            </div>
+            <form id="region-form" hidden>
+              <fieldset>
+                <legend>Analysis region</legend>
+                <p>Move the four edges to isolate a shape, then analyze the region.</p>
+                <div className="region-controls">
+                  <label>Left <RegionSlider name="left" type="range" min="0" max="90" defaultValue="0" /></label>
+                  <label>Top <RegionSlider name="top" type="range" min="0" max="90" defaultValue="0" /></label>
+                  <label>Right <RegionSlider name="right" type="range" min="10" max="100" defaultValue="100" /></label>
+                  <label>Bottom <RegionSlider name="bottom" type="range" min="10" max="100" defaultValue="100" /></label>
+                </div>
+                <div className="actions"><GlassButton type="submit" variant="contained">Analyze region</GlassButton><GlassButton type="button" id="reset-region">Use full photo</GlassButton><GlassButton type="button" id="cancel-region">Cancel</GlassButton></div>
+              </fieldset>
+            </form>
+          </details>
+        </GlassSurface>
+      </div>
+      <div className="moment-details">
+        <p id="confidence" className="status-note" role="status" hidden></p>
+        <form id="rename-form" hidden>
+          <label htmlFor="title">Title</label>
+          <div className="actions"><GlassInput id="title" maxLength="80" required /><GlassButton type="submit">Rename</GlassButton></div>
+        </form>
+        <GlassButton type="button" id="delete" hidden>Delete moment</GlassButton>
+      </div>
+    </section>
+    <section id="collection" aria-labelledby="collection-title" hidden>
+      <h1 id="collection-title" tabIndex="-1">Your collection</h1>
+      <p>Moments are saved in this browser. Export the ones you want to keep.</p>
+      <GlassSurface id="empty" hidden><p>Your collection is empty.</p><GlassButton variant="contained" href="#capture">Capture a moment</GlassButton></GlassSurface>
+      <ul id="moments" className="collection-grid"></ul>
+    </section>
+    <input id="import" type="file" accept="image/*" hidden />
+    <input id="camera" type="file" accept="image/*" capture="environment" hidden />
+  </main>
+  <GlassSurface as="dialog" id="share-dialog" aria-labelledby="share-title">
+    <h2 id="share-title">Share moment</h2>
+    <p id="share-note"></p>
+    <div className="actions">
+      <GlassButton id="export-audio" type="button">Audio · WAV</GlassButton>
+      <GlassButton id="export-photo" type="button">Photo and contour · PNG</GlassButton>
+      <GlassButton id="export-video" type="button">Create video</GlassButton>
+    </div>
+    <div id="export-ready" className="actions" hidden><GlassButton type="button" id="native-share">Share file</GlassButton><GlassButton type="button" id="download">Download</GlassButton></div>
+    <p id="export-status" role="status"></p>
+    <form method="dialog"><GlassButton type="submit">Close</GlassButton></form>
+  </GlassSurface>
+  <GlassSurface as="dialog" id="delete-dialog" aria-labelledby="delete-title">
+    <h2 id="delete-title">Delete this moment?</h2>
+    <p>It will be removed from this browser’s collection.</p>
+    <form method="dialog" className="actions"><GlassButton type="submit" value="cancel" autoFocus>Cancel</GlassButton><GlassButton type="submit" value="delete">Delete moment</GlassButton></form>
+  </GlassSurface>
+  </Fragment>;
+}
+
+function Lab() {
+  return (
+<main className="lab"><GlassSurface className="lab-panel">
+<h1>Signal Lab</h1>
+<p>Compare three mappings of known geometric contours. Wavetable repeats one cycle. Frequency and amplitude scan the contour once.</p>
+<label>Contour <GlassSelect id="fixture"><option>sine</option><option>triangle</option><option>step</option><option>flat</option></GlassSelect></label>
+<label>Mapping <GlassSelect id="mapping"><option>frequency</option><option>wavetable</option><option>amplitude</option></GlassSelect></label>
+<h2>Geometry</h2><canvas id="geometry" width="600" height="100" role="img" aria-label="Synthetic test contour"></canvas>
+<h2>Audio waveform</h2><canvas id="waveform" width="600" height="100" role="img" aria-label="Rendered audio waveform"></canvas>
+<div className="actions"><GlassButton type="button" id="play">Play</GlassButton><GlassButton type="button" id="stop">Stop</GlassButton><label><input id="loop" type="checkbox" /> Loop</label></div>
+<PlaybackProgress id="progress" max="1" value="0" aria-label="Playback progress" />
+<p id="status" role="status"></p>
+</GlassSurface></main>
+  );
+}
+
+export function renderScreen(name) {
+  const cache = createCache({ key: 'soundscape' });
+  const emotion = createEmotionServer(cache);
+  const markup = renderToString(
+    <CacheProvider value={cache}>
+      <ThemeProvider theme={theme}>
+        <GlobalStyles styles={{ ':root': variables }} />
+        {name === 'lab.html' ? <Lab /> : <App />}
+      </ThemeProvider>
+    </CacheProvider>
+  );
+  return {
+    markup,
+    styles: emotion.constructStyleTagsFromChunks(emotion.extractCriticalToChunks(markup))
+  };
+}
