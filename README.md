@@ -29,7 +29,7 @@ npm --prefix web run build
 rsync -a --delete --exclude=.nojekyll web/dist/ docs/
 ```
 
-Commit the source changes and the updated `docs/` folder together. GitHub Pages deploys when the commit reaches `main`. The prepared MVP stays on its development branch until acoustic review and explicit release approval. The production build excludes the development Signal Lab.
+Commit the source changes and the updated `docs/` folder together. GitHub Pages deploys when the commit reaches `main`. Use the development branch for review and publish when the owner approves the release. The production build excludes the development Signal Lab.
 
 ## Listening comparisons
 
@@ -49,8 +49,9 @@ Play the same source at a fixed listening volume and compare the room, echo and 
 - Chrome screenshots were reviewed at 375 × 812, 390 × 844, 768 × 1024, and 1440 × 900. The decorative waveform follows the photo’s reflection line at each size, and both capture actions fit the first view with 44 px tap targets. Import opens the player with Musical interpretation expanded. Enter toggled the section and the scale selector appeared after enabling quantization.
 - Engine 9 browser checks verified the checked and expanded capture preset, playback and WAV preparation. Forty-eight Engine 7 and 8 reference renders matched their original PCM hashes. The listening pack compares versions with identical source contours and musical settings.
 - Engine 10 browser checks verified a low-contrast JPEG import, A natural minor, playback, and WAV preparation. Twenty-four Engine 9 reference renders matched their original PCM hashes. The unit tests cover the measured low-contrast contour, noise rejection and decaying echo and hall energy.
-- The production build was verified at a local subpath with its service worker and audio assets. The existing public GitHub Pages deployment remains on the previous release.
+- The compact controls were checked at 390 px and desktop widths. The player, region and share controls retained 44 px tap targets, and import, playback and WAV preparation still worked.
+- The production build was verified at a local subpath with its service worker and audio assets. The public build is served at [SoundScape on GitHub Pages](https://maddns78.github.io/photo-to-sound/).
 
-Physical iOS and Android checks remain for camera behavior, native sharing, home-screen installation and interruption recovery. Browser support controls video format and file sharing. Quantization applies to frequency mappings. Natural variation remains audible in the recorded instruments. Subjective acoustic approval and final visual approval are pending.
+Physical iOS and Android checks remain for camera behavior, native sharing, home-screen installation and interruption recovery. Browser support controls video format and file sharing. Quantization applies to frequency mappings. Natural variation remains audible in the recorded instruments.
 
 See [product](PRODUCT.md), [flows](FLOWS.md), [design](DESIGN.md), [engine](ENGINE.md), and [instrument credits](web/assets/INSTRUMENTS.md).

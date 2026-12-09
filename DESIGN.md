@@ -8,7 +8,7 @@ Photography provides emotion. Typography provides hierarchy. Glass provides inte
 
 ## Typography and tokens
 
-Use locally served Inter Variable. Headlines use regular to medium weight, at 48–56 px on desktop and 32–40 px on mobile. Body text is 14–16 px. Metadata uses 11–12 px with subtle tracking. CTA text is 12–14 px, with 44 px minimum targets. Playback time uses tabular figures.
+Use locally served Inter Variable. Headlines use regular to medium weight, at 48–56 px on desktop and 32–40 px on mobile. Body text is 14–16 px. Metadata uses 11–12 px with subtle tracking. Control text is 13 px, with 44 px minimum targets. Playback time uses tabular figures.
 
 | Token | Value | Role |
 |---|---|---|
@@ -23,6 +23,10 @@ Use locally served Inter Variable. Headlines use regular to medium weight, at 48
 | Surface / control radius | 24 px / pill | Cards and controls |
 
 Shared tokens and Material UI overrides live in `web/ui/theme.js`. MUI provides the button and native selector foundation. The theme also styles shared glass icon buttons, text inputs, and native playback and crop sliders. Layout and photography treatments live in `web/style.css`.
+
+## Small controls
+
+Use the small size for all CTAs, buttons, text fields, selectors, checkboxes and sliders across Explore, the player, Collection, dialogs and the Signal Lab. MUI buttons default to `size="small"`. Shared control tokens define 13 px text, 16 px icons, 14 px checkbox marks and 12 px slider thumbs. Play/Pause and Loop use 44 × 44 px icon buttons. Text buttons, inputs and clickable checkbox labels keep a 44 px minimum touch target. The collection photo and its text share one clickable card surface.
 
 ## Screens and states
 

@@ -36,8 +36,8 @@ function App() {
         <h1 id="capture-title" tabIndex="-1">Find the unheard.</h1>
         <p className="hero-support">Turn your visual moments into audible experiences.</p>
         <div className="actions">
-          <GlassButton type="button" className="import-action" size="small" data-pick="import"><PhotoIcon />Import a photo</GlassButton>
-          <GlassButton type="button" size="small" data-pick="camera">Use camera</GlassButton>
+          <GlassButton type="button" className="import-action" data-pick="import"><PhotoIcon />Import a photo</GlassButton>
+          <GlassButton type="button" data-pick="camera">Use camera</GlassButton>
         </div>
       </div>
     </section>
@@ -73,9 +73,9 @@ function App() {
             <svg id="audio-wave" viewBox="0 0 640 128" preserveAspectRatio="none" role="img" aria-label="Amplitude of the rendered audio" hidden>
               <g id="rendered-amplitude" />
             </svg>
-            <GlassButton id="loop" type="button" aria-label="Loop" aria-pressed="false" title="Loop">
+            <GlassIconButton id="loop" type="button" aria-label="Loop" aria-pressed="false" title="Loop">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15m-14 16-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3" /></svg>
-            </GlassButton>
+            </GlassIconButton>
           </div>
           <div className="timing">
 
