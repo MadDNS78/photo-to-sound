@@ -2,7 +2,7 @@
 
 ## Art direction
 
-Minimal Scandinavian editorial design. Use neutral black, white and grays across the interface. Photography carries all color. Explore uses the full-bleed Lakeform photograph with left-aligned white copy over a restrained dark gradient. The existing claim, supporting line and “Explore. Listen. Create.” sit directly on the photo. The supplied 22-line waveform crosses the lake reflection in translucent white as a decorative overlay. Moment overlays, collection thumbnails and Signal Lab plots use their actual source data.
+Minimal Scandinavian editorial design. Use neutral black, white and grays across the interface. Photography carries all color. Explore uses the full-bleed misty lake photograph with left-aligned white copy over a restrained dark gradient. The existing claim, supporting line and “Explore. Listen. Create.” sit directly on the photo. The supplied 22-line waveform sits in the upper third in translucent white as a decorative overlay. Moment overlays, collection thumbnails and Signal Lab plots use their actual source data.
 
 Photography provides emotion. Typography provides hierarchy. Glass provides interaction. The waveform provides identity.
 
@@ -38,6 +38,4 @@ Maintain at least 44 px touch targets, visible keyboard focus and AA text contra
 
 ## Lakeform image
 
-[Lakeform hero](web/assets/lakeform-hero.jpg) is the Explore background. It was made with the built-in ImageGen tool and encoded as JPEG.
-
-> Photorealistic landscape photograph, wide horizontal 3:2 intended as a website background. A completely still lake at dawn with a continuous irregular shoreline of deciduous trees, mist skimming the water, distinct mirrored reflections, blue-charcoal dusk tones on the left and restrained honey-colored sunlight entering from the far right. Flat wooded lakeside with no mountains. Put the tallest tree silhouettes near the middle distance, shoreline around 42% from top, preserve an expansive soft dark reflection in lower foreground to support white controls. Quiet, naturally exposed, cinematic editorial real photography. Only the landscape, no UI, lettering, illustrations, added waveforms, logos, borders or overlays.
+The [misty lake photograph](web/assets/mist-lake.jpg) supplied for this review is the Explore background. The original framing is used on wide screens, and the mobile crop favors the wooded shoreline.

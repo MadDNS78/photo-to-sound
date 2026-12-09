@@ -76,22 +76,23 @@ body:has(#capture:not([hidden])) .masthead {
   inset: 0;
   background:
     linear-gradient(90deg, #000b, #0008 46%, transparent 86%),
-    linear-gradient(180deg, #10101062, transparent 26%, transparent 52%, var(--canvas));
+    linear-gradient(180deg, #10101070, #10101020 27%, transparent 52%, var(--canvas));
 }
 .hero-wave {
   position: absolute;
   z-index: 1;
-  top: 50%;
-  left: 50%;
-  width: min(94%, 84rem);
+  top: 22%;
+  left: 64%;
+  width: min(62%, 78svh, 70rem);
   height: auto;
   transform: translate(-50%, -50%);
-  opacity: .31;
+  opacity: .34;
+  filter: drop-shadow(0 1px 5px #10101070);
   pointer-events: none;
 }
 .hero-copy {
   max-width: 44rem;
-  padding: clamp(8.75rem, 19svh, 12.5rem) 0 4rem;
+  padding: clamp(9.25rem, 22svh, 13rem) 0 4rem;
   margin-inline: clamp(1.25rem, 7vw, 6rem);
 }
 .hero-copy h1 {
@@ -264,13 +265,13 @@ canvas { max-width: 100%; }
 @media (max-width: 35rem) {
   .wordmark svg { width: 1.2rem; }
   .masthead nav { letter-spacing: .07em; }
-  .brand-photo .hero-image { object-position: 43% center; }
+  .brand-photo .hero-image { object-position: 57% center; }
   .brand-photo::after {
     background: linear-gradient(115deg, #000b, #0008 57%, transparent),
       linear-gradient(180deg, transparent 55%, var(--canvas));
   }
-  .hero-wave { top: 57%; width: 112%; }
-  .hero-copy { padding-top: clamp(8.25rem, 21svh, 11rem); }
+  .hero-wave { top: 23%; left: 50%; width: min(104%, 72svh); }
+  .hero-copy { padding-top: clamp(11.25rem, 32svh, 19rem); }
   .photo { min-height: clamp(12rem, 55vw, 17rem); }
 }
 @media (prefers-reduced-motion: reduce) {
