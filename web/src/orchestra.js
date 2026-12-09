@@ -18,7 +18,12 @@ const performanceSpaces = {
 
 const warmPianoHall = { ...performanceSpaces.Warmth, hall: 1.42, decay: 2.7, preDelay: .062, motion: .21, tail: 3.45 };
 
+const driftAirSpace = { ...performanceSpaces.Drift, room: .76, hall: 1.34, decay: 1.48, echoLevel: .15 };
+const rawCloseRoom = { ...performanceSpaces.Raw, room: .70, hall: .35, echoLevel: .028, motion: .025 };
+
 function performanceSpace(mood, version) {
+  if (version >= 16 && mood === 'Drift') return driftAirSpace;
+  if (version >= 16 && mood === 'Raw') return rawCloseRoom;
   return version >= 15 && mood === 'Warmth' ? warmPianoHall : performanceSpaces[mood];
 }
 
@@ -126,7 +131,7 @@ function levelPhrase(signal, rate) {
   return signal.map(value => gain * value);
 }
 
-export function renderOrchestra(input, mood, rate, version = 4, tuned = false) {
+export function renderOrchestra(input, mood, rate, version = 4, tuned = false, swells) {
   const { room, hall, decay } = rooms[mood];
   const refined = version >= 8 && (mood !== 'Raw' || version >= 12);
   const space = version >= 10 && (mood !== 'Raw' || tuned || version >= 12) ? performanceSpace(mood, version) : null;
@@ -174,7 +179,7 @@ export function renderOrchestra(input, mood, rate, version = 4, tuned = false) {
 
     // Engine 10 modulates only the hall send. The direct pitch stays intact.
     const delayed = (direct[i - preDelay] ?? 0) + (double[i - preDelay] ?? 0);
-    const delayedInput = space ? delayed + echoTone * .22 : delayed;
+    const delayedInput = space ? delayed + echoTone * .22 + (swells?.[i - preDelay] ?? 0) : delayed;
     bass += bassCut * (delayedInput - bass);
     const excitation = delayedInput - bass;
     let reflected = 0;

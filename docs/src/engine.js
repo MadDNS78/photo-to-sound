@@ -2,8 +2,8 @@ import { instrumentDuration, instrumentPlan, renderInstruments } from './instrum
 import { orchestraTail } from './orchestra.js';
 import { contourNotes, hasPitch, midiToHz, musicSettings } from './music.js';
 
-export const ENGINE_VERSION = 15;
-export const SUPPORTED_ENGINE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, ENGINE_VERSION];
+export const ENGINE_VERSION = 16;
+export const SUPPORTED_ENGINE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, ENGINE_VERSION];
 export const SAMPLE_RATE = 44100;
 export const MOODS = {
   Still: { pitch: 150, span: 0.54, tone: 0.12, attack: 0.35, duration: 7 },

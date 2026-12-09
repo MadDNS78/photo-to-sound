@@ -15,6 +15,7 @@ const recordings = {
   celloLow: [['cello-low-bow', 50]],
   celloTremolo: [['cello-tremolo', 60]],
   pizzLow: [['pizz-c3', 60]],
+  flute: [['drift-flute-c4', 60, 60], ['drift-flute-e4', 64, 64], ['drift-flute-a4', 69, 69]],
   clarinet: [
     ['clarinet-d3', 50, 50.01, 1], ['clarinet-bb3', 58, 58.04, 1], ['clarinet-d4', 62, 62.05, 1],
     ['clarinet-f4', 65, 65.01, 1], ['clarinet-bb4', 70, 70.05, 1]
@@ -451,6 +452,10 @@ function expandedTake(bank, mood, { instrument, note, performance }, repetitions
     takes = articulation === 'tremolo' ? bank.tremoloDrift : bank.celloDrift;
     if (articulation === 'tremolo') layer = 1;
   }
+  if (instrument === 'celloSwell') {
+    takes = bank.celloDrift;
+    layer = 1;
+  }
   if (!takes?.length) return;
 
   // Pick a recorded pitch first, then alternate real takes within its dynamic layer.
@@ -488,6 +493,53 @@ function balanceWoodwinds(events, mood) {
   }
 }
 
+function driftSwells(events, music) {
+  const low = music ? (music.low + 1) * 12 : 36;
+  const high = music ? (music.high + 2) * 12 - 1 : 83;
+  const swells = [];
+  for (const event of events) {
+    if (event.instrument !== 'clarinet') continue;
+    event.level *= .86;
+    if (event.length < 1.15) continue;
+
+    const delay = Math.min(.38, event.length * .22);
+    const bed = {
+      ...event,
+      time: event.time + delay,
+      length: event.length - delay + .50,
+      expression: {
+        ...event.expression,
+        attack: .57 + .40 * (1 - event.performance.velocity),
+        release: 1.02
+      }
+    };
+    swells.push({
+      ...bed,
+      instrument: 'flute',
+      note: event.note < 59 && event.note + 12 <= high ? event.note + 12 : event.note,
+      level: event.level * .60,
+      expression: { ...bed.expression, cutoff: 1650 }
+    }, {
+      ...bed,
+      instrument: 'celloSwell',
+      note: event.note - 12 >= low ? event.note - 12 : event.note,
+      level: event.level * .52,
+      expression: { ...bed.expression, cutoff: 1000 }
+    });
+  }
+  return swells;
+}
+
+function shapeRawTouches(events) {
+  for (const event of events) {
+    if (event.instrument !== 'pizz') continue;
+    const touch = clamp((event.performance.velocity - .22) / .56, 0, 1);
+    event.level *= .68 + .52 * touch;
+    event.expression.attack *= 1 - .30 * touch;
+    event.expression.release *= .82;
+  }
+}
+
 export function instrumentEvents(samples, mood, baseDuration, version, music) {
   const { lead, reply, register } = arrangements[mood];
   const { points, phraseEnd } = instrumentPlan(samples, mood, baseDuration, version);
@@ -496,6 +548,11 @@ export function instrumentEvents(samples, mood, baseDuration, version, music) {
     const events = performedEvents(points, phraseEnd, mood, quantize, version);
     const phrase = version >= 11 ? connectPerformance(events, samples, points, phraseEnd) : events;
     if (version >= 14 && Object.hasOwn(MOOD_PRESETS, mood)) balanceWoodwinds(phrase, mood);
+    if (version >= 16 && mood === 'Drift') {
+      const swells = driftSwells(phrase, music);
+      return [...phrase, ...swells];
+    }
+    if (version >= 16 && mood === 'Raw') shapeRawTouches(phrase);
     return phrase;
   }
   const events = [];
@@ -570,6 +627,7 @@ export function renderInstruments(samples, mood, sampleRate, baseDuration, bank,
   const duration = instrumentDuration(baseDuration, version);
   const dry = new Float32Array(Math.round(sampleRate * duration));
   const piano = version >= 14 && mood === 'Warmth' ? new Float32Array(dry.length) : null;
+  const swells = version >= 16 && mood === 'Drift' ? new Float32Array(dry.length) : null;
   const refined = version >= 8 && mood !== 'Raw';
   const repetitions = new Map();
   for (const event of instrumentEvents(samples, mood, baseDuration, version, music)) {
@@ -577,7 +635,9 @@ export function renderInstruments(samples, mood, sampleRate, baseDuration, bank,
     if (performance) {
       const recording = version >= 13 ? expandedTake(bank, mood, event, repetitions) : undefined;
       const takes = recording ? [recording] : performanceTakes(bank, instrument, performance);
-      const track = instrument === 'piano' && piano ? piano : dry;
+      let track = dry;
+      if (instrument === 'piano' && piano) track = piano;
+      if (instrument === 'flute' || instrument === 'celloSwell') track = swells;
       mixNote(track, sampleRate, takes, note, time, level, length, expression, true);
     } else if (version >= 9 && mood === 'Raw' && music) {
       const takes = instrument === 'pizz' ? [...bank.pizzLow, ...bank.pizz] : pianoTakes(bank, level > .23);
@@ -590,7 +650,7 @@ export function renderInstruments(samples, mood, sampleRate, baseDuration, bank,
     }
   }
   if (piano) mixPianoSpace(dry, piano, sampleRate, version);
-  if (version >= 4) return renderOrchestra(dry, mood, sampleRate, version, Boolean(music));
+  if (version >= 4) return renderOrchestra(dry, mood, sampleRate, version, Boolean(music), swells);
 
   const { room } = arrangements[mood];
 

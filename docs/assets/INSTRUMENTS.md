@@ -89,4 +89,14 @@ Clarinet and softly bowed, non-vibrato solo contrabass are from VSCO 2 Community
 | contrabass-bow-d2.wav | VSCO 2 CE, Solo Contrabass, SusNV/BKCtbss_SusNV_D1_v1_rr1.wav |
 | contrabass-bow-a2.wav | VSCO 2 CE, Solo Contrabass, SusNV/BKCtbss_SusNV_A1_v1_rr1.wav |
 
+## Engine 16 flute
+
+Drift adds three quiet, non-vibrato flute recordings from VSCO 2 Community Edition. Its string swells use the soft cello takes already listed under Engine 13.
+
+| Bundled file | Original recording |
+|---|---|
+| drift-flute-c4.wav | VSCO 2 CE, Woodwinds/Flute/susNV/LDFlute_susNV_C3_v1_1.wav |
+| drift-flute-e4.wav | VSCO 2 CE, Woodwinds/Flute/susNV/LDFlute_susNV_E3_v1_1.wav |
+| drift-flute-a4.wav | VSCO 2 CE, Woodwinds/Flute/susNV/LDFlute_susNV_A3_v1_1.wav |
+
 [Versilian Community Sample Library, source snapshot](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e) · [VSCO 2 Community Edition, source snapshot](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)

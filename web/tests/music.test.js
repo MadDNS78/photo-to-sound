@@ -144,7 +144,7 @@ test('Engine 14 pairs soft clarinet and bowed bass with each preset while keepin
   for (const [mood, lead] of Object.entries(melody)) {
     const plan = version => instrumentEvents(shape, mood, MOODS[mood].duration, version, CAPTURE_MUSIC);
     const before = plan(13);
-    const current = plan(ENGINE_VERSION);
+    const current = plan(14);
     const timing = events => events.map(({ note, time, length }) => ({ note, time, length }));
     assert.deepEqual(timing(current), timing(before));
     assert.equal(current[0].instrument, lead);
@@ -153,4 +153,30 @@ test('Engine 14 pairs soft clarinet and bowed bass with each preset while keepin
     assert.ok(current.every(event => quantize(event.note) === event.note));
     assert.ok(current.some((event, index) => event.note >= 64 && event.level < .80 * before[index].level));
   }
+});
+
+test('Engine 16 adds quiet contour swells to Drift and widens Raw touch variation', () => {
+  const shape = normalize(fixture('sine'));
+  const events = (mood, version) =>
+    instrumentEvents(shape, mood, MOODS[mood].duration, version, CAPTURE_MUSIC);
+  const oldDrift = events('Drift', 15);
+  const drift = events('Drift', ENGINE_VERSION);
+  for (const instrument of ['flute', 'celloSwell']) {
+    const swells = drift.filter(event => event.instrument === instrument);
+    assert.ok(swells.length > 0);
+    for (const swell of swells) {
+      const phrase = oldDrift.find(event => event.instrument === 'clarinet'
+        && swell.time > event.time && swell.time - event.time <= .39);
+      assert.ok(phrase);
+      assert.equal(swell.note % 12, phrase.note % 12);
+      assert.ok(swell.level < phrase.level && swell.expression.attack > .5);
+    }
+  }
+  const pitch = makeQuantizer(CAPTURE_MUSIC);
+  assert.ok(drift.every(event => event.note === pitch(event.note)));
+  const oldRaw = events('Raw', 15).filter(event => event.instrument === 'pizz');
+  const raw = events('Raw', ENGINE_VERSION).filter(event => event.instrument === 'pizz');
+  const span = notes => Math.max(...notes.map(note => note.level)) / Math.min(...notes.map(note => note.level));
+  assert.ok(span(raw) > span(oldRaw) * 1.15);
+  assert.deepEqual(events('Warmth', ENGINE_VERSION), events('Warmth', 15));
 });

@@ -26,6 +26,7 @@ const shell = [
   './assets/raw-cello-e3-v1-2.wav', './assets/raw-cello-e3-v2-1.wav', './assets/raw-cello-e3-v2-2.wav',
   './assets/contrabass-bow-d2.wav', './assets/contrabass-bow-a2.wav', './assets/clarinet-d3.wav',
   './assets/clarinet-bb3.wav', './assets/clarinet-d4.wav', './assets/clarinet-f4.wav', './assets/clarinet-bb4.wav',
+  './assets/drift-flute-c4.wav', './assets/drift-flute-e4.wav', './assets/drift-flute-a4.wav',
   './src/instruments.js', './src/music.js', './src/orchestra.js', './src/app.js', './src/engine.js', './src/audio.js', './src/pictures.js', './src/storage.js', './src/video.js'
 ];
 const files = new Set(shell.map(path => new URL(path, self.registration.scope).href));

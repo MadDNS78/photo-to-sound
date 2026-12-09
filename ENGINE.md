@@ -117,3 +117,10 @@ Warm sends the piano into two moving, damped delays with gentle feedback. The or
 ## Engine 15 longer Warm piano decay
 
 Warm keeps the recorded piano attack and sends slower, darker repeats into a longer, more diffuse hall. The echo still follows the piano generated from the image geometry. The rendered tail gains three seconds; note timing and the contour scan use the Engine 14 phrase. The playhead holds at the end of the contour while Warm decays.
+
+
+## Engine 16 Drift swells and Raw touch
+
+In Drift, longer clarinet notes also drive gently delayed swells from the flute and soft cello recordings. The flute can rise an octave and the cello can drop an octave within the selected register. Their notes retain the phrase's pitch class and the slow swells feed the hall behind the lead. The clearer separation keeps the flute and strings in the ambience.
+
+Raw gives stronger contour gestures firmer plucks and lighter gestures a softer touch. Its short releases and closer room give the attacks more room between notes. Warm uses the Engine 15 piano, delay and hall. All three keep their original contour scan and duration.
