@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { ENGINE_VERSION, MOODS, normalize, render, SAMPLE_RATE, wav } from '../src/engine.js';
 import { fixture } from '../src/fixtures.js';
 import { loadInstruments } from '../src/instruments.js';
+import { CAPTURE_MUSIC } from '../src/music.js';
 
 const [destination, contourFile] = process.argv.slice(2);
 if (!destination) throw new Error('Provide an output folder and, optionally, a JSON file of named contours.');
@@ -10,7 +11,6 @@ const photos = contourFile ? JSON.parse(await readFile(contourFile, 'utf8')) : {
 const bank = await loadInstruments(async name =>
   Uint8Array.from(await readFile(new URL('../assets/' + name + '.wav', import.meta.url))).buffer);
 const shapes = { sine: normalize(fixture('sine')), triangle: normalize(fixture('triangle')), step: normalize(fixture('step')), ...photos };
-const scales = { enabled: true, root: 5, scale: 'lydian', low: 2, high: 5 };
 const comparisonName = shapes.lake ? 'lake' : 'triangle';
 await mkdir(destination, { recursive: true });
 
@@ -29,12 +29,14 @@ for (const [name, samples] of Object.entries(shapes)) {
     || samples.some(value => !Number.isFinite(value) || Math.abs(value) > 1)) {
     throw new Error('Invalid contour fixture: ' + name);
   }
-  await example(name + '-warmth-engine-7', samples, 'Warmth', 7);
-  await example(name + '-warmth-engine-' + ENGINE_VERSION, samples, 'Warmth', ENGINE_VERSION);
+  await example(name + '-warmth-engine-8', samples, 'Warmth', 8, CAPTURE_MUSIC);
+  await example(name + '-warmth-engine-' + ENGINE_VERSION, samples, 'Warmth', ENGINE_VERSION, CAPTURE_MUSIC);
 }
 for (const mood of Object.keys(MOODS)) {
   if (mood === 'Warmth') continue;
-  await example(comparisonName + '-' + mood.toLowerCase(), shapes[comparisonName], mood, ENGINE_VERSION);
+  await example(comparisonName + '-' + mood.toLowerCase() + '-engine-8', shapes[comparisonName], mood, 8, CAPTURE_MUSIC);
+  await example(comparisonName + '-' + mood.toLowerCase() + '-engine-' + ENGINE_VERSION,
+    shapes[comparisonName], mood, ENGINE_VERSION, CAPTURE_MUSIC);
 }
-await example(comparisonName + '-warmth-f-lydian', shapes[comparisonName], 'Warmth', ENGINE_VERSION, scales);
+await example(comparisonName + '-warmth-free-pitch', shapes[comparisonName], 'Warmth', ENGINE_VERSION);
 console.log('Wrote comparison WAVs to ' + destination);

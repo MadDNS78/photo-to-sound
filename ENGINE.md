@@ -70,3 +70,10 @@ Saved moments keep their engine version. Musical settings are optional in Indexe
 ### Engine 8 mix
 
 Engine 7's synthetic sine, triangle and step references established the comparison baseline. Direct versus reflected energy was adjusted in Still, Depth, Warmth and Drift. These moods now use less chorus and hall, eased sample envelopes, and a single bounded gain per phrase based on active RMS blocks. Relative accents and within-phrase dynamics are preserved. Raw and Pure retain their Engine 7 free-pitch sound. All changes apply only to new Engine 8 interpretations. See the listening comparisons in README.md for human review.
+
+
+## Engine 9 instrument phrasing
+
+Still, Depth, Warmth and Drift let steady sections of a contour sustain between gestures. The amount and direction of contour movement set note strength, attack, length and the timing of the answering instrument. The strength of a gesture selects a soft or firm piano recording. Bowed cello can sustain a lower note or play a short stroke, and Drift can use a tremolo answer. Raw uses alternate piano and plucked cello takes when quantized. The selected root and scale constrain every sampled voice.
+
+The new engine uses six additional CC0 takes from the existing libraries. Early engine versions and the free Raw and Pure renders stay reproducible. Playback, WAV and video use the same rendered buffer. See [instrument credits](web/assets/INSTRUMENTS.md).

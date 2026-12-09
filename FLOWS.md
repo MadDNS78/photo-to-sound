@@ -2,9 +2,9 @@
 
 1. **Explore** with the device camera or image picker. Extract a coherent edge and show it on the photo. Offer region adjustment for ambiguous or nearly flat geometry.
 2. **Listen** with Play. View the actual contour and audio envelope, seek or loop, and try a suggested or manual mood. Save the moment to the local collection.
-3. **Create** in the same player. Musical interpretation starts expanded. Turn on Quantize pitch to choose a root, scale and octave range. Adjust the settings and audition through Play. Changing a saved interpretation makes Save remix available. Open previous versions through Collection.
+3. **Create** in the same player. Musical interpretation starts expanded. Change the root, scale or octave range, or uncheck Quantize pitch for the free interpretation. Adjust the settings and audition through Play. Changing a saved interpretation makes Save remix available. Open previous versions through Collection.
 4. **Share** a WAV of the active interpretation, a PNG of the photo with its measured contour, or a video where supported. Use native sharing when available and download as the fallback.
 
-Image interpretation is collapsed on entry. The measured contour remains visible, and the confidence message identifies recovery options. Pitch quantization is off for new captures. Existing saved moments reopen with their original engine and settings. Crop recovery still creates a draft from the source image. A remix retains that source and contour and is saved as its own collection item.
+Image interpretation is collapsed on entry. The measured contour remains visible, and the confidence message identifies recovery options. New captures start with C♯ / D♭ melodic minor, octaves 2–5, and pitch quantization enabled. Existing saved moments reopen with their original engine and settings. Crop recovery still creates a draft from the source image. A remix retains that source and contour and is saved as its own collection item.
 
 The collection and camera access are device-local. Browser image support, storage availability and native sharing determine the supported paths. The installed app can reopen after a successful offline cache fill.

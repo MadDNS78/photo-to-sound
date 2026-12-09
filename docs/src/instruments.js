@@ -8,14 +8,21 @@ const recordings = {
   pizz: [['pizz-g3', 55]],
   bass: [['bass-d', 38], ['bass-a', 45]],
   bowed: [['cello-bow-g3', 67]],
-  spiccato: [['cello-short-c3', 60], ['cello-short-g3', 67]]
+  spiccato: [['cello-short-c3', 60], ['cello-short-g3', 67]],
+  pianoLow: [['piano-low-soft', 57]],
+  pianoFirm: [['piano-low-firm', 57], ['piano-mid-firm', 69]],
+  celloLow: [['cello-low-bow', 50]],
+  celloTremolo: [['cello-tremolo', 60]],
+  pizzLow: [['pizz-c3', 60]]
 };
 
 // Median sustained pitch measured from the bundled recordings, in MIDI semitones.
 const tunedNotes = {
   'piano-a3': 69.01, 'piano-a4': 81.08, 'cello-c3': 60.03, 'cello-g3': 67.05,
   'harp-d4': 61.88, 'harp-a4': 68.91, 'pizz-g3': 67, 'bass-d': 37.97, 'bass-a': 45.29,
-  'cello-bow-g3': 67, 'cello-short-c3': 60.03, 'cello-short-g3': 67.03
+  'cello-bow-g3': 67, 'cello-short-c3': 60.03, 'cello-short-g3': 67.03,
+  'piano-low-soft': 57.03, 'piano-low-firm': 57.07, 'piano-mid-firm': 69.05,
+  'cello-low-bow': 50.02, 'cello-tremolo': 60.02, 'pizz-c3': 59.97
 };
 
 function decodeSample(bytes, note, tunedNote) {
@@ -130,8 +137,17 @@ export function instrumentPlan(samples, mood, baseDuration, version) {
   const phrase = duration - (version >= 5 ? 1.65 : 1.25);
   const phraseEnd = phrase + 0.1;
   const count = arrangements[mood].count + (version >= 5 ? 2 : 0);
-  const points = landmarks(samples, count).map((point, index) => ({
+  let landmarksInPhrase = landmarks(samples, count);
+  const expressive = version >= 9 && mood !== 'Raw';
+  if (expressive) {
+    // Let stable spans sustain between contour gestures instead of retriggering each segment.
+    landmarksInPhrase = landmarksInPhrase.filter((point, index, points) =>
+      index === 0 || index === points.length - 1 || point.strength >= .09
+      || Math.abs(point.height - points[index - 1].height) >= .16);
+  }
+  const points = landmarksInPhrase.map((point, index) => ({
     ...point, time: index === 0 ? 0.05 : 0.1 + point.position * phrase
+      + (expressive ? .065 * (1 - clamp(point.strength * 2.4, 0, 1)) : 0)
   }));
   return { duration, phraseEnd, points };
 }
@@ -180,10 +196,94 @@ function playGesturedNote(dry, rate, bank, instrument, note, time, length, point
   mixNote(dry, rate, recordings, note, time, expression.level, length, expression, tuned);
 }
 
+const phrasing = {
+  Still: { hold: 1.12, response: .43, accent: .84 },
+  Depth: { hold: 1.28, response: .55, accent: 1 },
+  Warmth: { hold: .93, response: .73, accent: .98 },
+  Drift: { hold: 1.04, response: .60, accent: .89 }
+};
+
+function performedEvents(points, phraseEnd, mood, quantize) {
+  const { lead, reply, register } = arrangements[mood];
+  const { hold, response, accent } = phrasing[mood];
+  const strongest = Math.max(.18, ...points.map(point => point.strength));
+  const events = [];
+  let lastBass = -Infinity;
+  let lastResponse = -Infinity;
+
+  function pitch(degree, shift = 0) {
+    const position = clamp(degree, 0, scale.length - 1);
+    const lower = Math.floor(position);
+    if (!quantize) return scale[Math.round(position)] + shift;
+    const target = scale[lower] + ((scale[lower + 1] ?? scale[lower]) - scale[lower]) * (position - lower);
+    return quantize(target + shift);
+  }
+
+  function play(instrument, note, time, length, velocity, presence, articulation, alternate) {
+    const shape = touch[instrument] ?? { attack: .028, release: .45, cutoff: 1600 };
+    const cello = instrument === 'cello';
+    const short = articulation === 'short';
+    const expression = {
+      attack: short ? .015 : shape.attack * (cello ? 1.38 - velocity * .49 : 1.66 - velocity * .81),
+      release: short ? .20 : shape.release * (1.54 - velocity * .32),
+      cutoff: shape.cutoff * (.46 + .69 * velocity) * (short ? 1.3 : 1),
+      swell: cello && !short ? .58 - .25 * velocity : 0,
+      ease: true
+    };
+    events.push({ instrument, note, time, length, level: presence * (.045 + .36 * velocity ** 1.55),
+      expression, performance: { velocity, articulation, alternate } });
+  }
+
+  for (const [index, point] of points.entries()) {
+    const before = points[index - 1];
+    const after = points[index + 1];
+    const slope = before ? point.height - before.height : 0;
+    const turns = before && after && slope * (after.height - point.height) < -.014;
+    const energy = clamp((point.strength / strongest) ** 1.65 * .82 + Math.abs(slope) * .12, 0, 1);
+    const phraseShape = .83 + .17 * Math.sin(Math.PI * point.position);
+    const velocity = clamp((.28 + .67 * energy + (turns ? .07 : 0)) * accent * phraseShape, .22, .97);
+    const gap = (after?.time ?? phraseEnd + .65) - point.time;
+    const degree = (point.height + 1) * (scale.length - 1) / 2;
+    const bowedShort = lead === 'cello' && energy > .67 && gap < 1.65;
+    const holdTime = clamp(.45 + gap * hold * (1.08 - .30 * energy), .54, 3.25);
+    play(lead, pitch(degree, register), point.time, bowedShort ? .71 : holdTime,
+      velocity, 1, bowedShort ? 'short' : 'sustain', index % 2);
+
+    if (after && point.time - lastResponse > 1.2 && (turns || energy > .64 || (mood === 'Warmth' && slope < -.36))) {
+      const offset = Math.min(gap * .48, .24 + (1 - energy) * .48);
+      const tremolo = reply === 'cello' && mood === 'Drift' && gap > 1.3;
+      const replyDegree = degree + (reply === 'cello' ? -1.6 : 1.7);
+      play(reply, pitch(replyDegree), point.time + offset, clamp(gap * 1.1 + .48, .85, 2.9),
+        clamp(velocity * .86 + (turns ? .10 : 0), .22, .96), response, tremolo ? 'tremolo' : 'sustain', (index + 1) % 2);
+      lastResponse = point.time;
+    }
+    if (point.time - lastBass > 1.5 && (index === 0 || (after && (turns || energy > .72)))) {
+      const bassTarget = 36 + scale[clamp(Math.round(degree), 0, scale.length - 1)] % 12;
+      play('bass', quantize ? quantize(bassTarget) : bassTarget, Math.max(.02, point.time - .028),
+        clamp(1 + gap * .67, 1.25, 2.75), .57 + .25 * energy, bassLevels[mood] * 2.05, 'sustain', 0);
+      lastBass = point.time;
+    }
+  }
+  return events;
+}
+
+function pianoTakes(bank, firm) {
+  return firm ? [...bank.pianoFirm, bank.piano[1]] : [...bank.pianoLow, ...bank.piano];
+}
+
+function performanceTakes(bank, instrument, { velocity, articulation, alternate }) {
+  if (instrument === 'piano') return pianoTakes(bank, velocity >= .64);
+  if (instrument !== 'cello') return bank[instrument];
+  if (articulation === 'short') return bank.spiccato;
+  if (articulation === 'tremolo') return bank.celloTremolo;
+  return [...bank.celloLow, bank.cello[0], alternate ? bank.bowed[0] : bank.cello[1]];
+}
+
 export function instrumentEvents(samples, mood, baseDuration, version, music) {
   const { lead, reply, register } = arrangements[mood];
-  const { points } = instrumentPlan(samples, mood, baseDuration, version);
+  const { points, phraseEnd } = instrumentPlan(samples, mood, baseDuration, version);
   const quantize = music ? makeQuantizer(music) : null;
+  if (version >= 9 && mood !== 'Raw') return performedEvents(points, phraseEnd, mood, quantize);
   const events = [];
   const schedule = (instrument, note, time, length, level, expression, gesture) => {
     events.push({ instrument, note: quantize ? quantize(note) : note, time, length, level, expression, gesture });
@@ -256,8 +356,13 @@ export function renderInstruments(samples, mood, sampleRate, baseDuration, bank,
   const duration = instrumentDuration(baseDuration, version);
   const dry = new Float32Array(Math.round(sampleRate * duration));
   const refined = version >= 8 && mood !== 'Raw';
-  for (const { instrument, note, time, length, level, expression, gesture } of instrumentEvents(samples, mood, baseDuration, version, music)) {
-    if (gesture) {
+  for (const { instrument, note, time, length, level, expression, gesture, performance } of instrumentEvents(samples, mood, baseDuration, version, music)) {
+    if (performance) {
+      mixNote(dry, sampleRate, performanceTakes(bank, instrument, performance), note, time, level, length, expression, true);
+    } else if (version >= 9 && mood === 'Raw' && music) {
+      const takes = instrument === 'pizz' ? [...bank.pizzLow, ...bank.pizz] : pianoTakes(bank, level > .23);
+      mixNote(dry, sampleRate, takes, note, time, level, length, { ...expression, ease: true }, true);
+    } else if (gesture) {
       const { point, foreground, short, alternate } = gesture;
       playGesturedNote(dry, sampleRate, bank, instrument, note, time, length, point, foreground, short, alternate, Boolean(music), refined);
     } else {

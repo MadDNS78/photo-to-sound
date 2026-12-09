@@ -1,7 +1,7 @@
 import { loadInstruments } from './instruments.js';
 import { ENGINE_VERSION, SUPPORTED_ENGINE_VERSIONS, SAMPLE_RATE, contourTimeline, durationFor, positionAt, render, wav } from './engine.js';
 import { createPlayer } from './audio.js';
-import { ROOTS, SCALES, hasPitch, musicSettings, sameMusic, scaleNotes } from './music.js';
+import { CAPTURE_MUSIC, ROOTS, SCALES, hasPitch, musicSettings, sameMusic, scaleNotes } from './music.js';
 import { FULL_REGION, analyze, decode, drawTrace, drawTracePlayback, imageBlob, projectPoint, visual } from './pictures.js';
 import { deleteMoment, getMoment, listMoments, putMoment } from './storage.js';
 import { recordVideo, videoType } from './video.js';
@@ -400,7 +400,8 @@ async function importPhoto(file) {
     const geometry = analyze(decoded.photo, FULL_REGION);
     draft = {
       title: file.name.replace(/\.[^.]+$/, '').slice(0, 80).trim() || 'Untitled moment',
-      originalImage: file, geometry, region: FULL_REGION, mapping: 'frequency', mood: geometry.suggested
+      originalImage: file, geometry, region: FULL_REGION, mapping: 'frequency', mood: geometry.suggested,
+      music: musicSettings(CAPTURE_MUSIC)
     };
     if (location.hash === '#draft') await route();
     else location.hash = 'draft';

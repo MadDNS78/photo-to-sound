@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { ENGINE_VERSION, MOODS, normalize, render, SAMPLE_RATE, wav } from '../src/engine.js';
 import { fixture } from '../src/fixtures.js';
 import { instrumentEvents, loadInstruments } from '../src/instruments.js';
-import { contourNotes, makeQuantizer, midiToHz, musicSettings, sameMusic, SCALES, scaleNotes } from '../src/music.js';
+import { CAPTURE_MUSIC, contourNotes, makeQuantizer, midiToHz, musicSettings, sameMusic, SCALES, scaleNotes } from '../src/music.js';
 
 const contour = normalize(fixture('triangle'));
 const key = { enabled: true, root: 5, scale: 'lydian', low: 3, high: 4 };
@@ -25,6 +25,7 @@ test('all roots and scales choose the closest permitted pitch in the selected oc
   }
   assert.deepEqual(SCALES.melodicMinor.steps, [0, 2, 3, 5, 7, 9, 11]);
   assert.ok(sameMusic(undefined, musicSettings()));
+  assert.deepEqual(musicSettings(CAPTURE_MUSIC), { enabled: true, root: 1, scale: 'melodicMinor', low: 2, high: 5 });
   assert.ok(sameMusic(key, { ...key }));
   assert.ok(!sameMusic(key, { ...key, root: 0 }));
   assert.ok(!sameMusic(key, { ...key, enabled: false }));
@@ -81,4 +82,19 @@ test('sampled quantization calibrates the audible piano fundamental', async () =
   const expected = Math.round(SAMPLE_RATE / midiToHz(lead.note));
   assert.ok(correlation(expected) > .9);
   assert.ok(correlation(Math.round(expected / 2)) < .5);
+});
+
+test('Engine 9 changes articulation and note strength with the contour', () => {
+  const smooth = normalize(fixture('sine'));
+  const step = normalize(fixture('step'));
+  const duration = MOODS.Depth.duration;
+  const planned = instrumentEvents(smooth, 'Depth', duration, 9, key);
+  const sparse = instrumentEvents(step, 'Depth', duration, 9, key);
+  const leads = planned.filter(note => note.instrument === 'cello');
+  const held = sparse.filter(note => note.instrument === 'cello');
+  assert.ok(held.length < leads.length);
+  assert.ok(Math.max(...leads.map(note => note.level)) > Math.min(...leads.map(note => note.level)) * 1.8);
+  assert.ok(leads.some(note => note.performance.articulation === 'short'));
+  assert.ok(leads.some(note => note.performance.articulation === 'sustain'));
+  assert.ok(planned.every(note => scaleNotes(key).includes(note.note % 12)));
 });
