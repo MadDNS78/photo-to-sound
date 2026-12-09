@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ENGINE_VERSION, contourTimeline, durationFor, extract, interpolateGaps, normalize, positionAt, render, wav, MOODS, SAMPLE_RATE } from '../src/engine.js';
 import { fixture } from '../src/fixtures.js';
+import { MOOD_PRESETS } from '../src/music.js';
 
 test('tracks a continuous silhouette in source coordinates', () => {
   const width = 128, height = 80;
@@ -95,6 +96,9 @@ test('sampled instruments follow the contour and retain natural phrases across m
     assert.ok(power > 0.0004, mood + ' should have audible sample energy');
     assert.deepEqual(run(sine), signal);
     assert.notDeepEqual(run(step), signal);
+    if (Object.hasOwn(MOOD_PRESETS, mood)) {
+      assert.notDeepEqual(signal, render(sine, mood, 'frequency', SAMPLE_RATE, 12, bank));
+    }
     const previousMix = render(sine, mood, 'frequency', SAMPLE_RATE, 6, bank);
     if (mood === 'Raw') assert.deepEqual(render(sine, mood, 'frequency', SAMPLE_RATE, 11, bank), previousMix);
     assert.notDeepEqual(signal, previousMix);

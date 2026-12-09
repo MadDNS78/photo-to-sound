@@ -1,6 +1,7 @@
 import { renderOrchestra } from './orchestra.js';
 import { makeQuantizer, midiToHz } from './music.js';
 
+// Expanded banks list the recorded pitch, measured tuning and dynamic layer for each take.
 const recordings = {
   piano: [['piano-a3', 57], ['piano-a4', 69]],
   cello: [['cello-c3', 48], ['cello-g3', 55]],
@@ -13,7 +14,60 @@ const recordings = {
   pianoFirm: [['piano-low-firm', 57], ['piano-mid-firm', 69]],
   celloLow: [['cello-low-bow', 50]],
   celloTremolo: [['cello-tremolo', 60]],
-  pizzLow: [['pizz-c3', 60]]
+  pizzLow: [['pizz-c3', 60]],
+  pianoWarm: [
+    ['warm-piano-cs2-v1', 49, 48.99, 1],
+    ['warm-piano-cs2-v2', 49, 49.03, 2],
+    ['warm-piano-f2-v1', 53, 53.02, 1],
+    ['warm-piano-f2-v2', 53, 53.07, 2],
+    ['warm-piano-a2-v1', 57, 57.02, 1],
+    ['warm-piano-a2-v2', 57, 57.06, 2],
+    ['warm-piano-cs3-v1', 61, 61.02, 1],
+    ['warm-piano-cs3-v2', 61, 61.05, 2],
+    ['warm-piano-f3-v1', 65, 65.02, 1],
+    ['warm-piano-f3-v2', 65, 65.05, 2],
+    ['warm-piano-a3-v1', 69, 69.01, 1],
+    ['warm-piano-a3-v2', 69, 69.05, 2]
+  ],
+  celloDrift: [
+    ['drift-cello-d2-v1', 50, 49.99, 1],
+    ['drift-cello-d2-v3', 50, 50.0, 2],
+    ['drift-cello-a2-v1', 57, 56.99, 1],
+    ['drift-cello-a2-v3', 57, 57.01, 2],
+    ['drift-cello-c3-v1', 60, 59.99, 1],
+    ['drift-cello-c3-v3', 60, 60.02, 2],
+    ['drift-cello-e3-v1', 64, 64.02, 1],
+    ['drift-cello-e3-v3', 64, 64.0, 2],
+    ['drift-cello-g3-v1', 67, 67.01, 1],
+    ['drift-cello-g3-v3', 67, 66.99, 2]
+  ],
+  tremoloDrift: [
+    ['drift-tremolo-a2', 57, 57.03, 1],
+    ['drift-tremolo-c3', 60, 60.01, 1],
+    ['drift-tremolo-g3', 67, 66.98, 1]
+  ],
+  pizzRaw: [
+    ['raw-cello-b1-v1-1', 47, 46.87, 1],
+    ['raw-cello-b1-v1-2', 47, 46.96, 1],
+    ['raw-cello-b1-v2-1', 47, 46.92, 2],
+    ['raw-cello-b1-v2-2', 47, 46.9, 2],
+    ['raw-cello-f2-v1-1', 53, 53.04, 1],
+    ['raw-cello-f2-v1-2', 53, 53.14, 1],
+    ['raw-cello-f2-v2-1', 53, 52.99, 2],
+    ['raw-cello-f2-v2-2', 53, 53.07, 2],
+    ['raw-cello-a2-v1-1', 57, 57.05, 1],
+    ['raw-cello-a2-v1-2', 57, 56.98, 1],
+    ['raw-cello-a2-v2-1', 57, 57.04, 2],
+    ['raw-cello-a2-v2-2', 57, 57.02, 2],
+    ['raw-cello-c3-v1-1', 60, 59.98, 1],
+    ['raw-cello-c3-v1-2', 60, 60.03, 1],
+    ['raw-cello-c3-v2-1', 60, 60.06, 2],
+    ['raw-cello-c3-v2-2', 60, 60.0, 2],
+    ['raw-cello-e3-v1-1', 64, 63.83, 1],
+    ['raw-cello-e3-v1-2', 64, 63.99, 1],
+    ['raw-cello-e3-v2-1', 64, 63.98, 2],
+    ['raw-cello-e3-v2-2', 64, 63.99, 2]
+  ]
 };
 
 // Median sustained pitch measured from the bundled recordings, in MIDI semitones.
@@ -25,7 +79,7 @@ const tunedNotes = {
   'cello-low-bow': 50.02, 'cello-tremolo': 60.02, 'pizz-c3': 59.97
 };
 
-function decodeSample(bytes, note, tunedNote) {
+function decodeSample(bytes, note, tunedNote, layer) {
   // The bundled recordings use mono 16-bit PCM with a 44-byte WAV header.
   const view = new DataView(bytes);
   const frames = view.getUint32(40, true) / 2;
@@ -34,7 +88,7 @@ function decodeSample(bytes, note, tunedNote) {
     view.getUint16(20, true) !== 1 || view.getUint16(22, true) !== 1 || view.getUint16(34, true) !== 16 ||
     !rate || !frames || view.byteLength !== 44 + frames * 2) throw new Error('Invalid instrument recording');
   const pcm = Float32Array.from({ length: frames }, (_, i) => view.getInt16(44 + i * 2, true) / 32768);
-  return { pcm, rate, note, tunedNote };
+  return { pcm, rate, note, tunedNote, layer };
 }
 
 async function readRecording(name) {
@@ -45,7 +99,8 @@ async function readRecording(name) {
 
 export async function loadInstruments(read = readRecording) {
   const entries = await Promise.all(Object.entries(recordings).map(async ([name, samples]) => [
-    name, await Promise.all(samples.map(async ([file, note]) => decodeSample(await read(file), note, tunedNotes[file])))
+    name, await Promise.all(samples.map(async ([file, note, pitch, layer]) =>
+      decodeSample(await read(file), note, pitch ?? tunedNotes[file], layer)))
   ]));
   return Object.fromEntries(entries);
 }
@@ -377,6 +432,30 @@ function performanceTakes(bank, instrument, { velocity, articulation, alternate 
   return [...bank.celloLow, bank.cello[0], alternate ? bank.bowed[0] : bank.cello[1]];
 }
 
+function expandedTake(bank, mood, { instrument, note, performance }, repetitions) {
+  const { velocity, articulation } = performance;
+  let takes;
+  let layer = velocity >= .64 ? 2 : 1;
+  if (mood === 'Warmth' && instrument === 'piano') takes = bank.pianoWarm;
+  if (mood === 'Raw' && instrument === 'pizz') takes = bank.pizzRaw;
+  if (mood === 'Drift' && instrument === 'cello') {
+    takes = articulation === 'tremolo' ? bank.tremoloDrift : bank.celloDrift;
+    if (articulation === 'tremolo') layer = 1;
+  }
+  if (!takes?.length) return;
+
+  // Pick a recorded pitch first, then alternate real takes within its dynamic layer.
+  const pitch = takes.reduce((nearest, take) =>
+    Math.abs(take.note - note) < Math.abs(nearest - note) ? take.note : nearest, takes[0].note);
+  const variants = takes.filter(take => take.note === pitch && take.layer === layer);
+  if (variants.length < 2) return variants[0];
+
+  const key = pitch + ':' + layer;
+  const count = repetitions.get(key) ?? 0;
+  repetitions.set(key, count + 1);
+  return variants[count % variants.length];
+}
+
 export function instrumentEvents(samples, mood, baseDuration, version, music) {
   const { lead, reply, register } = arrangements[mood];
   const { points, phraseEnd } = instrumentPlan(samples, mood, baseDuration, version);
@@ -457,9 +536,13 @@ export function renderInstruments(samples, mood, sampleRate, baseDuration, bank,
   const duration = instrumentDuration(baseDuration, version);
   const dry = new Float32Array(Math.round(sampleRate * duration));
   const refined = version >= 8 && mood !== 'Raw';
-  for (const { instrument, note, time, length, level, expression, gesture, performance } of instrumentEvents(samples, mood, baseDuration, version, music)) {
+  const repetitions = new Map();
+  for (const event of instrumentEvents(samples, mood, baseDuration, version, music)) {
+    const { instrument, note, time, length, level, expression, gesture, performance } = event;
     if (performance) {
-      mixNote(dry, sampleRate, performanceTakes(bank, instrument, performance), note, time, level, length, expression, true);
+      const recording = version >= 13 ? expandedTake(bank, mood, event, repetitions) : undefined;
+      const takes = recording ? [recording] : performanceTakes(bank, instrument, performance);
+      mixNote(dry, sampleRate, takes, note, time, level, length, expression, true);
     } else if (version >= 9 && mood === 'Raw' && music) {
       const takes = instrument === 'pizz' ? [...bank.pizzLow, ...bank.pizz] : pianoTakes(bank, level > .23);
       mixNote(dry, sampleRate, takes, note, time, level, length, { ...expression, ease: true }, true);

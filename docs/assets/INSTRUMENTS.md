@@ -23,4 +23,56 @@ The sampled renderer uses individual recorded notes from Versilian Studios’ CC
 | cello-tremolo.wav | VSCO 2 CE, Cello Section, trem_C3_v1_1.wav |
 | pizz-c3.wav | VSCO 2 CE, Cello Section, pizzT_C3_v1_RR1.wav |
 
+## Engine 13 recordings
+
+Warm uses the Knight upright across six pitch zones and two real touch layers. Drift uses two bow strengths in five pitch zones plus three tremolo recordings. Raw uses two independent takes per dynamic layer in each of five pizzicato pitch zones. The original filenames follow each library's octave convention. SoundScape tunes each recording against its measured pitch.
+
+| Bundled file | Original recording |
+|---|---|
+| warm-piano-cs2-v1.wav | VCSL, Upright Piano, Knight, Sustains, Player_vl1_rr1_C#2.wav |
+| warm-piano-cs2-v2.wav | VCSL, Upright Piano, Knight, Sustains, Player_vl2_rr1_C#2.wav |
+| warm-piano-f2-v1.wav | VCSL, Upright Piano, Knight, Sustains, Player_vl1_rr1_F2.wav |
+| warm-piano-f2-v2.wav | VCSL, Upright Piano, Knight, Sustains, Player_vl2_rr1_F2.wav |
+| warm-piano-a2-v1.wav | VCSL, Upright Piano, Knight, Sustains, Player_vl1_rr1_A2.wav |
+| warm-piano-a2-v2.wav | VCSL, Upright Piano, Knight, Sustains, Player_vl2_rr1_A2.wav |
+| warm-piano-cs3-v1.wav | VCSL, Upright Piano, Knight, Sustains, Player_vl1_rr1_C#3.wav |
+| warm-piano-cs3-v2.wav | VCSL, Upright Piano, Knight, Sustains, Player_vl2_rr1_C#3.wav |
+| warm-piano-f3-v1.wav | VCSL, Upright Piano, Knight, Sustains, Player_vl1_rr1_F3.wav |
+| warm-piano-f3-v2.wav | VCSL, Upright Piano, Knight, Sustains, Player_vl2_rr1_F3.wav |
+| warm-piano-a3-v1.wav | VCSL, Upright Piano, Knight, Sustains, Player_vl1_rr1_A3.wav |
+| warm-piano-a3-v2.wav | VCSL, Upright Piano, Knight, Sustains, Player_vl2_rr1_A3.wav |
+| drift-cello-d2-v1.wav | VSCO 2 CE, Cello Section, susvib_D2_v1_1.wav |
+| drift-cello-d2-v3.wav | VSCO 2 CE, Cello Section, susvib_D2_v3_1.wav |
+| drift-cello-a2-v1.wav | VSCO 2 CE, Cello Section, susvib_A2_v1_1.wav |
+| drift-cello-a2-v3.wav | VSCO 2 CE, Cello Section, susvib_A2_v3_1.wav |
+| drift-cello-c3-v1.wav | VSCO 2 CE, Cello Section, susvib_C3_v1_1.wav |
+| drift-cello-c3-v3.wav | VSCO 2 CE, Cello Section, susvib_C3_v3_1.wav |
+| drift-cello-e3-v1.wav | VSCO 2 CE, Cello Section, susvib_E3_v1_1.wav |
+| drift-cello-e3-v3.wav | VSCO 2 CE, Cello Section, susvib_E3_v3_1.wav |
+| drift-cello-g3-v1.wav | VSCO 2 CE, Cello Section, susvib_G3_v1_1.wav |
+| drift-cello-g3-v3.wav | VSCO 2 CE, Cello Section, susvib_G3_v3_1.wav |
+| drift-tremolo-a2.wav | VSCO 2 CE, Cello Section, trem_A2_v1_1.wav |
+| drift-tremolo-c3.wav | VSCO 2 CE, Cello Section, trem_C3_v1_1.wav |
+| drift-tremolo-g3.wav | VSCO 2 CE, Cello Section, trem_G3_v1_1.wav |
+| raw-cello-b1-v1-1.wav | VSCO 2 CE, Cello Section, pizzT_B1_v1_RR1.wav |
+| raw-cello-b1-v1-2.wav | VSCO 2 CE, Cello Section, pizzT_B1_v1_RR2.wav |
+| raw-cello-b1-v2-1.wav | VSCO 2 CE, Cello Section, pizzT_B1_v2_RR1.wav |
+| raw-cello-b1-v2-2.wav | VSCO 2 CE, Cello Section, pizzT_B1_v2_RR2.wav |
+| raw-cello-f2-v1-1.wav | VSCO 2 CE, Cello Section, pizzT_F2_v1_RR1.wav |
+| raw-cello-f2-v1-2.wav | VSCO 2 CE, Cello Section, pizzT_F2_v1_RR2.wav |
+| raw-cello-f2-v2-1.wav | VSCO 2 CE, Cello Section, pizzT_F2_v2_RR1.wav |
+| raw-cello-f2-v2-2.wav | VSCO 2 CE, Cello Section, pizzT_F2_v2_RR2.wav |
+| raw-cello-a2-v1-1.wav | VSCO 2 CE, Cello Section, pizzT_A2_v1_RR1.wav |
+| raw-cello-a2-v1-2.wav | VSCO 2 CE, Cello Section, pizzT_A2_v1_RR2.wav |
+| raw-cello-a2-v2-1.wav | VSCO 2 CE, Cello Section, pizzT_A2_v2_RR1.wav |
+| raw-cello-a2-v2-2.wav | VSCO 2 CE, Cello Section, pizzT_A2_v2_RR2.wav |
+| raw-cello-c3-v1-1.wav | VSCO 2 CE, Cello Section, pizzT_C3_v1_RR1.wav |
+| raw-cello-c3-v1-2.wav | VSCO 2 CE, Cello Section, pizzT_C3_v1_RR2.wav |
+| raw-cello-c3-v2-1.wav | VSCO 2 CE, Cello Section, pizzT_C3_v2_RR1.wav |
+| raw-cello-c3-v2-2.wav | VSCO 2 CE, Cello Section, pizzT_C3_v2_RR2.wav |
+| raw-cello-e3-v1-1.wav | VSCO 2 CE, Cello Section, pizzT_E3_v1_RR1.wav |
+| raw-cello-e3-v1-2.wav | VSCO 2 CE, Cello Section, pizzT_E3_v1_RR2.wav |
+| raw-cello-e3-v2-1.wav | VSCO 2 CE, Cello Section, pizzT_E3_v2_RR1.wav |
+| raw-cello-e3-v2-2.wav | VSCO 2 CE, Cello Section, pizzT_E3_v2_RR2.wav |
+
 [Versilian Community Sample Library, source snapshot](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e) · [VSCO 2 Community Edition, source snapshot](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)

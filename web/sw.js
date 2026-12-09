@@ -9,6 +9,21 @@ const shell = [
   './assets/bass-d.wav', './assets/bass-a.wav', './assets/cello-bow-g3.wav',
   './assets/cello-short-c3.wav', './assets/cello-short-g3.wav', './assets/cello-low-bow.wav', './assets/cello-tremolo.wav',
   './assets/piano-low-soft.wav', './assets/piano-low-firm.wav', './assets/piano-mid-firm.wav', './assets/pizz-c3.wav',
+  './assets/warm-piano-cs2-v1.wav', './assets/warm-piano-cs2-v2.wav', './assets/warm-piano-f2-v1.wav',
+  './assets/warm-piano-f2-v2.wav', './assets/warm-piano-a2-v1.wav', './assets/warm-piano-a2-v2.wav',
+  './assets/warm-piano-cs3-v1.wav', './assets/warm-piano-cs3-v2.wav', './assets/warm-piano-f3-v1.wav',
+  './assets/warm-piano-f3-v2.wav', './assets/warm-piano-a3-v1.wav', './assets/warm-piano-a3-v2.wav',
+  './assets/drift-cello-d2-v1.wav', './assets/drift-cello-d2-v3.wav', './assets/drift-cello-a2-v1.wav',
+  './assets/drift-cello-a2-v3.wav', './assets/drift-cello-c3-v1.wav', './assets/drift-cello-c3-v3.wav',
+  './assets/drift-cello-e3-v1.wav', './assets/drift-cello-e3-v3.wav', './assets/drift-cello-g3-v1.wav',
+  './assets/drift-cello-g3-v3.wav', './assets/drift-tremolo-a2.wav', './assets/drift-tremolo-c3.wav',
+  './assets/drift-tremolo-g3.wav', './assets/raw-cello-b1-v1-1.wav', './assets/raw-cello-b1-v1-2.wav',
+  './assets/raw-cello-b1-v2-1.wav', './assets/raw-cello-b1-v2-2.wav', './assets/raw-cello-f2-v1-1.wav',
+  './assets/raw-cello-f2-v1-2.wav', './assets/raw-cello-f2-v2-1.wav', './assets/raw-cello-f2-v2-2.wav',
+  './assets/raw-cello-a2-v1-1.wav', './assets/raw-cello-a2-v1-2.wav', './assets/raw-cello-a2-v2-1.wav',
+  './assets/raw-cello-a2-v2-2.wav', './assets/raw-cello-c3-v1-1.wav', './assets/raw-cello-c3-v1-2.wav',
+  './assets/raw-cello-c3-v2-1.wav', './assets/raw-cello-c3-v2-2.wav', './assets/raw-cello-e3-v1-1.wav',
+  './assets/raw-cello-e3-v1-2.wav', './assets/raw-cello-e3-v2-1.wav', './assets/raw-cello-e3-v2-2.wav',
   './src/instruments.js', './src/music.js', './src/orchestra.js', './src/app.js', './src/engine.js', './src/audio.js', './src/pictures.js', './src/storage.js', './src/video.js'
 ];
 const files = new Set(shell.map(path => new URL(path, self.registration.scope).href));

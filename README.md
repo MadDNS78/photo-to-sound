@@ -33,13 +33,13 @@ Commit the source changes and the updated `docs/` folder together. GitHub Pages 
 
 ## Listening comparisons
 
-Generate paired Engine 11 and Engine 12 exports. Both versions use A natural minor at octaves 2–5 for the comparison.
+Generate paired Engine 12 and Engine 13 exports. Both versions use A natural minor at octaves 2–5 for the comparison.
 
 ```sh
 node web/scripts/audition.mjs /tmp/soundscape-auditions
 ```
 
-Play the same source at a fixed listening volume and compare the attack, note transitions and sustained cello. Compare Drift, Warm and Raw on the same contour. Compare Engine 11 and 12 on Warm and Raw to hear the changes in touch and the length of the cello answers. Try the free-pitch Warmth export to hear how the quantizer affects the phrase. Import different photos and keep the same mood to hear how their contours change timing and pitch. The script can also take a JSON file of named arrays of normalized contour samples as its second argument.
+Compare Drift, Warm and Raw on the same contour at a fixed listening volume. Listen for changes in the upright piano attack, the soft and firm cello bows, and repeated plucks. The comparison keeps the note events and effects the same between engine versions. Try the free-pitch Warmth export to hear how the quantizer affects the phrase. Import different photos and keep the same mood to hear how their contours change timing and pitch. The script can also take a JSON file of named arrays of normalized contour samples as its second argument.
 
 ## MVP validation
 
@@ -51,6 +51,7 @@ Play the same source at a fixed listening volume and compare the attack, note tr
 - Engine 10 browser checks verified a low-contrast JPEG import, A natural minor, playback, and WAV preparation. Twenty-four Engine 9 reference renders matched their original PCM hashes. The unit tests cover the measured low-contrast contour, noise rejection and decaying echo and hall energy.
 - Engine 11 browser checks verified photo import, Drift playback and WAV preparation. All 24 Engine 10 reference renders stayed bit-identical. Raw and Pure also matched across the two reference contours with and without quantization. The owner preferred the new phrasing in the listening review.
 - Engine 12 browser checks verified the three choices on import, reopening an original Depth moment, saving a Warm remix and preparing a Raw WAV. All 24 Engine 11 reference renders remained bit-identical. The four Drift renders also matched across the two engine versions. The Warm and Raw listening comparison remains open.
+- Engine 13 browser checks verified photo import, playback and WAV preparation in Warm, Drift and Raw. All 24 Engine 12 reference renders stayed bit-identical. Nine paired note plans matched, and all 63 recordings are included in the production bundle and offline cache list. The A/B recordings are ready for a listening review.
 - The compact controls were checked at 390 px and desktop widths. The player, region and share controls retained 44 px tap targets, and import, playback and WAV preparation still worked.
 - The production build was verified at a local subpath with its service worker and audio assets. The public build is served at [SoundScape on GitHub Pages](https://maddns78.github.io/photo-to-sound/).
 

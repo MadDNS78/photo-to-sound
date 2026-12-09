@@ -98,3 +98,10 @@ The selected scale still constrains each pitch. The room, hall, echo and compres
 Drift, Warm and Raw use the same contour landmarks and phrasing rules, with instrumentation, register, density, touch and space set per preset. Drift keeps the Engine 11 cello and harp mix. Warm keeps the piano in front and gives the cello answers longer bows. Raw keeps the close, short plucked cello with lighter piano and bass accents. Its soft and strong attacks, gaps between gestures and mix now use the same performance machinery as the other presets. Room, hall and echo remain short in Raw and apply with and without pitch quantization.
 
 New captures suggest Warm for warm, saturated images, Raw for dense edges and Drift otherwise. Still, Depth and Pure stay available on their own saved moments. The label Warm uses the existing stored ID `Warmth`. The Signal Lab retains Pure and its direct mappings.
+
+
+## Engine 13 expanded CC0 recordings
+
+Warm uses the recorded Knight upright at six pitches and two touch strengths. Drift adds soft and firm sustained cello in five registers plus three tremolo recordings. Raw picks the nearest recorded pluck across five pitches, chooses its recorded dynamic layer from the contour gesture and alternates the two takes of that layer deterministically. Each take is tuned to the chosen note from its measured recorded pitch.
+
+The contour still determines all note pitches, scheduling and gestures. Existing room, hall, echo and compression settings apply to the expanded bank. Older engine versions keep the original recordings. The expanded sample files ship with the offline cache. See [instrument credits](web/assets/INSTRUMENTS.md) for source paths and license.
