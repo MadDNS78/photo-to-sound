@@ -11,34 +11,6 @@ function PhotoIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 4-4 5 5M15 8h.1"/></svg>;
 }
 
-function BrandWave() {
-  const ridges = [[.27, .075, 24], [.54, .073, 53], [.80, .077, 17]];
-  return <svg className="brand-wave" viewBox="0 0 720 174" aria-hidden="true">
-    <defs>
-      <linearGradient id="brand-wave-ink" x1="0" y1="0" x2="0" y2="174" gradientUnits="userSpaceOnUse">
-        <stop offset="0" stopColor="#b0b0b0" />
-        <stop offset=".48" stopColor="#525252" />
-        <stop offset=".57" stopColor="#191919" />
-      </linearGradient>
-    </defs>
-    {Array.from({ length: 25 }, (_, line) => {
-      const layer = (line - 12) / 12;
-      const path = Array.from({ length: 121 }, (_, point) => {
-        const x = point / 120;
-        const height = ridges.reduce((sum, [center, width, gain], index) => {
-          const direction = index === 0 ? -1 : 1;
-          const slope = (x - center - direction * layer * .036) / width;
-          const ridge = gain * Math.exp(-slope * slope);
-          return sum + direction * ridge * (1 + layer * .14);
-        }, 0);
-        const y = 87 - layer * height + 4 * Math.sin(x * 12.5);
-        return (point ? 'L' : 'M') + (x * 720).toFixed(1) + ' ' + y.toFixed(1);
-      }).join('');
-      return <path key={line} d={path} opacity={.85 - Math.abs(layer) * .19} />;
-    })}
-  </svg>;
-}
-
 function App() {
   return <Fragment>
   <header className="masthead">
@@ -54,18 +26,15 @@ function App() {
     <p id="notice" className="status-note" role="status" hidden></p>
     <section id="capture" aria-labelledby="capture-title">
       <figure className="brand-photo">
-        <img src="./assets/lake-reference.png" alt="Mountain ridges reflected in a lake at dawn with illustrative lines" width="1536" height="480" fetchPriority="high" />
+        <img src="./assets/lakeform-hero.jpg" alt="" width="1536" height="1024" fetchPriority="high" />
       </figure>
       <div className="hero-copy">
-        <div className="hero-editorial">
-          <h1 id="capture-title" tabIndex="-1">Find the unheard.</h1>
-          <p>Turn your visual moments into audible experiences.</p>
-          <BrandWave />
-          <p className="hero-experience">Explore. Listen. Create.</p>
-        </div>
+        <p className="hero-experience">Explore. Listen. Create.</p>
+        <h1 id="capture-title" tabIndex="-1">Find the unheard.</h1>
+        <p className="hero-support">Turn your visual moments into audible experiences.</p>
         <div className="actions">
-          <GlassButton type="button" variant="contained" data-pick="import">Import a photo</GlassButton>
-          <GlassButton type="button" data-pick="camera">Use camera</GlassButton>
+          <GlassButton type="button" className="import-action" size="small" data-pick="import"><PhotoIcon />Import a photo</GlassButton>
+          <GlassButton type="button" size="small" data-pick="camera">Use camera</GlassButton>
         </div>
       </div>
     </section>
@@ -147,7 +116,7 @@ function App() {
               </fieldset>
             </form>
           </details>
-          <details id="musical-interpretation" className="interpretation">
+          <details id="musical-interpretation" className="interpretation" open>
             <summary>Musical interpretation</summary>
             <label><input id="music-enabled" type="checkbox" aria-describedby="music-note" /> Quantize pitch</label>
             <p id="music-note" hidden>Quantization is available for pitch-based interpretations.</p>

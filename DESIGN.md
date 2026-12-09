@@ -2,7 +2,7 @@
 
 ## Art direction
 
-Minimal Scandinavian editorial design. Use neutral black, white and grays across the interface. Photography carries all color. Explore retains the original mountain-lake artwork above a light editorial panel with “Find the unheard.”, the approved supporting line, the organic brand graphic and “Explore. Listen. Create.” The brand graphic is illustrative. Moment overlays, collection thumbnails and Signal Lab plots use their actual source data.
+Minimal Scandinavian editorial design. Use neutral black, white and grays across the interface. Photography carries all color. Explore uses the full-bleed Lakeform photograph with left-aligned white copy over a restrained dark gradient. The existing claim, supporting line and “Explore. Listen. Create.” sit directly on the photo. Moment overlays, collection thumbnails and Signal Lab plots use their actual source data.
 
 Photography provides emotion. Typography provides hierarchy. Glass provides interaction. The waveform provides identity.
 
@@ -26,8 +26,8 @@ Shared tokens and Material UI overrides live in `web/ui/theme.js`. MUI provides 
 
 ## Screens and states
 
-- **Explore** pairs the original reflective lake artwork with the approved editorial panel and visible import and camera actions.
-- **Moment and saved detail** use the photograph to inform the full-width backdrop. The original proportions and measured contour stay visible, and the file or saved title appears as secondary metadata below the Listen heading. A wide translucent surface groups a circular Play/Pause button, a layered audio envelope, seek slider, Loop toggle, mood selector, and labeled Save and Share icons. The layered envelope uses percentiles of the actual rendered PCM amplitude. On the photograph, the envelope follows the extracted line and uses the same contour timeline as the playback marker. The miniature contour on the interpretation row uses the actual extracted profile. The suggested mood appears when it differs from the current mood. Image interpretation discloses contour visibility and region controls. Musical interpretation discloses optional root, scale and register controls within the same player. Reduced motion keeps the still contour.
+- **Explore** pairs the wooded lake reflection with compact glass Import a photo and Use camera actions.
+- **Moment and saved detail** use the photograph to inform the full-width backdrop. The original proportions and measured contour stay visible, and the file or saved title appears as secondary metadata below the Listen heading. A wide translucent surface groups a circular Play/Pause button, a layered audio envelope, seek slider, Loop toggle, mood selector, and labeled Save and Share icons. The layered envelope uses percentiles of the actual rendered PCM amplitude. On the photograph, the envelope follows the extracted line and uses the same contour timeline as the playback marker. The miniature contour on the interpretation row uses the actual extracted profile. The suggested mood appears when it differs from the current mood. Image interpretation discloses contour visibility and region controls. Musical interpretation opens with the player. Quantize pitch remains opt-in, and enabling it reveals the root, scale and register controls. Reduced motion keeps the still contour.
 - **Collection** uses glass photo cards with measured contour thumbnails, title, mood and duration. The empty state points to Explore.
 - **Dialogs** use readable glass over a darkened backdrop. The share formats and delete confirmation retain their existing behavior.
 - **Signal Lab** uses the same controls and neutral trace styling for its contour and audio plots.
@@ -38,6 +38,6 @@ Maintain at least 44 px touch targets, visible keyboard focus and AA text contra
 
 ## Lakeform image
 
-[Lakeform hero](web/assets/lakeform-hero.jpg) is retained as an alternate study. It was made with the built-in ImageGen tool and encoded as JPEG.
+[Lakeform hero](web/assets/lakeform-hero.jpg) is the Explore background. It was made with the built-in ImageGen tool and encoded as JPEG.
 
 > Photorealistic landscape photograph, wide horizontal 3:2 intended as a website background. A completely still lake at dawn with a continuous irregular shoreline of deciduous trees, mist skimming the water, distinct mirrored reflections, blue-charcoal dusk tones on the left and restrained honey-colored sunlight entering from the far right. Flat wooded lakeside with no mountains. Put the tallest tree silhouettes near the middle distance, shoreline around 42% from top, preserve an expansive soft dark reflection in lower foreground to support white controls. Quiet, naturally exposed, cinematic editorial real photography. Only the landscape, no UI, lettering, illustrations, added waveforms, logos, borders or overlays.

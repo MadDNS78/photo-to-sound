@@ -4,10 +4,6 @@ import NativeSelect from '@mui/material/NativeSelect';
 import { createTheme, styled } from '@mui/material/styles';
 
 export const variables = {
-  '--editorial-paper': '#fafafa',
-  '--editorial-ink': '#191919',
-  '--editorial-muted': '#575757',
-  '--editorial-line': '#e5e5e5',
   '--canvas': '#101010',
   '--ink': '#fff',
   '--muted': '#c3c3c3',

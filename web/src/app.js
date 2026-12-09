@@ -307,7 +307,7 @@ async function showMoment(moment, ticket) {
   get('overlay').checked = true;
   loop.setAttribute('aria-pressed', 'false');
   interpretation.open = false;
-  musicPanel.open = false;
+  musicPanel.open = true;
   displayCurrent();
   get('moment-title').focus();
 }

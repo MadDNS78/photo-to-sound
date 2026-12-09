@@ -65,41 +65,41 @@ body:has(#capture:not([hidden])) .masthead {
 
 #capture {
   position: relative;
-  display: grid;
-  align-items: end;
   min-height: min(950px, 100svh);
   isolation: isolate;
 }
-.brand-photo { position: absolute; z-index: -1; inset: 0 0 auto; height: min(57svh, 620px); overflow: hidden; }
+.brand-photo { position: absolute; z-index: -1; inset: 0; overflow: hidden; }
 .brand-photo img { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
 .brand-photo::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(to bottom, transparent 26%, rgba(0,0,0,.1) 43%, rgba(16,16,16,.91) 83%, var(--canvas));
+  background:
+    linear-gradient(90deg, #000b, #0008 46%, transparent 86%),
+    linear-gradient(180deg, #10101062, transparent 26%, transparent 52%, var(--canvas));
 }
 .hero-copy {
-  width: min(100% - 2 * var(--gutter), 48rem);
-  margin-inline: auto;
-  padding: clamp(13rem, 39svh, 25rem) 0 clamp(1.5rem, 4vh, 3rem);
+  max-width: 44rem;
+  padding: clamp(8.75rem, 19svh, 12.5rem) 0 4rem;
+  margin-inline: clamp(1.25rem, 7vw, 6rem);
 }
-.hero-editorial {
-  padding: clamp(1rem, 3vw, 1.5rem);
-  border: 1px solid var(--editorial-line);
-  border-radius: 18px;
-  background: var(--editorial-paper);
-  color: var(--editorial-ink);
+.hero-copy h1 {
+  max-width: 11ch;
+  margin-bottom: .95rem;
+  font-size: clamp(2.4rem, 6.6vw, 5rem);
+  line-height: 1.02;
+  text-wrap: balance;
 }
-.hero-editorial h1 { font-size: clamp(2rem, 5vw, 3.5rem); margin-bottom: .6rem; }
-.hero-editorial p { color: var(--editorial-muted); margin: 0; }
-.hero-editorial .hero-experience { color: inherit; font-size: clamp(1.3rem, 3.45vw, 1.85rem); letter-spacing: -.04em; }
-.brand-wave { display: block; width: 100%; margin-block: .8rem 1rem; }
-.brand-wave path { fill: none; stroke: url(#brand-wave-ink); stroke-width: 1.2; }
-.hero-copy .actions { justify-content: center; margin-top: 1rem; }
-@media (min-width: 35.01rem) and (max-height: 780px) {
-  .hero-copy { padding-top: clamp(10rem, 33svh, 15.5rem); }
-  .brand-wave { max-height: 160px; }
+.hero-experience {
+  margin-bottom: clamp(1rem, 3.2vw, 2.4rem);
+  color: var(--ink);
+  font-size: clamp(.71rem, 1.25vw, .88rem);
+  letter-spacing: .22em;
+  text-transform: uppercase;
 }
+.hero-support { color: var(--ink); margin: 0; font-size: clamp(.88rem, 1.4vw, 1rem); }
+.hero-copy .actions { margin-top: clamp(1.25rem, 3vw, 2.2rem); gap: .55rem; }
+.hero-copy .actions > button, button.import-action { min-height: 44px; padding: 6px 14px; font-size: .8rem; }
 
 #collection, .lab {
   width: min(100% - 2 * var(--gutter), 76rem);
@@ -107,7 +107,7 @@ body:has(#capture:not([hidden])) .masthead {
   padding-block: clamp(1.9rem, 6vw, 5rem);
 }
 #notice { position: relative; z-index: 2; width: min(calc(100% - 2 * var(--gutter)), 76rem); margin: 1rem auto 0; }
-body:has(#capture:not([hidden])) #notice { position: absolute; inset: 52px 0 auto; }
+body:has(#capture:not([hidden])) #notice { position: absolute; inset: clamp(62px, 8.3vw, 88px) 0 auto; }
 .status-note { border: 1px solid var(--line); background: #232323; border-radius: 12px; padding: .7rem .95rem; }
 
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
@@ -253,10 +253,12 @@ canvas { max-width: 100%; }
 @media (max-width: 35rem) {
   .wordmark svg { width: 1.2rem; }
   .masthead nav { letter-spacing: .07em; }
-  .brand-photo { height: min(53svh, 490px); }
-  .hero-copy { padding-block: clamp(11.5rem, 37svh, 22rem) clamp(1.5rem, 4svh, 3rem); }
-  .hero-editorial h1 { font-size: clamp(2rem, 8vw, 2.5rem); }
-  .hero-copy .actions > button { padding-inline: 14px; }
+  .brand-photo img { object-position: 43% center; }
+  .brand-photo::after {
+    background: linear-gradient(115deg, #000b, #0008 57%, transparent),
+      linear-gradient(180deg, transparent 55%, var(--canvas));
+  }
+  .hero-copy { padding-top: clamp(8.25rem, 21svh, 11rem); }
   .photo { min-height: clamp(12rem, 55vw, 17rem); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -274,9 +276,10 @@ canvas { max-width: 100%; }
 .wordmark { font-size: clamp(1.05rem, 2.8vw, 1.8rem); gap: .65rem; }
 .wordmark svg { width: clamp(1.2rem, 3.4vw, 2.45rem); }
 button.import-action {
-  gap: .85rem; min-height: clamp(52px, 6vw, 67px); padding-inline: clamp(1.2rem, 3.5vw, 2.5rem);
-  font-size: clamp(1rem, 2.2vw, 1.35rem); letter-spacing: -.025em;
-  border-color: #ffffffa6; box-shadow: inset 0 0 14px #ffffff38, 0 1px 9px #ffffff24; background: #ffffff23;
+  gap: .5rem;
+  border-color: #ffffffa6;
+  box-shadow: inset 0 0 11px #ffffff28;
+  background: #ffffff21;
 }
 .import-action svg, .player-panel button svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -291,8 +294,7 @@ button.import-action {
 .moment-heading > div { min-width: 0; }
 .moment-heading h1 { font-size: clamp(1.5rem, 3vw, 2.25rem); letter-spacing: -.04em; }
 #moment-name { margin: .2rem 0 0; color: var(--ink); font-size: .75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.moment-heading .import-action { min-height: 46px; font-size: .95rem; padding-inline: 1rem; margin-top: .25rem; }
-.moment-heading .import-action svg { width: 18px; height: 18px; }
+.import-action svg { width: 17px; height: 17px; }
 .photo { min-height: clamp(15rem, 39vw, 34rem); max-height: min(68svh, 48rem); }
 .photo img {
   mask-image: linear-gradient(transparent, #000 13%, #000 82%, transparent);
@@ -331,7 +333,8 @@ button.import-action {
 .player-options .mood select { min-height: 44px; font-size: clamp(.86rem, 1.65vw, 1rem); }
 #suggested { grid-column: 2; }
 .player-actions { gap: clamp(.35rem, 2.4vw, 1.45rem); }
-#save, #share, #correct { gap: .66rem; min-height: 44px; font-size: clamp(.8rem, 1.65vw, 1rem); letter-spacing: -.018em; }
+#save, #share, #correct { gap: .5rem; min-height: 44px; padding: 6px 14px; font-size: .8rem; }
+#save svg, #share svg, #correct svg { width: 18px; height: 18px; }
 #save:disabled[data-saved="true"] { opacity: .7; }
 .interpretation { margin-top: .15rem; }
 .interpretation summary { min-height: 44px; color: var(--muted); font-size: .72rem; }
