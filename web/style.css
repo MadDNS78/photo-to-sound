@@ -69,7 +69,7 @@ body:has(#capture:not([hidden])) .masthead {
   isolation: isolate;
 }
 .brand-photo { position: absolute; z-index: -1; inset: 0; overflow: hidden; }
-.brand-photo img { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
+.brand-photo .hero-image { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
 .brand-photo::after {
   content: '';
   position: absolute;
@@ -77,6 +77,17 @@ body:has(#capture:not([hidden])) .masthead {
   background:
     linear-gradient(90deg, #000b, #0008 46%, transparent 86%),
     linear-gradient(180deg, #10101062, transparent 26%, transparent 52%, var(--canvas));
+}
+.hero-wave {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  width: min(94%, 84rem);
+  height: auto;
+  transform: translate(-50%, -50%);
+  opacity: .31;
+  pointer-events: none;
 }
 .hero-copy {
   max-width: 44rem;
@@ -253,11 +264,12 @@ canvas { max-width: 100%; }
 @media (max-width: 35rem) {
   .wordmark svg { width: 1.2rem; }
   .masthead nav { letter-spacing: .07em; }
-  .brand-photo img { object-position: 43% center; }
+  .brand-photo .hero-image { object-position: 43% center; }
   .brand-photo::after {
     background: linear-gradient(115deg, #000b, #0008 57%, transparent),
       linear-gradient(180deg, transparent 55%, var(--canvas));
   }
+  .hero-wave { top: 57%; width: 112%; }
   .hero-copy { padding-top: clamp(8.25rem, 21svh, 11rem); }
   .photo { min-height: clamp(12rem, 55vw, 17rem); }
 }

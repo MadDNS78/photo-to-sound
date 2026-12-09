@@ -2,7 +2,7 @@
 
 ## Art direction
 
-Minimal Scandinavian editorial design. Use neutral black, white and grays across the interface. Photography carries all color. Explore uses the full-bleed Lakeform photograph with left-aligned white copy over a restrained dark gradient. The existing claim, supporting line and “Explore. Listen. Create.” sit directly on the photo. Moment overlays, collection thumbnails and Signal Lab plots use their actual source data.
+Minimal Scandinavian editorial design. Use neutral black, white and grays across the interface. Photography carries all color. Explore uses the full-bleed Lakeform photograph with left-aligned white copy over a restrained dark gradient. The existing claim, supporting line and “Explore. Listen. Create.” sit directly on the photo. The supplied 22-line waveform crosses the lake reflection in translucent white as a decorative overlay. Moment overlays, collection thumbnails and Signal Lab plots use their actual source data.
 
 Photography provides emotion. Typography provides hierarchy. Glass provides interaction. The waveform provides identity.
 

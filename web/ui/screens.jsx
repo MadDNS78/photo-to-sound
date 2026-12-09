@@ -26,7 +26,8 @@ function App() {
     <p id="notice" className="status-note" role="status" hidden></p>
     <section id="capture" aria-labelledby="capture-title">
       <figure className="brand-photo">
-        <img src="./assets/lakeform-hero.jpg" alt="" width="1536" height="1024" fetchPriority="high" />
+        <img className="hero-image" src="./assets/lakeform-hero.jpg" alt="" width="1536" height="1024" fetchPriority="high" />
+        <img className="hero-wave" src="./assets/hero-wave.svg" alt="" width="340" height="90" />
       </figure>
       <div className="hero-copy">
         <p className="hero-experience">Explore. Listen. Create.</p>
