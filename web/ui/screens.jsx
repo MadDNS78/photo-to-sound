@@ -14,19 +14,27 @@ function PhotoIcon() {
 function BrandWave() {
   const ridges = [[.27, .075, 24], [.54, .073, 53], [.80, .077, 17]];
   return <svg className="brand-wave" viewBox="0 0 720 174" aria-hidden="true">
+    <defs>
+      <linearGradient id="brand-wave-ink" x1="0" y1="0" x2="0" y2="174" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stopColor="#b0b0b0" />
+        <stop offset=".48" stopColor="#525252" />
+        <stop offset=".57" stopColor="#191919" />
+      </linearGradient>
+    </defs>
     {Array.from({ length: 25 }, (_, line) => {
       const layer = (line - 12) / 12;
       const path = Array.from({ length: 121 }, (_, point) => {
         const x = point / 120;
         const height = ridges.reduce((sum, [center, width, gain], index) => {
-          const slope = (x - center - layer * .036) / width;
+          const direction = index === 0 ? -1 : 1;
+          const slope = (x - center - direction * layer * .036) / width;
           const ridge = gain * Math.exp(-slope * slope);
-          return sum + (index === 0 ? -ridge : ridge) * (1 + layer * .14);
+          return sum + direction * ridge * (1 + layer * .14);
         }, 0);
         const y = 87 - layer * height + 4 * Math.sin(x * 12.5);
         return (point ? 'L' : 'M') + (x * 720).toFixed(1) + ' ' + y.toFixed(1);
       }).join('');
-      return <path key={line} d={path} opacity={.88 - line * .022} />;
+      return <path key={line} d={path} opacity={.85 - Math.abs(layer) * .19} />;
     })}
   </svg>;
 }

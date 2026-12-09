@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "SoundScape",
+  "name": "SoundScape.",
   "short_name": "SoundScape",
-  "description": "Hear the shapes in your photos.",
+  "description": "Turn your visual moments into audible experiences.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

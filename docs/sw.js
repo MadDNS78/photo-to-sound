@@ -1,4 +1,4 @@
-const VERSION = 'soundscape-build-001-99a028c2b5d9';
+const VERSION = 'soundscape-build-001-64a90c7ea6bb';
 const PREFIX = 'soundscape:' + self.registration.scope + ':';
 const CACHE = PREFIX + VERSION;
 const shell = [
@@ -8,7 +8,7 @@ const shell = [
   './assets/harp-d4.wav', './assets/harp-a4.wav', './assets/pizz-g3.wav',
   './assets/bass-d.wav', './assets/bass-a.wav', './assets/cello-bow-g3.wav',
   './assets/cello-short-c3.wav', './assets/cello-short-g3.wav',
-  './src/instruments.js', './src/orchestra.js', './src/app.js', './src/engine.js', './src/audio.js', './src/pictures.js', './src/storage.js', './src/video.js'
+  './src/instruments.js', './src/music.js', './src/orchestra.js', './src/app.js', './src/engine.js', './src/audio.js', './src/pictures.js', './src/storage.js', './src/video.js'
 ];
 const files = new Set(shell.map(path => new URL(path, self.registration.scope).href));
 

@@ -1,6 +1,7 @@
 import { loadInstruments } from './instruments.js';
 import { ENGINE_VERSION, SUPPORTED_ENGINE_VERSIONS, SAMPLE_RATE, contourTimeline, durationFor, positionAt, render, wav } from './engine.js';
 import { createPlayer } from './audio.js';
+import { ROOTS, SCALES, hasPitch, musicSettings, sameMusic, scaleNotes } from './music.js';
 import { FULL_REGION, analyze, decode, drawTrace, drawTracePlayback, imageBlob, projectPoint, visual } from './pictures.js';
 import { deleteMoment, getMoment, listMoments, putMoment } from './storage.js';
 import { recordVideo, videoType } from './video.js';
@@ -21,6 +22,8 @@ const regionForm = get('region-form');
 const progress = get('progress');
 const loop = get('loop');
 const interpretation = get('interpretation');
+const musicPanel = get('musical-interpretation');
+const musicInputs = ['enabled', 'root', 'scale', 'low', 'high'].map(field => get('music-' + field));
 const regionFields = [...regionForm.querySelectorAll('input')];
 let current, draft, picture, pcm;
 let analysisTicket = 0, routeTicket = 0;
@@ -40,8 +43,30 @@ function clock(seconds) {
   return Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
 }
 
+function isSaved(moment) {
+  return Boolean(moment.record && moment.record.mood === moment.mood && sameMusic(moment.music, moment.record.music));
+}
+
 function renderVersion(moment) {
-  return moment.record?.mood === moment.mood ? moment.record.engineVersion : ENGINE_VERSION;
+  return isSaved(moment) ? moment.record.engineVersion : ENGINE_VERSION;
+}
+
+function syncMusicControls() {
+  const { enabled, root, scale, low, high } = current.music;
+  const supported = hasPitch(current.mapping);
+  const [toggle, rootField, scaleField, lowField, highField] = musicInputs;
+  toggle.checked = enabled && supported;
+  toggle.disabled = !supported || get('mood').disabled;
+  get('music-note').hidden = supported;
+  get('music-settings').hidden = !toggle.checked;
+  rootField.value = root;
+  scaleField.value = scale;
+  lowField.value = low;
+  highField.value = high;
+  get('music-notes').textContent = scaleNotes(current.music).map(note => {
+    const names = ROOTS[note].split(' / ');
+    return names[root === 5 || [1, 3, 8, 10].includes(root) ? names.length - 1 : 0];
+  }).join(' · ');
 }
 
 const player = createPlayer((fraction, state) => {
@@ -69,9 +94,11 @@ function syncControls() {
   const hasAudio = Boolean(pcm);
   get('play').disabled = loop.disabled = progress.disabled = !hasAudio;
   get('mood').disabled = !current.geometry.samples?.some(value => value !== 0);
-  get('save').disabled = saving || !hasAudio || Boolean(current.record && current.mood === current.record.mood);
-  const saved = current.record?.mood === current.mood;
-  const saveLabel = saved ? 'Saved' : current.record ? 'Save as new moment' : 'Save';
+  const saved = isSaved(current);
+  get('save').disabled = saving || !hasAudio || saved;
+  const saveLabel = saved ? 'Saved' : current.record ? 'Save remix' : 'Save';
+  get('rename-form').hidden = get('delete').hidden = !saved;
+  syncMusicControls();
   get('save').setAttribute('aria-label', saveLabel);
   get('save-label').textContent = saveLabel;
   get('save').title = saveLabel;
@@ -89,7 +116,7 @@ function prepareSound() {
   const hasContour = samples?.some(value => value !== 0);
   const unavailable = version >= 3 && current.mapping === 'frequency' && current.mood !== 'Pure' && !instrumentBank;
   pcm = !unavailable && hasContour
-    ? render(samples, current.mood, current.mapping, SAMPLE_RATE, version, instrumentBank)
+    ? render(samples, current.mood, current.mapping, SAMPLE_RATE, version, instrumentBank, current.music)
     : null;
   timeline = pcm ? contourTimeline(samples, current.mood, current.mapping, version) : [];
   drawInstrumentWave(pcm);
@@ -246,10 +273,9 @@ function updateConfidence() {
 }
 
 function displayCurrent() {
-  get('moment-title').textContent = current.title;
+  get('moment-name').textContent = current.title;
   get('title').value = current.title;
   get('mood').value = current.mood;
-  get('rename-form').hidden = get('delete').hidden = !current.record;
   regionForm.hidden = true;
   get('correct').setAttribute('aria-expanded', 'false');
   prepareSound();
@@ -272,13 +298,16 @@ async function showMoment(moment, ticket) {
   releasePhoto();
   picture = decoded;
   current = moment;
+  current.music = musicSettings(current.music);
+  if (!hasPitch(current.mapping)) current.music.enabled = false;
   get('moment').hidden = false;
   stage.style.setProperty('--moment-photo', 'url("' + decoded.url + '")');
   stage.style.setProperty('--photo-ratio', picture.photo.naturalWidth + ' / ' + picture.photo.naturalHeight);
   photoElement.src = picture.url;
   get('overlay').checked = true;
   loop.setAttribute('aria-pressed', 'false');
-  interpretation.open = true;
+  interpretation.open = false;
+  musicPanel.open = false;
   displayCurrent();
   get('moment-title').focus();
 }
@@ -303,7 +332,10 @@ async function showCollection(ticket) {
     const title = document.createElement('strong');
     title.textContent = record.title;
     const metadata = document.createElement('span');
-    metadata.textContent = record.mood + ' · ' + clock(record.duration);
+    const { enabled, root, scale, low, high } = musicSettings(record.music);
+    const octave = low === high ? String(low) : low + '–' + high;
+    const musical = enabled ? ' · ' + ROOTS[root] + ' ' + SCALES[scale].label.split(' / ')[0] + ' · ' + octave : '';
+    metadata.textContent = record.mood + musical + ' · ' + clock(record.duration);
     open.append(thumbnail, title, metadata);
     item.append(open);
     get('moments').append(item);
@@ -487,36 +519,57 @@ progress.onchange = () => {
   if (resume && pcm && position < 1) void player.play(pcm, repeatOn(), position);
   else player.pause(position);
 };
-get('mood').onchange = () => {
-  const restart = audioState === 'playing' || audioState === 'loading';
-  current.mood = get('mood').value;
+function refreshInterpretation() {
+  const restart = isPlaying();
   prepareSound();
   if (restart && pcm) void player.play(pcm, repeatOn());
+}
+
+get('mood').onchange = () => {
+  current.mood = get('mood').value;
+  refreshInterpretation();
 };
+
+for (const input of musicInputs) {
+  input.onchange = () => {
+    const [toggle, rootField, scaleField, lowField, highField] = musicInputs;
+    let low = Number(lowField.value);
+    let high = Number(highField.value);
+    if (input === lowField) high = Math.max(low, high);
+    if (input === highField) low = Math.min(low, high);
+    current.music = musicSettings({
+      enabled: toggle.checked, root: Number(rootField.value), scale: scaleField.value, low, high
+    });
+    refreshInterpretation();
+  };
+}
 window.addEventListener('pagehide', player.stop);
 window.addEventListener('hashchange', route);
 
 get('save').onclick = async () => {
-  if (saving || !current || !pcm) return;
+  if (saving || !current || !pcm || isSaved(current)) return;
   const opened = current;
   const ticket = routeTicket;
   saving = true;
   syncControls();
-  const { title, originalImage, geometry, region, mood, mapping } = opened;
+  const { title, originalImage, geometry, region, mood, mapping, record: original } = opened;
+  const music = musicSettings(opened.music);
+  const duration = pcm.length / SAMPLE_RATE;
+  const engineVersion = renderVersion(opened);
   try {
     const thumbnail = await imageBlob(visual(picture.photo, geometry, region, 384), 'image/webp');
     const record = {
       id: crypto.randomUUID(), createdAt: Date.now(), title, originalImage, geometry, region,
-      mood, mapping, duration: durationFor(mood, mapping, ENGINE_VERSION), engineVersion: ENGINE_VERSION, thumbnail
+      mood, mapping, music, duration, engineVersion, thumbnail,
+      ...(original ? { remixOf: original.remixOf ?? original.id } : {})
     };
     await putMoment(record);
     if (routeTicket !== ticket || current !== opened) return;
-    if (current.mood === mood) {
+    if (current.mood === mood && sameMusic(current.music, music)) {
       current.record = record;
       history.replaceState(null, '', '#moment/' + record.id);
-      get('rename-form').hidden = get('delete').hidden = false;
     }
-    message('Saved to your collection.');
+    message(original ? 'Remix saved to your collection.' : 'Saved to your collection.');
   } catch {
     if (routeTicket === ticket) message('This browser could not save the moment. You can still export it from Share.');
   } finally {
@@ -538,7 +591,7 @@ get('rename-form').onsubmit = async event => {
     await putMoment(record);
     if (current === opened) {
       Object.assign(current, { title, record });
-      get('moment-title').textContent = title;
+      get('moment-name').textContent = title;
       message('Moment renamed.');
     }
   } catch {

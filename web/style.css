@@ -94,8 +94,12 @@ body:has(#capture:not([hidden])) .masthead {
 .hero-editorial p { color: var(--editorial-muted); margin: 0; }
 .hero-editorial .hero-experience { color: inherit; font-size: clamp(1.3rem, 3.45vw, 1.85rem); letter-spacing: -.04em; }
 .brand-wave { display: block; width: 100%; margin-block: .8rem 1rem; }
-.brand-wave path { fill: none; stroke: currentColor; stroke-width: 1.2; }
+.brand-wave path { fill: none; stroke: url(#brand-wave-ink); stroke-width: 1.2; }
 .hero-copy .actions { justify-content: center; margin-top: 1rem; }
+@media (min-width: 35.01rem) and (max-height: 780px) {
+  .hero-copy { padding-top: clamp(10rem, 33svh, 15.5rem); }
+  .brand-wave { max-height: 160px; }
+}
 
 #collection, .lab {
   width: min(100% - 2 * var(--gutter), 76rem);

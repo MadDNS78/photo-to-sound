@@ -1,6 +1,12 @@
-# SoundScape Lakeform
+# SoundScape.
 
-Turn a photo into a playable sound. SoundScape extracts a contour from the image and uses its shape to control playback. Photos and saved moments stay in the browser's local collection.
+**Find the unheard.**
+
+Turn your visual moments into audible experiences.
+
+**Explore. Listen. Create.**
+
+SoundScape extracts a contour from a photo and uses its shape to control synthesis. Photos and saved moments stay in the browser's local collection.
 
 ## Run in VS Code
 
@@ -15,7 +21,7 @@ Open [SoundScape](http://127.0.0.1:4173/) or the [Signal Lab](http://127.0.0.1:4
 
 ## Build and publish
 
-GitHub Pages serves the `docs/` folder on `main`. Edit the app in `web/`, then test, rebuild, and refresh the published copy from this folder.
+GitHub Pages serves `docs/` on `main`. Edit the app in `web/`, then test, rebuild, and refresh the prepared release from this folder.
 
 ```sh
 npm --prefix web test
@@ -23,6 +29,25 @@ npm --prefix web run build
 rsync -a --delete --exclude=.nojekyll web/dist/ docs/
 ```
 
-Commit the source changes and the updated `docs/` folder together. GitHub Pages deploys when the commit reaches `main`. The production build excludes the development Signal Lab.
+Commit the source changes and the updated `docs/` folder together. GitHub Pages deploys when the commit reaches `main`. The prepared MVP stays on its development branch until acoustic review and explicit release approval. The production build excludes the development Signal Lab.
 
-See the [design system](DESIGN.md), [audio engine](ENGINE.md), and [instrument credits](web/assets/INSTRUMENTS.md).
+## Listening comparisons
+
+Generate paired Engine 7 and Engine 8 Warmth exports, a mood comparison, and one quantized interpretation.
+
+```sh
+node web/scripts/audition.mjs /tmp/soundscape-auditions
+```
+
+Play the same source with Warmth in Engines 7 and 8 at a fixed listening volume. Compare the attack, space and legibility of the shape. Compare the Engine 8 moods on the same source, then compare Warmth free pitch with Warmth in F Lydian. Import different photos and keep the same mood to hear how their contours change timing and pitch. The script can also take a JSON file of named arrays of normalized contour samples as its second argument.
+
+## MVP validation
+
+- All 13 tests pass, including scale and register constraints for every root, legacy playback, measured sample pitch, WAV encoding and gain.
+- In the in-app browser, verified import, playback, looping, keyboard focus, region controls, save and reopen of originals and remixes, WAV download, PNG and video preparation, and offline playback of a saved remix. The 320, 390 and desktop layouts fit their viewport. A saved Engine 7 moment exported the identical WAV after toggling musical interpretation on and off in the MVP.
+- Eight usable photo and geometry fixtures produced eight distinct Warmth audio renders. The very low contrast fixture correctly yielded no usable contour. The engine retained all 18 Engine 7 reference hashes. On the synthetic sine, triangle and step batch, the active-window RMS range across the four refined moods narrowed from 6.6 dB to 3.8 dB. This measures signal level.
+- The production build was verified at a local subpath with its service worker and audio assets. The existing public GitHub Pages deployment remains on the previous release.
+
+Physical iOS and Android checks remain for camera behavior, native sharing, home-screen installation and interruption recovery. Browser support controls video format and file sharing. Quantization applies to frequency mappings. Natural variation remains audible in the recorded instruments. Subjective acoustic approval and final visual approval are pending.
+
+See [product](PRODUCT.md), [flows](FLOWS.md), [design](DESIGN.md), [engine](ENGINE.md), and [instrument credits](web/assets/INSTRUMENTS.md).
