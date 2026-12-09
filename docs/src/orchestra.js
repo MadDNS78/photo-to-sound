@@ -16,9 +16,15 @@ const performanceSpaces = {
   Drift: { room: .88, hall: 1.05, decay: 1.27, preDelay: .048, echoTime: .337, echoLevel: .21, feedback: .38, motion: .23, tail: .9 }
 };
 
+const warmPianoHall = { ...performanceSpaces.Warmth, hall: 1.42, decay: 2.7, preDelay: .062, motion: .21, tail: 3.45 };
+
+function performanceSpace(mood, version) {
+  return version >= 15 && mood === 'Warmth' ? warmPianoHall : performanceSpaces[mood];
+}
+
 export function orchestraTail(mood, version) {
   const base = (rooms[mood]?.tail ?? 0) * (version >= 5 ? 1.35 : 1);
-  return version >= 10 ? base + (performanceSpaces[mood]?.tail ?? 0) : base;
+  return version >= 10 ? base + (performanceSpace(mood, version)?.tail ?? 0) : base;
 }
 
 export function compress(input, rate, version = 4) {
@@ -62,23 +68,37 @@ function chorus(input, rate, level) {
   return output;
 }
 
-// Keep Warm's recorded piano dry in front of two slowly moving, damped delay taps.
-export function mixPianoSpace(output, piano, rate) {
+const pianoDelay = {
+  first: .167, second: .303, firstDepth: .0045, secondDepth: .007, firstRate: .17, secondRate: .29,
+  cutoff: 1850, feedback: .42, wet: .36
+};
+
+const warmPianoDelay = {
+  first: .233, second: .416, firstDepth: .006, secondDepth: .009, firstRate: .13, secondRate: .21,
+  cutoff: 1650, feedback: .64, wet: .48
+};
+
+// Keep the original attack in front and let the filtered repeats spread underneath it.
+export function mixPianoSpace(output, piano, rate, version = 14) {
+  const hasLongTail = version >= 15;
+  const settings = hasLongTail ? warmPianoDelay : pianoDelay;
   const delay = new Float32Array(piano.length);
-  const firstRate = 2 * Math.PI * .17 / rate;
-  const secondRate = 2 * Math.PI * .29 / rate;
-  const damping = 1 - Math.exp(-2 * Math.PI * 1850 / rate);
+  const firstRate = 2 * Math.PI * settings.firstRate / rate;
+  const secondRate = 2 * Math.PI * settings.secondRate / rate;
+  const damping = 1 - Math.exp(-2 * Math.PI * settings.cutoff / rate);
   const bassCut = 1 - Math.exp(-2 * Math.PI * 140 / rate);
+  const fade = Math.max(1, .14 * rate);
   let dark = 0;
   let bass = 0;
   for (let i = 0; i < piano.length; i++) {
-    const first = i - rate * (.167 + .0045 * Math.sin(i * firstRate));
-    const second = i - rate * (.303 + .007 * Math.sin(i * secondRate + 1.4));
+    const first = i - rate * (settings.first + settings.firstDepth * Math.sin(i * firstRate));
+    const second = i - rate * (settings.second + settings.secondDepth * Math.sin(i * secondRate + 1.4));
     const repeats = .60 * readDelay(delay, first) + .40 * readDelay(delay, second);
     bass += bassCut * (repeats - bass);
     dark += damping * (repeats - bass - dark);
-    delay[i] = piano[i] + .42 * dark;
-    output[i] += piano[i] + .36 * dark;
+    delay[i] = piano[i] + settings.feedback * dark;
+    const wetFade = hasLongTail ? Math.min(1, (piano.length - 1 - i) / fade) : 1;
+    output[i] += piano[i] + settings.wet * dark * wetFade;
   }
 }
 
@@ -109,7 +129,7 @@ function levelPhrase(signal, rate) {
 export function renderOrchestra(input, mood, rate, version = 4, tuned = false) {
   const { room, hall, decay } = rooms[mood];
   const refined = version >= 8 && (mood !== 'Raw' || version >= 12);
-  const space = version >= 10 && (mood !== 'Raw' || tuned || version >= 12) ? performanceSpaces[mood] : null;
+  const space = version >= 10 && (mood !== 'Raw' || tuned || version >= 12) ? performanceSpace(mood, version) : null;
   const direct = compress(input, rate, space ? version : Math.min(version, 9));
   const double = space ? chorus(direct, rate, space.motion)
     : version >= 5 && !tuned ? chorus(direct, rate, chorusLevels[mood] * (refined ? .6 : 1)) : [];

@@ -112,3 +112,8 @@ The contour still determines all note pitches, scheduling and gestures. Existing
 Drift leads with the recorded clarinet over harp accents. Warm leads with the Knight upright and gives its answers to the clarinet. Raw keeps the quick pizzicato cello and uses the clarinet on its answering phrases. All three use a quiet bowed contrabass. Upper notes get progressively less gain and brightness across roughly an octave, with about 4 dB of attenuation at A4 and above.
 
 Warm sends the piano into two moving, damped delays with gentle feedback. The original attack stays in the foreground and the repeats fade into the existing room and hall. The effect comes entirely from the piano played by the contour. Preset durations, mapped pitches and note timing stay the same as Engine 13. Saved moments keep their version and recordings.
+
+
+## Engine 15 longer Warm piano decay
+
+Warm keeps the recorded piano attack and sends slower, darker repeats into a longer, more diffuse hall. The echo still follows the piano generated from the image geometry. The rendered tail gains three seconds; note timing and the contour scan use the Engine 14 phrase. The playhead holds at the end of the contour while Warm decays.

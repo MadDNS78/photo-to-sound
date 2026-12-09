@@ -589,7 +589,7 @@ export function renderInstruments(samples, mood, sampleRate, baseDuration, bank,
       mixNote(dry, sampleRate, bank[instrument], note, time, level, length, expression, Boolean(music));
     }
   }
-  if (piano) mixPianoSpace(dry, piano, sampleRate);
+  if (piano) mixPianoSpace(dry, piano, sampleRate, version);
   if (version >= 4) return renderOrchestra(dry, mood, sampleRate, version, Boolean(music));
 
   const { room } = arrangements[mood];

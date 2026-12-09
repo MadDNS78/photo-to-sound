@@ -228,3 +228,24 @@ test('Warm piano space keeps the strike and adds quiet, decaying repeats', () =>
   assert.ok(firstRepeat > .002 && firstRepeat < .12);
   assert.ok(peak(mix.subarray(rate * 2)) < firstRepeat * .05);
 });
+
+test('Engine 15 extends Warm with a longer audible decay and the same scan', () => {
+  const rate = 22050;
+  const piano = new Float32Array(rate);
+  for (let i = 0; i < rate * .25; i++) {
+    piano[i] = .3 * Math.sin(2 * Math.PI * 440 * i / rate) * Math.sin(Math.PI * i / (rate * .25)) ** 2;
+  }
+  const mix = version => {
+    const send = new Float32Array(piano.length);
+    mixPianoSpace(send, piano, rate, version);
+    return renderOrchestra(send, 'Warmth', rate, version, true);
+  };
+  const old = mix(14);
+  const extended = mix(15);
+  assert.equal(extended.length - old.length, 3 * rate);
+  assert.ok(extended.subarray(old.length, old.length + rate).some(value => Math.abs(value) > .0002));
+  assert.equal(Math.abs(extended.at(-1)), 0);
+  const shape = normalize(fixture('triangle'));
+  assert.deepEqual(contourTimeline(shape, 'Warmth', 'frequency', 15), contourTimeline(shape, 'Warmth', 'frequency', 14));
+  assert.equal(durationFor('Warmth', 'frequency', 15) - durationFor('Warmth', 'frequency', 14), 3);
+});
