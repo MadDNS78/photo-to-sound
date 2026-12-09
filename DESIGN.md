@@ -2,7 +2,7 @@
 
 ## Art direction
 
-Minimal Scandinavian editorial design. Use neutral black, white and grays across the interface. Photography carries all color. Capture uses the original mountain-lake artwork and centered “Turn a moment into sound” heading. The organic lines in the hero are illustrative brand artwork. Moment overlays, collection thumbnails and Signal Lab plots use their actual source data.
+Minimal Scandinavian editorial design. Use neutral black, white and grays across the interface. Photography carries all color. Explore retains the original mountain-lake artwork above a light editorial panel with “Find the unheard.”, the approved supporting line, the organic brand graphic and “Explore. Listen. Create.” The brand graphic is illustrative. Moment overlays, collection thumbnails and Signal Lab plots use their actual source data.
 
 Photography provides emotion. Typography provides hierarchy. Glass provides interaction. The waveform provides identity.
 
@@ -26,9 +26,9 @@ Shared tokens and Material UI overrides live in `web/ui/theme.js`. MUI provides 
 
 ## Screens and states
 
-- **Capture** pairs the original reflective lake artwork with the live headline and visible import and camera actions.
-- **Moment and saved detail** use the photograph to inform the full-width backdrop. The original proportions and measured contour stay visible, and the filename appears as secondary metadata. A wide translucent surface groups a circular Play/Pause button, a layered audio envelope, seek slider, Loop toggle, mood selector, and labeled Save and Share icons. The layered envelope uses percentiles of the actual rendered PCM amplitude. On the photograph, the envelope follows the extracted line and uses the same contour timeline as the playback marker. The miniature contour on the interpretation row uses the actual extracted profile. The suggested mood appears when it differs from the current mood. Image interpretation discloses contour visibility and region controls. Reduced motion keeps the still contour.
-- **Collection** uses glass photo cards with measured contour thumbnails, title, mood and duration. The empty state points to Capture.
+- **Explore** pairs the original reflective lake artwork with the approved editorial panel and visible import and camera actions.
+- **Moment and saved detail** use the photograph to inform the full-width backdrop. The original proportions and measured contour stay visible, and the file or saved title appears as secondary metadata below the Listen heading. A wide translucent surface groups a circular Play/Pause button, a layered audio envelope, seek slider, Loop toggle, mood selector, and labeled Save and Share icons. The layered envelope uses percentiles of the actual rendered PCM amplitude. On the photograph, the envelope follows the extracted line and uses the same contour timeline as the playback marker. The miniature contour on the interpretation row uses the actual extracted profile. The suggested mood appears when it differs from the current mood. Image interpretation discloses contour visibility and region controls. Musical interpretation discloses optional root, scale and register controls within the same player. Reduced motion keeps the still contour.
+- **Collection** uses glass photo cards with measured contour thumbnails, title, mood and duration. The empty state points to Explore.
 - **Dialogs** use readable glass over a darkened backdrop. The share formats and delete confirmation retain their existing behavior.
 - **Signal Lab** uses the same controls and neutral trace styling for its contour and audio plots.
 

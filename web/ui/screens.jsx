@@ -10,6 +10,26 @@ function PhotoIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 4-4 5 5M15 8h.1"/></svg>;
 }
 
+function BrandWave() {
+  const ridges = [[.27, .075, 24], [.54, .073, 53], [.80, .077, 17]];
+  return <svg className="brand-wave" viewBox="0 0 720 174" aria-hidden="true">
+    {Array.from({ length: 25 }, (_, line) => {
+      const layer = (line - 12) / 12;
+      const path = Array.from({ length: 121 }, (_, point) => {
+        const x = point / 120;
+        const height = ridges.reduce((sum, [center, width, gain], index) => {
+          const slope = (x - center - layer * .036) / width;
+          const ridge = gain * Math.exp(-slope * slope);
+          return sum + (index === 0 ? -ridge : ridge) * (1 + layer * .14);
+        }, 0);
+        const y = 87 - layer * height + 4 * Math.sin(x * 12.5);
+        return (point ? 'L' : 'M') + (x * 720).toFixed(1) + ' ' + y.toFixed(1);
+      }).join('');
+      return <path key={line} d={path} opacity={.88 - line * .022} />;
+    })}
+  </svg>;
+}
+
 function App() {
   return <Fragment>
   <header className="masthead">
@@ -19,7 +39,7 @@ function App() {
       </svg>
       SoundScape.
     </a>
-    <nav aria-label="Main"><a href="#capture" id="nav-capture">Capture</a><a href="#collection" id="nav-collection">Collection</a></nav>
+    <nav aria-label="Main"><a href="#capture" id="nav-capture">Explore</a><a href="#collection" id="nav-collection">Collection</a></nav>
   </header>
   <main>
     <p id="notice" className="status-note" role="status" hidden></p>
@@ -28,7 +48,12 @@ function App() {
         <img src="./assets/lake-reference.png" alt="Mountain ridges reflected in a lake at dawn with illustrative lines" width="1536" height="480" fetchPriority="high" />
       </figure>
       <div className="hero-copy">
-        <h1 id="capture-title" tabIndex="-1">Turn a moment<br /> into sound.</h1>
+        <div className="hero-editorial">
+          <h1 id="capture-title" tabIndex="-1">Find the unheard.</h1>
+          <p>Turn your visual moments into audible experiences.</p>
+          <BrandWave />
+          <p className="hero-experience">Explore. Listen. Create.</p>
+        </div>
         <div className="actions">
           <GlassButton type="button" variant="contained" data-pick="import">Import a photo</GlassButton>
           <GlassButton type="button" data-pick="camera">Use camera</GlassButton>
@@ -38,8 +63,10 @@ function App() {
     <section id="moment" aria-labelledby="moment-title" hidden>
       <div className="moment-stage">
         <div className="moment-heading">
-          <p className="hero-kicker">Image <span>→</span> Contour <span>→</span> Sound</p>
-          <h1 id="moment-title" tabIndex="-1"></h1>
+          <div>
+            <h1 id="moment-title" tabIndex="-1">Listen</h1>
+            <p id="moment-name"></p>
+          </div>
           <GlassButton type="button" className="import-action" data-pick="import"><PhotoIcon />Import a photo</GlassButton>
         </div>
         <div className="photo">
@@ -66,7 +93,7 @@ function App() {
               <g id="rendered-amplitude" />
             </svg>
             <GlassButton id="loop" type="button" aria-label="Loop" aria-pressed="false" title="Loop">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15m-14 16-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3" /></svg>Loop
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15m-14 16-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3" /></svg>
             </GlassButton>
           </div>
           <div className="timing">
@@ -90,7 +117,7 @@ function App() {
               </GlassButton>
             </div>
           </div>
-          <details id="interpretation" className="interpretation" open>
+          <details id="interpretation" className="interpretation">
             <summary>Image interpretation</summary>
             <div className="trace-options">
               <label><input id="overlay" type="checkbox" defaultChecked /> Extracted contour</label>
@@ -125,7 +152,7 @@ function App() {
     <section id="collection" aria-labelledby="collection-title" hidden>
       <h1 id="collection-title" tabIndex="-1">Your collection</h1>
       <p>Moments are saved in this browser. Export the ones you want to keep.</p>
-      <GlassSurface id="empty" hidden><p>Your collection is empty.</p><GlassButton variant="contained" href="#capture">Capture a moment</GlassButton></GlassSurface>
+      <GlassSurface id="empty" hidden><p>Your collection is empty.</p><GlassButton variant="contained" href="#capture">Explore</GlassButton></GlassSurface>
       <ul id="moments" className="collection-grid"></ul>
     </section>
     <input id="import" type="file" accept="image/*" hidden />

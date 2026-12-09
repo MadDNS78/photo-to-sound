@@ -246,7 +246,7 @@ function updateConfidence() {
 }
 
 function displayCurrent() {
-  get('moment-title').textContent = current.title;
+  get('moment-name').textContent = current.title;
   get('title').value = current.title;
   get('mood').value = current.mood;
   get('rename-form').hidden = get('delete').hidden = !current.record;
@@ -278,7 +278,7 @@ async function showMoment(moment, ticket) {
   photoElement.src = picture.url;
   get('overlay').checked = true;
   loop.setAttribute('aria-pressed', 'false');
-  interpretation.open = true;
+  interpretation.open = false;
   displayCurrent();
   get('moment-title').focus();
 }
@@ -538,7 +538,7 @@ get('rename-form').onsubmit = async event => {
     await putMoment(record);
     if (current === opened) {
       Object.assign(current, { title, record });
-      get('moment-title').textContent = title;
+      get('moment-name').textContent = title;
       message('Moment renamed.');
     }
   } catch {
