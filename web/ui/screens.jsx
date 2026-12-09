@@ -26,8 +26,10 @@ function App() {
     <p id="notice" className="status-note" role="status" hidden></p>
     <section id="capture" aria-labelledby="capture-title">
       <figure className="brand-photo">
-        <img className="hero-image" src="./assets/mist-lake.jpg" alt="" width="1137" height="631" fetchPriority="high" />
-        <img className="hero-wave" src="./assets/hero-wave.svg" alt="" width="340" height="90" />
+        <div className="hero-landscape">
+          <img className="hero-image" src="./assets/mist-lake.jpg" alt="" width="1137" height="631" fetchPriority="high" />
+          <img className="hero-wave" src="./assets/hero-wave.svg" alt="" width="340" height="90" />
+        </div>
       </figure>
       <div className="hero-copy">
         <p className="hero-experience">Explore. Listen. Create.</p>

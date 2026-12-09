@@ -65,53 +65,83 @@ body:has(#capture:not([hidden])) .masthead {
 
 #capture {
   position: relative;
+  display: grid;
+  align-items: center;
   min-height: min(950px, 100svh);
   isolation: isolate;
 }
-.brand-photo { position: absolute; z-index: -1; inset: 0; overflow: hidden; }
-.brand-photo .hero-image { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
+.brand-photo {
+  --photo-width: 1137;
+  --photo-height: 631;
+  --reflection-row: 417;
+  --crop-x: 50%;
+  --wave-shift: 16cqw;
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+}
+.hero-landscape {
+  position: absolute;
+  top: 50%;
+  left: var(--crop-x);
+  width: max(100cqw, calc(100cqh * var(--photo-width) / var(--photo-height)));
+  aspect-ratio: var(--photo-width) / var(--photo-height);
+  transform: translate(calc(0% - var(--crop-x)), -50%);
+}
+.hero-image { display: block; width: 100%; height: auto; }
 .brand-photo::after {
   content: '';
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(90deg, #000b, #0008 46%, transparent 86%),
-    linear-gradient(180deg, #10101070, #10101020 27%, transparent 52%, var(--canvas));
+  background: linear-gradient(180deg, transparent 62%, #10101069 84%, var(--canvas));
+  pointer-events: none;
 }
 .hero-wave {
   position: absolute;
-  z-index: 1;
-  top: 22%;
-  left: 64%;
-  width: min(62%, 78svh, 70rem);
+  top: calc(100% * var(--reflection-row) / var(--photo-height));
+  left: calc(var(--crop-x) + var(--wave-shift));
+  width: min(62cqw, 66rem);
   height: auto;
   transform: translate(-50%, -50%);
-  opacity: .34;
-  filter: drop-shadow(0 1px 5px #10101070);
+  opacity: .46;
+  filter: drop-shadow(0 1px 3px #10101042);
   pointer-events: none;
 }
 .hero-copy {
-  max-width: 44rem;
-  padding: clamp(9.25rem, 22svh, 13rem) 0 4rem;
-  margin-inline: clamp(1.25rem, 7vw, 6rem);
+  position: relative;
+  isolation: isolate;
+  width: min(56vw, 45rem);
+  margin: clamp(3.75rem, 10svh, 6rem) clamp(1.25rem, 7vw, 7rem) 3rem;
+}
+.hero-copy::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -5rem -8rem -5rem -10rem;
+  background: radial-gradient(ellipse at 43% 51%, #101010b5, #10101094 37%, transparent 73%);
+  pointer-events: none;
 }
 .hero-copy h1 {
-  max-width: 11ch;
   margin-bottom: .95rem;
-  font-size: clamp(2.4rem, 6.6vw, 5rem);
-  line-height: 1.02;
+  font-size: clamp(2.65rem, 6.8vw, 5.75rem);
+  font-weight: 450;
+  line-height: 1.03;
   text-wrap: balance;
+  overflow-wrap: normal;
 }
 .hero-experience {
-  margin-bottom: clamp(1rem, 3.2vw, 2.4rem);
-  color: var(--ink);
-  font-size: clamp(.71rem, 1.25vw, .88rem);
-  letter-spacing: .22em;
+  margin-bottom: clamp(.85rem, 2.2vw, 1.65rem);
+  color: #e0e0e0;
+  font-size: .73rem;
+  letter-spacing: .19em;
   text-transform: uppercase;
 }
-.hero-support { color: var(--ink); margin: 0; font-size: clamp(.88rem, 1.4vw, 1rem); }
-.hero-copy .actions { margin-top: clamp(1.25rem, 3vw, 2.2rem); gap: .55rem; }
+.hero-support { color: #e8e8e8; margin: 0; font-size: clamp(.875rem, 1.35vw, 1rem); text-wrap: pretty; }
+.hero-copy .actions { margin-top: clamp(1rem, 2vw, 1.65rem); gap: .55rem; }
 .hero-copy .actions > button, button.import-action { min-height: 44px; padding: 6px 14px; font-size: .8rem; }
+.hero-copy .actions [data-pick="camera"]:not(:hover) { border-color: #ffffff60; background-color: #ffffff0d; }
 
 #collection, .lab {
   width: min(100% - 2 * var(--gutter), 76rem);
@@ -265,14 +295,31 @@ canvas { max-width: 100%; }
 @media (max-width: 35rem) {
   .wordmark svg { width: 1.2rem; }
   .masthead nav { letter-spacing: .07em; }
-  .brand-photo .hero-image { object-position: 57% center; }
-  .brand-photo::after {
-    background: linear-gradient(115deg, #000b, #0008 57%, transparent),
-      linear-gradient(180deg, transparent 55%, var(--canvas));
-  }
-  .hero-wave { top: 23%; left: 50%; width: min(104%, 72svh); }
-  .hero-copy { padding-top: clamp(11.25rem, 32svh, 19rem); }
   .photo { min-height: clamp(12rem, 55vw, 17rem); }
+}
+@media (max-width: 46rem), (max-width: 62rem) and (orientation: portrait) {
+  #capture { display: block; min-height: 0; }
+  .brand-photo {
+    --crop-x: 56%;
+    --wave-shift: -6cqw;
+    position: relative;
+    block-size: clamp(19rem, 60svh, 38rem);
+  }
+  .brand-photo::after {
+    background: linear-gradient(180deg, transparent 66%, #10101084 82%, var(--canvas));
+  }
+  .hero-wave { width: min(96cqw, 37rem); }
+  .hero-copy {
+    width: auto;
+    max-width: 33rem;
+    margin: -2.75rem var(--gutter) 0;
+    padding-bottom: clamp(2rem, 5svh, 3rem);
+  }
+  .hero-copy::before { display: none; }
+  .hero-copy h1 { font-size: clamp(2.9rem, 11vw, 3.9rem); }
+}
+@media (min-width: 46rem) and (max-width: 62rem) and (orientation: portrait) {
+  .brand-photo { block-size: clamp(36rem, 70svh, 48rem); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; }
