@@ -49,10 +49,10 @@ function chorus(input, rate, level) {
   return output;
 }
 
-export function renderOrchestra(input, mood, rate, version = 4) {
+export function renderOrchestra(input, mood, rate, version = 4, tuned = false) {
   const { room, hall, decay } = rooms[mood];
   const direct = compress(input, rate, version);
-  const double = version >= 5 ? chorus(direct, rate, chorusLevels[mood]) : [];
+  const double = version >= 5 && !tuned ? chorus(direct, rate, chorusLevels[mood]) : [];
   const frames = seconds => Math.max(1, Math.round(seconds * rate));
   const reflections = [[0.013, 0.54], [0.023, 0.35], [0.037, -0.23], [0.048, 0.16]]
     .map(([time, gain]) => [frames(time), gain]);

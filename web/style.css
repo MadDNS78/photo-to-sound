@@ -355,3 +355,13 @@ button.import-action {
 }
 #contour-amplitude { opacity: .58; }
 #photo-wave use { opacity: .95; }
+
+.music-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; padding: .25rem 0 .75rem; }
+.music-settings label { display: grid; gap: .3rem; min-width: 0; }
+.music-settings label > div { min-width: 0; }
+.music-settings p { grid-column: 1 / -1; color: var(--ink); }
+.music-settings .micro { color: var(--muted); margin-right: .4rem; }
+#music-note { padding-bottom: .75rem; }
+@media (max-width: 24rem) {
+  .music-settings { grid-template-columns: 1fr; }
+}

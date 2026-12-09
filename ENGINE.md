@@ -58,3 +58,11 @@ Engine 5 gives the instrument scan 55% more time, uses two more contour landmark
 Engine 6 gives each recorded instrument its own attack, release, brightness and gain. Descending contours and the strongest interior gesture bring the answering voice forward. Turning points and steep rises also trigger responses, while calmer contours remain sparse. The bus compressor leaves more headroom for differences in presence. The note timeline, total duration, chorus and reverb still match the Engine 5 arrangement. Pure and saved versions 1–5 retain their original rendering.
 
 Engine 7 adds recorded solo contrabass and two additional cello articulations to Still, Depth, Warmth, and Drift. Low notes come from the same contour-derived pitches and are placed at the opening and selected bends and accents. Strong changes can trigger a short spiccato stroke. Longer cello phrases use alternating recorded bows with a varied onset and swell. Raw and Pure render as before, and Engine 1–6 saved audio remains reproducible.
+
+## Engine 8 musical interpretation
+
+The player keeps the existing extraction and note timing. A new interpretation with quantization enabled maps the pitch targets of the lead, response and bass to the nearest permitted note within C2–B5 or a narrower selected range. All twelve roots and twelve scales are supported, including ascending melodic minor. Sample playback uses the measured tuning of each recording. The Pure frequency renderer uses discrete contour-derived pitches and preserves oscillator phase through note changes. Wavetable and amplitude mappings play in their original form.
+
+The sampled and direct renderers expose note events to the audio engine so a future event export can use the same timeline and pitches. Reverb keeps the room treatment. Chorus modulation is omitted on quantized renders. Recorded vibrato and overtones remain part of the instruments. The app renders a single PCM buffer per interpretation for playback, visualization, WAV and video.
+
+Saved moments keep their engine version. Musical settings are optional in IndexedDB and older records require no migration. Saving a remix creates a distinct ID and keeps the original photo and contour. New remixes point to the source moment. Reopening or reverting to a saved interpretation restores its saved engine.

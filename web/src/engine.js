@@ -1,8 +1,9 @@
 import { instrumentDuration, instrumentPlan, renderInstruments } from './instruments.js';
 import { orchestraTail } from './orchestra.js';
+import { contourNotes, hasPitch, midiToHz, musicSettings } from './music.js';
 
-export const ENGINE_VERSION = 7;
-export const SUPPORTED_ENGINE_VERSIONS = [1, 2, 3, 4, 5, 6, ENGINE_VERSION];
+export const ENGINE_VERSION = 8;
+export const SUPPORTED_ENGINE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, ENGINE_VERSION];
 export const SAMPLE_RATE = 44100;
 export const MOODS = {
   Still: { pitch: 150, span: 0.54, tone: 0.12, attack: 0.35, duration: 7 },
@@ -201,10 +202,11 @@ export function positionAt(timeline, time) {
   return start.position + (end.position - start.position) * (time - start.time) / (end.time - start.time);
 }
 
-export function render(samples, mood = 'Pure', mapping = 'frequency', sampleRate = SAMPLE_RATE, version = ENGINE_VERSION, bank) {
+export function render(samples, mood = 'Pure', mapping = 'frequency', sampleRate = SAMPLE_RATE, version = ENGINE_VERSION, bank, music) {
+  const musical = version >= 8 && hasPitch(mapping) && music?.enabled ? musicSettings(music) : null;
   if (mapping === 'frequency' && CINEMATIC[mood]) {
     if (version >= 3) {
-      return renderInstruments(samples, mood, sampleRate, MOODS[mood].duration, bank, version);
+      return renderInstruments(samples, mood, sampleRate, MOODS[mood].duration, bank, version, musical);
     }
     if (version === 2) return renderCinematic(samples, mood, sampleRate);
   }
@@ -219,12 +221,16 @@ export function render(samples, mood = 'Pure', mapping = 'frequency', sampleRate
       return sum + taper * (re * Math.cos(phase) + im * Math.sin(phase));
     }, 0);
   }) : null;
+  const events = musical ? contourNotes(samples, MOODS[mood], musical) : [];
+  let event = 0;
   let phase = 0;
   for (let i = 0; i < pcm.length; i++) {
+    if (events[event + 1]?.time <= i / sampleRate) event++;
     const at = i / (pcm.length - 1) * (samples.length - 1);
     const left = Math.floor(at);
     const shape = samples[left] + ((samples[left + 1] ?? samples[left]) - samples[left]) * (at - left);
-    const hz = mapping === 'frequency' ? pitch * 2 ** (shape * span) : pitch;
+    const hz = events.length ? midiToHz(events[event].note)
+      : mapping === 'frequency' ? pitch * 2 ** (shape * span) : pitch;
     phase = (phase + hz / sampleRate) % 1;
     const wave = table ? table[Math.floor(phase * table.length)] : Math.sin(tau * phase) + tone * 0.27 * Math.sin(2 * tau * phase);
     const envelope = mapping === 'amplitude' ? 0.53 + 0.45 * shape : 1;

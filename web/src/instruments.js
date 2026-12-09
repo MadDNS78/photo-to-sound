@@ -1,4 +1,5 @@
 import { renderOrchestra } from './orchestra.js';
+import { makeQuantizer } from './music.js';
 
 const recordings = {
   piano: [['piano-a3', 57], ['piano-a4', 69]],
@@ -10,7 +11,14 @@ const recordings = {
   spiccato: [['cello-short-c3', 60], ['cello-short-g3', 67]]
 };
 
-function decodeSample(bytes, note) {
+// Median sustained pitch measured from the bundled recordings, in MIDI semitones.
+const tunedNotes = {
+  'piano-a3': 69.01, 'piano-a4': 81.08, 'cello-c3': 60.03, 'cello-g3': 67.05,
+  'harp-d4': 61.88, 'harp-a4': 68.91, 'pizz-g3': 67, 'bass-d': 37.97, 'bass-a': 45.29,
+  'cello-bow-g3': 67, 'cello-short-c3': 60.03, 'cello-short-g3': 67.03
+};
+
+function decodeSample(bytes, note, tunedNote) {
   // The bundled recordings use mono 16-bit PCM with a 44-byte WAV header.
   const view = new DataView(bytes);
   const frames = view.getUint32(40, true) / 2;
@@ -19,7 +27,7 @@ function decodeSample(bytes, note) {
     view.getUint16(20, true) !== 1 || view.getUint16(22, true) !== 1 || view.getUint16(34, true) !== 16 ||
     !rate || !frames || view.byteLength !== 44 + frames * 2) throw new Error('Invalid instrument recording');
   const pcm = Float32Array.from({ length: frames }, (_, i) => view.getInt16(44 + i * 2, true) / 32768);
-  return { pcm, rate, note };
+  return { pcm, rate, note, tunedNote };
 }
 
 async function readRecording(name) {
@@ -30,7 +38,7 @@ async function readRecording(name) {
 
 export async function loadInstruments(read = readRecording) {
   const entries = await Promise.all(Object.entries(recordings).map(async ([name, samples]) => [
-    name, await Promise.all(samples.map(async ([file, note]) => decodeSample(await read(file), note)))
+    name, await Promise.all(samples.map(async ([file, note]) => decodeSample(await read(file), note, tunedNotes[file])))
   ]));
   return Object.fromEntries(entries);
 }
@@ -74,9 +82,26 @@ function landmarks(samples, count) {
   });
 }
 
-function mixNote(output, sampleRate, choices, note, at, level, length, expression) {
-  const source = choices.reduce((nearest, recording) => Math.abs(note - recording.note) < Math.abs(note - nearest.note) ? recording : nearest);
-  const rate = source.rate / sampleRate * 2 ** ((note - source.note) / 12);
+function filteredSample(pcm, phase, rate) {
+  const cutoff = .92 / rate;
+  const radius = Math.ceil(8 * rate);
+  let sample = 0;
+  let weight = 0;
+  for (let index = Math.max(0, Math.ceil(phase - radius)); index <= Math.min(pcm.length - 1, Math.floor(phase + radius)); index++) {
+    const offset = index - phase;
+    const angle = Math.PI * cutoff * offset;
+    const window = .5 + .5 * Math.cos(Math.PI * offset / radius);
+    const tap = window * (angle ? Math.sin(angle) / angle : 1);
+    weight += tap;
+    sample += tap * pcm[index];
+  }
+  return sample / weight;
+}
+
+function mixNote(output, sampleRate, choices, note, at, level, length, expression, tuned) {
+  const pitch = recording => tuned ? recording.tunedNote ?? recording.note : recording.note;
+  const source = choices.reduce((nearest, recording) => Math.abs(note - pitch(recording)) < Math.abs(note - pitch(nearest)) ? recording : nearest);
+  const rate = source.rate / sampleRate * 2 ** ((note - pitch(source)) / 12);
   const start = Math.round(at * sampleRate);
   const frames = Math.min(Math.floor(length * sampleRate), Math.floor((source.pcm.length - 1) / rate), output.length - start);
   const fadeIn = sampleRate * (expression?.attack ?? 0.009);
@@ -87,7 +112,9 @@ function mixNote(output, sampleRate, choices, note, at, level, length, expressio
   for (let i = 0; i < frames; i++) {
     const phase = i * rate;
     const left = Math.floor(phase);
-    const value = source.pcm[left] + (source.pcm[left + 1] - source.pcm[left]) * (phase - left);
+    const value = tuned && rate > 1
+      ? filteredSample(source.pcm, phase, rate)
+      : source.pcm[left] + (source.pcm[left + 1] - source.pcm[left]) * (phase - left);
     const envelope = Math.min(1, i / fadeIn, (frames - 1 - i) / fadeOut);
     tone = expression ? tone + openness * (value - tone) : value;
     const breath = swell ? 1 - swell * (1 - Math.sin(Math.PI * i / frames) ** 2) : 1;
@@ -129,7 +156,7 @@ function voice(instrument, point, foreground) {
 
 const bassLevels = { Still: .18, Depth: .30, Warmth: .24, Drift: .20 };
 
-function playGesturedNote(dry, rate, bank, instrument, note, time, length, point, strength, short, alternate) {
+function playGesturedNote(dry, rate, bank, instrument, note, time, length, point, strength, short, alternate, tuned) {
   const expression = voice(instrument, point, strength);
   let recordings = bank[instrument];
   if (instrument === 'cello') {
@@ -141,13 +168,17 @@ function playGesturedNote(dry, rate, bank, instrument, note, time, length, point
       : { attack: .15 + (1 - strength) * .17, release: .67, swell: .55 - .17 * strength });
     length = short ? .76 : length + .48;
   }
-  mixNote(dry, rate, recordings, note, time, expression.level, length, expression);
+  mixNote(dry, rate, recordings, note, time, expression.level, length, expression, tuned);
 }
 
-export function renderInstruments(samples, mood, sampleRate, baseDuration, bank, version) {
-  const { lead, reply, register, room } = arrangements[mood];
-  const { duration, points } = instrumentPlan(samples, mood, baseDuration, version);
-  const dry = new Float32Array(Math.round(sampleRate * duration));
+export function instrumentEvents(samples, mood, baseDuration, version, music) {
+  const { lead, reply, register } = arrangements[mood];
+  const { points } = instrumentPlan(samples, mood, baseDuration, version);
+  const quantize = music ? makeQuantizer(music) : null;
+  const events = [];
+  const schedule = (instrument, note, time, length, level, expression, gesture) => {
+    events.push({ instrument, note: quantize ? quantize(note) : note, time, length, level, expression, gesture });
+  };
   const accent = version >= 6 ? points.slice(1, -1).reduce((strongest, point) =>
     point.strength > strongest.strength ? point : strongest) : null;
   const acoustic = version >= 7 && mood !== 'Raw';
@@ -168,35 +199,35 @@ export function renderInstruments(samples, mood, sampleRate, baseDuration, bank,
       if (acoustic) {
         const short = point.strength > .46 && !strong;
         const leadTime = lead === 'cello' && !short ? time + .035 : time;
-        playGesturedNote(dry, sampleRate, bank, lead, note, leadTime, 2.25, point, foreground, short, index % 2);
+        schedule(lead, note, leadTime, 2.25, undefined, undefined, { point, foreground, short, alternate: index % 2 });
         if (turns || fell || strong || (after && point.strength > .52)) {
           const replyDegree = clamp(degree + (reply === 'cello' ? -2 : 2), 0, scale.length - 1);
           const replyNote = scale[replyDegree];
-          playGesturedNote(dry, sampleRate, bank, reply, replyNote, time + (fell ? .18 : .39),
-            2.15, point, fell ? .94 : strong ? .79 : .32, short, (index + 1) % 2);
+          schedule(reply, replyNote, time + (fell ? .18 : .39), 2.15, undefined, undefined,
+            { point, foreground: fell ? .94 : strong ? .79 : .32, short, alternate: (index + 1) % 2 });
         }
         const bassGesture = index === 0 || strong || turns || (fell && point.strength > .19);
         if (bassGesture && time - lastBass > 1.25) {
           const root = 36 + scale[degree] % 12;
           const level = bassLevels[mood] * (.65 + Math.min(.50, point.strength * .62));
-          mixNote(dry, sampleRate, bank.bass, root, Math.max(.02, time - .035), level, 2.3,
+          schedule('bass', root, Math.max(.02, time - .035), 2.3, level,
             { attack: .024, cutoff: strong ? 1800 : 1250, release: .46 });
           lastBass = time;
         }
         continue;
       }
       const main = voice(lead, point, foreground);
-      mixNote(dry, sampleRate, bank[lead], note, time, main.level, lead === 'cello' ? 2.15 : 2.3, main);
+      schedule(lead, note, time, lead === 'cello' ? 2.15 : 2.3, main.level, main);
       if (turns || fell || strong || (after && point.strength > .52)) {
         const replyDegree = clamp(degree + (reply === 'cello' ? -3 : 2), 0, scale.length - 1);
         const answer = voice(reply, point, fell ? 1 : strong ? .8 : .35);
-        mixNote(dry, sampleRate, bank[reply], scale[replyDegree], time + (fell ? .18 : .39), answer.level, 2.25, answer);
+        schedule(reply, scale[replyDegree], time + (fell ? .18 : .39), 2.25, answer.level, answer);
       }
       continue;
     }
     const level = version === 5 ? 0.17 + Math.min(0.24, point.strength * 0.35) + 0.06 * (point.height + 1) / 2
       : 0.23 + Math.min(0.17, point.strength * 0.22);
-    mixNote(dry, sampleRate, bank[lead], note, time, level, lead === 'cello' ? 1.65 : 2.2);
+    schedule(lead, note, time, lead === 'cello' ? 1.65 : 2.2, level);
     // Turning points get a quieter answer. Avoid a second layer on every note.
     const before = points[index - 1];
     const after = points[index + 1];
@@ -205,11 +236,27 @@ export function renderInstruments(samples, mood, sampleRate, baseDuration, bank,
       const replyNote = reply === 'cello' ? scale[Math.max(0, degree - 3)] - 5
         : scale[Math.min(scale.length - 1, degree + 2)];
       const offset = version === 5 ? 0.26 + 0.22 * (1 - Math.min(1, point.strength)) : 0.19;
-      mixNote(dry, sampleRate, bank[reply], replyNote, time + offset, level * 0.56, version === 5 ? 1.95 : 1.5);
+      schedule(reply, replyNote, time + offset, version === 5 ? 1.95 : 1.5, level * 0.56);
     }
   }
 
-  if (version >= 4) return renderOrchestra(dry, mood, sampleRate, version);
+  return events;
+}
+
+export function renderInstruments(samples, mood, sampleRate, baseDuration, bank, version, music) {
+  const duration = instrumentDuration(baseDuration, version);
+  const dry = new Float32Array(Math.round(sampleRate * duration));
+  for (const { instrument, note, time, length, level, expression, gesture } of instrumentEvents(samples, mood, baseDuration, version, music)) {
+    if (gesture) {
+      const { point, foreground, short, alternate } = gesture;
+      playGesturedNote(dry, sampleRate, bank, instrument, note, time, length, point, foreground, short, alternate, Boolean(music));
+    } else {
+      mixNote(dry, sampleRate, bank[instrument], note, time, level, length, expression, Boolean(music));
+    }
+  }
+  if (version >= 4) return renderOrchestra(dry, mood, sampleRate, version, Boolean(music));
+
+  const { room } = arrangements[mood];
 
   const offsets = [0.037, 0.073, 0.113].map(seconds => Math.max(1, Math.round(seconds * sampleRate)));
   return dry.map((value, i) => {

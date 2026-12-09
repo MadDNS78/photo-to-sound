@@ -4,6 +4,7 @@ import createCache from '@emotion/cache';
 import createEmotionServer from '@emotion/server/create-instance';
 import { renderToString } from 'react-dom/server';
 import { GlobalStyles, ThemeProvider } from '@mui/material';
+import { OCTAVES, ROOTS, SCALES } from '../src/music.js';
 import { GlassButton, GlassIconButton, GlassInput, GlassSelect, GlassSurface, PlaybackProgress, PlaybackSlider, RegionSlider, theme, variables } from './theme.js';
 
 function PhotoIcon() {
@@ -137,6 +138,26 @@ function App() {
                 <div className="actions"><GlassButton type="submit" variant="contained">Analyze region</GlassButton><GlassButton type="button" id="reset-region">Use full photo</GlassButton><GlassButton type="button" id="cancel-region">Cancel</GlassButton></div>
               </fieldset>
             </form>
+          </details>
+          <details id="musical-interpretation" className="interpretation">
+            <summary>Musical interpretation</summary>
+            <label><input id="music-enabled" type="checkbox" aria-describedby="music-note" /> Quantize pitch</label>
+            <p id="music-note" hidden>Quantization is available for pitch-based interpretations.</p>
+            <div id="music-settings" className="music-settings" hidden>
+              <label>Root note <GlassSelect id="music-root" label="Root note">{ROOTS.map((name, root) =>
+                <option key={root} value={root}>{name}</option>
+              )}</GlassSelect></label>
+              <label>Scale <GlassSelect id="music-scale" label="Scale">{Object.entries(SCALES).map(([scale, { label }]) =>
+                <option key={scale} value={scale}>{label}</option>
+              )}</GlassSelect></label>
+              <label>Lowest octave <GlassSelect id="music-low" label="Lowest octave">{OCTAVES.map(octave =>
+                <option key={octave}>{octave}</option>
+              )}</GlassSelect></label>
+              <label>Highest octave <GlassSelect id="music-high" label="Highest octave">{OCTAVES.map(octave =>
+                <option key={octave}>{octave}</option>
+              )}</GlassSelect></label>
+              <p><span className="micro">Scale notes</span> <span id="music-notes"></span></p>
+            </div>
           </details>
         </GlassSurface>
       </div>
