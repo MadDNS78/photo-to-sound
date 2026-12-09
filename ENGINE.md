@@ -84,3 +84,10 @@ The new engine uses six additional CC0 takes from the existing libraries. Early 
 New imports use a high-quality, bounded 864-pixel render of the selected image region. Analysis uses a one-pixel luminance smooth and estimates its edge threshold from the image. A hard minimum and required measured coverage keep flat areas and noise from producing an invented contour. This lets coherent soft edges contribute even when the source has low contrast. Saved moments keep the geometry they already contain.
 
 The sampled mix has mood-specific room reflections, a longer hall and a damped echo. Chorus movement feeds the hall so the dry notes hold their chosen pitch. A slower soft-knee compressor keeps the attacks audible, and the final peak stays bounded. Depth and Drift have the longest tails, Warmth has a closer room and a shorter repeat, and quantized Raw gets a small amount of space. Free Raw and Pure use their existing renders. The playback envelope, WAV and video still come from one PCM render.
+
+
+## Engine 11 connected instrument phrases
+
+Drift leads with the recorded cello and answers contour accents with a quieter harp. Depth favors sustained cello, Warmth retains its piano lead with a smoother cello response, and quiet repetitions in the sampled piano and harp take less space in Still. Repeated notes can share one bow. Adjacent cello notes overlap briefly and the loudness and brightness of each sustained bow follow the local height and movement of the source contour. A short crossfade lets the steady section of a cello recording sustain through long spans of the photo while preserving the original attack.
+
+The selected scale still constrains each pitch. The room, hall, echo and compressor use the Engine 10 settings. Raw, Pure and saved engine versions keep their renderer. Listening comparisons use the same contour and musical settings before and after the change.

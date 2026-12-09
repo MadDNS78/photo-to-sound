@@ -1,5 +1,5 @@
 import { renderOrchestra } from './orchestra.js';
-import { makeQuantizer } from './music.js';
+import { makeQuantizer, midiToHz } from './music.js';
 
 const recordings = {
   piano: [['piano-a3', 57], ['piano-a4', 69]],
@@ -105,28 +105,56 @@ function filteredSample(pcm, phase, rate) {
   return sample / weight;
 }
 
+function takeSample(pcm, phase, rate, tuned) {
+  const left = Math.floor(phase);
+  return tuned && rate > 1
+    ? filteredSample(pcm, phase, rate)
+    : pcm[left] + (pcm[left + 1] - pcm[left]) * (phase - left);
+}
+
+function bowLoop(source) {
+  // Loop the body of the recording, leaving its original attack intact.
+  const period = source.rate / midiToHz(source.tunedNote ?? source.note);
+  const start = source.pcm.length * .27;
+  const span = Math.floor(source.pcm.length * .52 / period) * period;
+  const overlap = Math.ceil(source.rate * .14 / period) * period;
+  return { start, end: start + span, overlap, span: span - overlap };
+}
+
 function mixNote(output, sampleRate, choices, note, at, level, length, expression, tuned) {
   const pitch = recording => tuned ? recording.tunedNote ?? recording.note : recording.note;
   const source = choices.reduce((nearest, recording) => Math.abs(note - pitch(recording)) < Math.abs(note - pitch(nearest)) ? recording : nearest);
   const rate = source.rate / sampleRate * 2 ** ((note - pitch(source)) / 12);
   const start = Math.round(at * sampleRate);
-  const frames = Math.min(Math.floor(length * sampleRate), Math.floor((source.pcm.length - 1) / rate), output.length - start);
+  const takeFrames = Math.floor((source.pcm.length - 1) / rate);
+  const lengthFrames = Math.min(Math.floor(length * sampleRate), output.length - start);
+  const pressure = expression?.pressure;
+  const loop = pressure && lengthFrames > takeFrames && source.pcm.length > source.rate ? bowLoop(source) : null;
+  const frames = loop ? lengthFrames : Math.min(lengthFrames, takeFrames);
   const fadeIn = sampleRate * (expression?.attack ?? 0.009);
   const fadeOut = Math.min(frames / 2, sampleRate * (expression?.release ?? 0.27));
   const openness = expression ? 1 - Math.exp(-2 * Math.PI * expression.cutoff / sampleRate) : 1;
   const swell = expression?.swell ?? 0;
   let tone = 0;
   for (let i = 0; i < frames; i++) {
-    const phase = i * rate;
-    const left = Math.floor(phase);
-    const value = tuned && rate > 1
-      ? filteredSample(source.pcm, phase, rate)
-      : source.pcm[left] + (source.pcm[left + 1] - source.pcm[left]) * (phase - left);
+    let phase = i * rate;
+    if (loop && phase >= loop.end) phase = loop.start + loop.overlap + (phase - loop.end) % loop.span;
+    let value = takeSample(source.pcm, phase, rate, tuned);
+    if (loop && phase >= loop.end - loop.overlap) {
+      const offset = phase - loop.end + loop.overlap;
+      const progress = offset / loop.overlap;
+      const blend = progress * progress * (3 - 2 * progress);
+      value += blend * (takeSample(source.pcm, loop.start + offset, rate, tuned) - value);
+    }
     const ramp = Math.min(1, i / fadeIn, (frames - 1 - i) / fadeOut);
     const envelope = expression?.ease ? ramp * ramp * (3 - 2 * ramp) : ramp;
-    tone = expression ? tone + openness * (value - tone) : value;
+    const control = pressure ? i / Math.max(1, frames - 1) * (pressure.length - 1) : 0;
+    const step = Math.floor(control);
+    const bow = pressure ? pressure[step] + ((pressure[step + 1] ?? pressure[step]) - pressure[step]) * (control - step) : 1;
+    const cutoff = pressure ? openness * (.67 + .33 * bow) : openness;
+    tone = expression ? tone + cutoff * (value - tone) : value;
     const breath = swell ? 1 - swell * (1 - Math.sin(Math.PI * i / frames) ** 2) : 1;
-    output[start + i] += level * envelope * tone * breath;
+    output[start + i] += level * envelope * tone * breath * bow;
   }
 }
 
@@ -203,8 +231,11 @@ const phrasing = {
   Drift: { hold: 1.04, response: .60, accent: .89 }
 };
 
-function performedEvents(points, phraseEnd, mood, quantize) {
-  const { lead, reply, register } = arrangements[mood];
+function performedEvents(points, phraseEnd, mood, quantize, legato) {
+  const drift = legato && mood === 'Drift';
+  const { lead, reply, register } = drift
+    ? { lead: 'cello', reply: 'harp', register: 0 }
+    : arrangements[mood];
   const { hold, response, accent } = phrasing[mood];
   const strongest = Math.max(.18, ...points.map(point => point.strength));
   const events = [];
@@ -244,17 +275,21 @@ function performedEvents(points, phraseEnd, mood, quantize) {
     const velocity = clamp((.28 + .67 * energy + (turns ? .07 : 0)) * accent * phraseShape, .22, .97);
     const gap = (after?.time ?? phraseEnd + .65) - point.time;
     const degree = (point.height + 1) * (scale.length - 1) / 2;
-    const bowedShort = lead === 'cello' && energy > .67 && gap < 1.65;
-    const holdTime = clamp(.45 + gap * hold * (1.08 - .30 * energy), .54, 3.25);
+    const bowedShort = lead === 'cello' && !drift && energy > (legato ? .76 : .67) && gap < (legato ? 1.18 : 1.65);
+    const tremoloLead = drift && energy > .72 && point.strength > .52 && gap > 1.4;
+    const holdTime = legato && lead === 'cello'
+      ? clamp(gap + .35 + .34 * (1 - energy), .86, 7)
+      : clamp(.45 + gap * hold * (1.08 - .30 * energy), .54, 3.25);
     play(lead, pitch(degree, register), point.time, bowedShort ? .71 : holdTime,
-      velocity, 1, bowedShort ? 'short' : 'sustain', index % 2);
+      velocity, 1, bowedShort ? 'short' : tremoloLead ? 'tremolo' : 'sustain', index % 2);
 
     if (after && point.time - lastResponse > 1.2 && (turns || energy > .64 || (mood === 'Warmth' && slope < -.36))) {
       const offset = Math.min(gap * .48, .24 + (1 - energy) * .48);
       const tremolo = reply === 'cello' && mood === 'Drift' && gap > 1.3;
       const replyDegree = degree + (reply === 'cello' ? -1.6 : 1.7);
       play(reply, pitch(replyDegree), point.time + offset, clamp(gap * 1.1 + .48, .85, 2.9),
-        clamp(velocity * .86 + (turns ? .10 : 0), .22, .96), response, tremolo ? 'tremolo' : 'sustain', (index + 1) % 2);
+        clamp(velocity * .86 + (turns ? .10 : 0), .22, .96), drift ? response * .68 : response,
+        tremolo ? 'tremolo' : 'sustain', (index + 1) % 2);
       lastResponse = point.time;
     }
     if (point.time - lastBass > 1.5 && (index === 0 || (after && (turns || energy > .72)))) {
@@ -265,6 +300,57 @@ function performedEvents(points, phraseEnd, mood, quantize) {
     }
   }
   return events;
+}
+
+function connectPerformance(events, samples, points, phraseEnd) {
+  const timeline = [{ time: 0, position: 0 }, ...points, { time: phraseEnd, position: 1 }];
+  const performing = [];
+  let bow;
+  const lastPluck = new Map();
+
+  for (const event of events) {
+    if (event.instrument === 'cello') {
+      const held = event.performance.articulation !== 'short';
+      const previousEnd = bow && bow.time + bow.length;
+      if (bow && held && event.time <= previousEnd + .06
+        && event.note === bow.note && event.performance.articulation === bow.performance.articulation) {
+        bow.length = Math.max(previousEnd, event.time + event.length) - bow.time;
+        continue;
+      }
+      if (bow && event.time < previousEnd) {
+        const overlap = held ? .36 : .16;
+        bow.length = Math.min(bow.length, event.time - bow.time + overlap);
+        bow.expression.release = Math.max(.22, overlap + .05);
+        if (held) event.expression.attack *= 1.35;
+      }
+      bow = held ? event : null;
+    } else {
+      const previous = lastPluck.get(event.instrument);
+      if (previous?.note === event.note && event.time - previous.time < 2.8 && event.performance.velocity < .58) {
+        event.level *= .58;
+      }
+      lastPluck.set(event.instrument, event);
+    }
+    performing.push(event);
+  }
+
+  for (const event of performing) {
+    if (event.instrument !== 'cello' || event.performance.articulation === 'short') continue;
+    event.expression.swell = 0;
+    event.expression.pressure = Array.from({ length: 48 }, (_, index) => {
+      const time = event.time + index * event.length / 47;
+      const end = timeline.findIndex(point => point.time > time);
+      const left = timeline[end - 1];
+      const right = timeline[end];
+      const position = right ? left.position + (right.position - left.position) *
+        (time - left.time) / (right.time - left.time) : 1;
+      const center = Math.round(position * (samples.length - 1));
+      const first = samples[Math.max(0, center - 6)];
+      const last = samples[Math.min(samples.length - 1, center + 6)];
+      return .68 + .27 * (samples[center] + 1) / 2 + .27 * Math.min(1, Math.abs(last - first) * 1.7);
+    });
+  }
+  return performing;
 }
 
 function pianoTakes(bank, firm) {
@@ -283,7 +369,11 @@ export function instrumentEvents(samples, mood, baseDuration, version, music) {
   const { lead, reply, register } = arrangements[mood];
   const { points, phraseEnd } = instrumentPlan(samples, mood, baseDuration, version);
   const quantize = music ? makeQuantizer(music) : null;
-  if (version >= 9 && mood !== 'Raw') return performedEvents(points, phraseEnd, mood, quantize);
+  if (version >= 9 && mood !== 'Raw') {
+    const legato = version >= 11;
+    const events = performedEvents(points, phraseEnd, mood, quantize, legato);
+    return legato ? connectPerformance(events, samples, points, phraseEnd) : events;
+  }
   const events = [];
   const schedule = (instrument, note, time, length, level, expression, gesture) => {
     events.push({ instrument, note: quantize ? quantize(note) : note, time, length, level, expression, gesture });

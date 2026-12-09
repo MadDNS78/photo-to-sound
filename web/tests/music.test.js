@@ -31,12 +31,13 @@ test('all roots and scales choose the closest permitted pitch in the selected oc
   assert.ok(!sameMusic(key, { ...key, enabled: false }));
 });
 
-test('musical interpretation preserves sample-note scheduling and constrains all voices', () => {
+test('musical interpretation preserves Engine 10 note scheduling and constrains all voices', () => {
   for (const mood of ['Still', 'Depth', 'Warmth', 'Raw', 'Drift']) {
     const duration = MOODS[mood].duration;
-    const original = instrumentEvents(contour, mood, duration, ENGINE_VERSION);
+    const original = instrumentEvents(contour, mood, duration, 10);
+    const previous = instrumentEvents(contour, mood, duration, 10, key);
+    assert.deepEqual(previous.map(({ note, ...event }) => event), original.map(({ note, ...event }) => event));
     const quantized = instrumentEvents(contour, mood, duration, ENGINE_VERSION, key);
-    assert.deepEqual(quantized.map(({ note, ...event }) => event), original.map(({ note, ...event }) => event));
     assert.ok(quantized.every(({ note }) => note >= 48 && note < 72 && scaleNotes(key).includes(note % 12)));
     assert.notDeepEqual(quantized, instrumentEvents(normalize(fixture('sine')), mood, duration, ENGINE_VERSION, key));
   }
@@ -97,4 +98,22 @@ test('Engine 9 changes articulation and note strength with the contour', () => {
   assert.ok(leads.some(note => note.performance.articulation === 'short'));
   assert.ok(leads.some(note => note.performance.articulation === 'sustain'));
   assert.ok(planned.every(note => scaleNotes(key).includes(note.note % 12)));
+});
+
+test('Engine 11 Drift uses contour-driven cello bows with soft harp accents', () => {
+  const shape = normalize(fixture('step'));
+  const duration = MOODS.Drift.duration;
+  const previous = instrumentEvents(shape, 'Drift', duration, 10, CAPTURE_MUSIC);
+  const current = instrumentEvents(shape, 'Drift', duration, ENGINE_VERSION, CAPTURE_MUSIC);
+  const bows = current.filter(event => event.instrument === 'cello');
+  const harp = current.filter(event => event.instrument === 'harp');
+  assert.equal(previous[0].instrument, 'harp');
+  assert.equal(current[0].instrument, 'cello');
+  assert.ok(bows.some(bow => bow.length > 4));
+  assert.ok(bows.some(bow => {
+    const pressure = bow.expression.pressure;
+    return pressure && Math.max(...pressure) - Math.min(...pressure) > .15;
+  }));
+  assert.ok(harp.length > 0 && Math.max(...harp.map(event => event.level)) < Math.max(...bows.map(event => event.level)));
+  assert.ok(current.every(event => makeQuantizer(CAPTURE_MUSIC)(event.note) === event.note));
 });

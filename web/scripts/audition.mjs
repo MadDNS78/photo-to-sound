@@ -11,6 +11,7 @@ const photos = contourFile ? JSON.parse(await readFile(contourFile, 'utf8')) : {
 const bank = await loadInstruments(async name =>
   Uint8Array.from(await readFile(new URL('../assets/' + name + '.wav', import.meta.url))).buffer);
 const shapes = { sine: normalize(fixture('sine')), triangle: normalize(fixture('triangle')), step: normalize(fixture('step')), ...photos };
+const previousVersion = 10;
 const comparisonName = shapes.lake ? 'lake' : 'triangle';
 await mkdir(destination, { recursive: true });
 
@@ -29,12 +30,13 @@ for (const [name, samples] of Object.entries(shapes)) {
     || samples.some(value => !Number.isFinite(value) || Math.abs(value) > 1)) {
     throw new Error('Invalid contour fixture: ' + name);
   }
-  await example(name + '-warmth-engine-9', samples, 'Warmth', 9, CAPTURE_MUSIC);
+  await example(name + '-warmth-engine-' + previousVersion, samples, 'Warmth', previousVersion, CAPTURE_MUSIC);
   await example(name + '-warmth-engine-' + ENGINE_VERSION, samples, 'Warmth', ENGINE_VERSION, CAPTURE_MUSIC);
 }
 for (const mood of Object.keys(MOODS)) {
   if (mood === 'Warmth') continue;
-  await example(comparisonName + '-' + mood.toLowerCase() + '-engine-9', shapes[comparisonName], mood, 9, CAPTURE_MUSIC);
+  await example(comparisonName + '-' + mood.toLowerCase() + '-engine-' + previousVersion,
+    shapes[comparisonName], mood, previousVersion, CAPTURE_MUSIC);
   await example(comparisonName + '-' + mood.toLowerCase() + '-engine-' + ENGINE_VERSION,
     shapes[comparisonName], mood, ENGINE_VERSION, CAPTURE_MUSIC);
 }
