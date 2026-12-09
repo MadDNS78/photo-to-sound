@@ -154,8 +154,8 @@ function App() {
     </section>
     <section id="collection" aria-labelledby="collection-title" hidden>
       <h1 id="collection-title" tabIndex="-1">Your collection</h1>
-      <p>Moments are saved in this browser. Export the ones you want to keep.</p>
-      <GlassSurface id="empty" hidden><p>Your collection is empty.</p><GlassButton variant="contained" href="#capture">Explore</GlassButton></GlassSurface>
+      <p>Your saved moments stay in this browser. Export the ones you want to keep.</p>
+      <GlassSurface id="empty" hidden><p>Add your own moments to this collection.</p><GlassButton variant="contained" href="#capture">Explore</GlassButton></GlassSurface>
       <ul id="moments" className="collection-grid"></ul>
     </section>
     <input id="import" type="file" accept="image/*" hidden />

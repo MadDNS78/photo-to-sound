@@ -6,6 +6,28 @@ import { FULL_REGION, analyze, decode, drawTrace, drawTracePlayback, imageBlob, 
 import { deleteMoment, getMoment, listMoments, putMoment } from './storage.js';
 import { recordVideo, videoType } from './video.js';
 
+const referenceMoment = {
+  id: 'reference-warm',
+  title: 'Referenz · Warm',
+  mood: 'Warmth',
+  mapping: 'frequency',
+  region: FULL_REGION,
+  engineVersion: 16,
+  music: { enabled: true, root: 9, scale: 'lydian', low: 2, high: 5 },
+  thumbnailUrl: './assets/reference-warm-thumb.webp'
+};
+referenceMoment.duration = durationFor(referenceMoment.mood, referenceMoment.mapping, referenceMoment.engineVersion);
+
+async function loadReferenceMoment() {
+  const [photo, contour] = await Promise.all([
+    fetch('./assets/reference-warm.png'),
+    fetch('./assets/reference-warm-contour.json')
+  ]);
+  if (!photo.ok || !contour.ok) throw new Error('The reference could not load. Try again when online.');
+  const [originalImage, geometry] = await Promise.all([photo.blob(), contour.json()]);
+  return { ...referenceMoment, originalImage, geometry };
+}
+
 let instrumentBank;
 const instrumentBankReady = loadInstruments().then(bank => { instrumentBank = bank; }).catch(() => {});
 
@@ -102,7 +124,8 @@ function syncControls() {
   const saved = isSaved(current);
   get('save').disabled = saving || !hasAudio || saved;
   const saveLabel = saved ? 'Saved' : current.record ? 'Save remix' : 'Save';
-  get('rename-form').hidden = get('delete').hidden = !saved;
+  const editable = saved && current.record.id !== referenceMoment.id;
+  get('rename-form').hidden = get('delete').hidden = !editable;
   syncMusicControls();
   get('save').setAttribute('aria-label', saveLabel);
   get('save-label').textContent = saveLabel;
@@ -329,34 +352,41 @@ async function showMoment(moment, ticket) {
   get('moment-title').focus();
 }
 
+function appendMomentCard(record) {
+  const item = document.createElement('li');
+  const open = document.createElement('button');
+  open.type = 'button';
+  open.className = 'collection-card';
+  open.onclick = () => { location.hash = 'moment/' + record.id; };
+  const thumbnail = new Image();
+  thumbnail.alt = '';
+  thumbnail.loading = 'lazy';
+  if (record.thumbnailUrl) {
+    thumbnail.src = record.thumbnailUrl;
+  } else {
+    thumbnail.src = URL.createObjectURL(record.thumbnail);
+    collectionUrls.push(thumbnail.src);
+  }
+  const title = document.createElement('strong');
+  title.textContent = record.title;
+  const metadata = document.createElement('span');
+  const { enabled, root, scale, low, high } = musicSettings(record.music);
+  const octave = low === high ? String(low) : low + '–' + high;
+  const musical = enabled ? ' · ' + ROOTS[root] + ' ' + SCALES[scale].label.split(' / ')[0] + ' · ' + octave : '';
+  metadata.textContent = (MOOD_PRESETS[record.mood] ?? record.mood) + musical + ' · ' + clock(record.duration);
+  open.append(thumbnail, title, metadata);
+  item.append(open);
+  get('moments').append(item);
+}
+
 async function showCollection(ticket) {
   get('collection').hidden = false;
   get('collection-title').focus();
+  appendMomentCard(referenceMoment);
   const records = (await listMoments()).sort((a, b) => b.createdAt - a.createdAt);
   if (ticket !== routeTicket) return;
   get('empty').hidden = records.length > 0;
-  for (const record of records) {
-    const item = document.createElement('li');
-    const open = document.createElement('button');
-    open.type = 'button';
-    open.className = 'collection-card';
-    open.onclick = () => { location.hash = 'moment/' + record.id; };
-    const thumbnail = new Image();
-    thumbnail.alt = '';
-    thumbnail.loading = 'lazy';
-    thumbnail.src = URL.createObjectURL(record.thumbnail);
-    collectionUrls.push(thumbnail.src);
-    const title = document.createElement('strong');
-    title.textContent = record.title;
-    const metadata = document.createElement('span');
-    const { enabled, root, scale, low, high } = musicSettings(record.music);
-    const octave = low === high ? String(low) : low + '–' + high;
-    const musical = enabled ? ' · ' + ROOTS[root] + ' ' + SCALES[scale].label.split(' / ')[0] + ' · ' + octave : '';
-    metadata.textContent = (MOOD_PRESETS[record.mood] ?? record.mood) + musical + ' · ' + clock(record.duration);
-    open.append(thumbnail, title, metadata);
-    item.append(open);
-    get('moments').append(item);
-  }
+  records.forEach(appendMomentCard);
 }
 
 async function route() {
@@ -384,7 +414,8 @@ async function route() {
     if (hash === 'collection') await showCollection(ticket);
     else if (hash === 'draft' && draft) await showMoment(draft, ticket);
     else if (hash.startsWith('moment/')) {
-      const record = await getMoment(hash.slice(7));
+      const id = hash.slice(7);
+      const record = await (id === referenceMoment.id ? loadReferenceMoment() : getMoment(id));
       if (ticket !== routeTicket) return;
       if (!record) throw new Error('This moment is no longer in your collection.');
       if (!SUPPORTED_ENGINE_VERSIONS.includes(record.engineVersion)) throw new Error('This moment was saved with a different audio engine version.');
@@ -600,7 +631,7 @@ get('save').onclick = async () => {
 get('rename-form').onsubmit = async event => {
   event.preventDefault();
   const opened = current;
-  if (!opened?.record) return;
+  if (!opened?.record || opened.record.id === referenceMoment.id) return;
   const title = get('title').value.trim();
   if (!title) { message('Enter a title for this moment.'); return; }
   const record = { ...opened.record, title };
@@ -623,7 +654,7 @@ get('rename-form').onsubmit = async event => {
 get('delete').onclick = () => { deleteDialog.returnValue = ''; deleteDialog.showModal(); };
 deleteDialog.onclose = async () => {
   const opened = current;
-  if (deleteDialog.returnValue !== 'delete' || !opened?.record) return;
+  if (deleteDialog.returnValue !== 'delete' || !opened?.record || opened.record.id === referenceMoment.id) return;
   try {
     await deleteMoment(opened.record.id);
     if (current === opened) {

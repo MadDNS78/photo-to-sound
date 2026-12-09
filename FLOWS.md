@@ -7,4 +7,6 @@
 
 Image interpretation is collapsed on entry. The measured contour remains visible, and the confidence message identifies recovery options. New captures start with A natural minor, octaves 2–5, and pitch quantization enabled. Existing saved moments reopen with their original engine and settings. Still, Depth and Pure remain selectable on their respective saved originals. Crop recovery still creates a draft from the source image. A remix retains that source and contour and is saved as its own collection item.
 
-The collection and camera access are device-local. Browser image support, storage availability and native sharing determine the supported paths. The installed app can reopen after a successful offline cache fill.
+Collection also includes the published **Referenz · Warm** entry with its original landscape, fixed contour, A Lydian and octaves 2–5. It opens in the regular player. A remix is saved locally as a separate moment. The full reference photo downloads when the example is first opened.
+
+Personal collection entries and camera access are device-local. Browser image support, storage availability and native sharing determine the supported paths. The installed app can reopen after a successful offline cache fill.
