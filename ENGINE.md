@@ -91,3 +91,10 @@ The sampled mix has mood-specific room reflections, a longer hall and a damped e
 Drift leads with the recorded cello and answers contour accents with a quieter harp. Depth favors sustained cello, Warmth retains its piano lead with a smoother cello response, and quiet repetitions in the sampled piano and harp take less space in Still. Repeated notes can share one bow. Adjacent cello notes overlap briefly and the loudness and brightness of each sustained bow follow the local height and movement of the source contour. A short crossfade lets the steady section of a cello recording sustain through long spans of the photo while preserving the original attack.
 
 The selected scale still constrains each pitch. The room, hall, echo and compressor use the Engine 10 settings. Raw, Pure and saved engine versions keep their renderer. Listening comparisons use the same contour and musical settings before and after the change.
+
+
+## Engine 12 production presets
+
+Drift, Warm and Raw use the same contour landmarks and phrasing rules, with instrumentation, register, density, touch and space set per preset. Drift keeps the Engine 11 cello and harp mix. Warm keeps the piano in front and gives the cello answers longer bows. Raw keeps the close, short plucked cello with lighter piano and bass accents. Its soft and strong attacks, gaps between gestures and mix now use the same performance machinery as the other presets. Room, hall and echo remain short in Raw and apply with and without pitch quantization.
+
+New captures suggest Warm for warm, saturated images, Raw for dense edges and Drift otherwise. Still, Depth and Pure stay available on their own saved moments. The label Warm uses the existing stored ID `Warmth`. The Signal Lab retains Pure and its direct mappings.

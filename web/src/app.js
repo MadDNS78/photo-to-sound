@@ -1,7 +1,7 @@
 import { loadInstruments } from './instruments.js';
 import { ENGINE_VERSION, SUPPORTED_ENGINE_VERSIONS, SAMPLE_RATE, contourTimeline, durationFor, positionAt, render, wav } from './engine.js';
 import { createPlayer } from './audio.js';
-import { CAPTURE_MUSIC, ROOTS, SCALES, hasPitch, musicSettings, sameMusic, scaleNotes } from './music.js';
+import { CAPTURE_MUSIC, MOOD_PRESETS, ROOTS, SCALES, hasPitch, musicSettings, sameMusic, scaleNotes } from './music.js';
 import { FULL_REGION, analyze, decode, drawTrace, drawTracePlayback, imageBlob, projectPoint, visual } from './pictures.js';
 import { deleteMoment, getMoment, listMoments, putMoment } from './storage.js';
 import { recordVideo, videoType } from './video.js';
@@ -47,8 +47,13 @@ function isSaved(moment) {
   return Boolean(moment.record && moment.record.mood === moment.mood && sameMusic(moment.music, moment.record.music));
 }
 
+function activeMood(mood) {
+  return Object.hasOwn(MOOD_PRESETS, mood) ? mood : 'Drift';
+}
+
 function renderVersion(moment) {
-  return isSaved(moment) ? moment.record.engineVersion : ENGINE_VERSION;
+  const legacyMood = moment.record?.mood === moment.mood && !Object.hasOwn(MOOD_PRESETS, moment.mood);
+  return isSaved(moment) || legacyMood ? moment.record.engineVersion : ENGINE_VERSION;
 }
 
 function syncMusicControls() {
@@ -109,8 +114,9 @@ function syncControls() {
 function prepareSound() {
   resumeAfterSeek = undefined;
   player.stop();
-  get('suggested').textContent = 'Suggested · ' + current.geometry.suggested;
-  get('suggested').hidden = current.mood === current.geometry.suggested;
+  const suggestion = activeMood(current.geometry.suggested);
+  get('suggested').textContent = 'Suggested · ' + MOOD_PRESETS[suggestion];
+  get('suggested').hidden = current.mood === suggestion;
   const samples = current.geometry.samples;
   const version = renderVersion(current);
   const hasContour = samples?.some(value => value !== 0);
@@ -123,7 +129,7 @@ function prepareSound() {
   syncControls();
   if (unavailable && hasContour) {
     const status = get('audio-status');
-    status.textContent = 'Instrument recordings could not load. Try Pure or reload the page.';
+    status.textContent = 'Instrument recordings could not load. Reload the page to try again.';
     status.hidden = false;
   }
 }
@@ -272,10 +278,21 @@ function updateConfidence() {
   get('confidence').hidden = !text;
 }
 
+function syncMoodSelector() {
+  const selector = get('mood');
+  selector.querySelector('[data-original-mood]')?.remove();
+  if (current.record && !Object.hasOwn(MOOD_PRESETS, current.record.mood)) {
+    const original = new Option(current.record.mood, current.record.mood);
+    original.dataset.originalMood = '';
+    selector.add(original);
+  }
+  selector.value = current.mood;
+}
+
 function displayCurrent() {
   get('moment-name').textContent = current.title;
   get('title').value = current.title;
-  get('mood').value = current.mood;
+  syncMoodSelector();
   regionForm.hidden = true;
   get('correct').setAttribute('aria-expanded', 'false');
   prepareSound();
@@ -335,7 +352,7 @@ async function showCollection(ticket) {
     const { enabled, root, scale, low, high } = musicSettings(record.music);
     const octave = low === high ? String(low) : low + '–' + high;
     const musical = enabled ? ' · ' + ROOTS[root] + ' ' + SCALES[scale].label.split(' / ')[0] + ' · ' + octave : '';
-    metadata.textContent = record.mood + musical + ' · ' + clock(record.duration);
+    metadata.textContent = (MOOD_PRESETS[record.mood] ?? record.mood) + musical + ' · ' + clock(record.duration);
     open.append(thumbnail, title, metadata);
     item.append(open);
     get('moments').append(item);
@@ -480,8 +497,8 @@ regionForm.onsubmit = async event => {
   if (ticket !== analysisTicket || current !== original) return;
   try {
     const geometry = analyze(picture.photo, region);
-    const revised = { ...current, geometry, region, record: undefined };
-    if (current.mood === current.geometry.suggested) revised.mood = geometry.suggested;
+    const mood = current.mood === current.geometry.suggested ? geometry.suggested : activeMood(current.mood);
+    const revised = { ...current, geometry, region, mood, record: undefined };
     draft = revised;
     if (location.hash === '#draft') {
       current = draft;
@@ -568,6 +585,7 @@ get('save').onclick = async () => {
     if (routeTicket !== ticket || current !== opened) return;
     if (current.mood === mood && sameMusic(current.music, music)) {
       current.record = record;
+      syncMoodSelector();
       history.replaceState(null, '', '#moment/' + record.id);
     }
     message(original ? 'Remix saved to your collection.' : 'Saved to your collection.');

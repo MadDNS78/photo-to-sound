@@ -87,8 +87,8 @@ function levelPhrase(signal, rate) {
 
 export function renderOrchestra(input, mood, rate, version = 4, tuned = false) {
   const { room, hall, decay } = rooms[mood];
-  const refined = version >= 8 && mood !== 'Raw';
-  const space = version >= 10 && (mood !== 'Raw' || tuned) ? performanceSpaces[mood] : null;
+  const refined = version >= 8 && (mood !== 'Raw' || version >= 12);
+  const space = version >= 10 && (mood !== 'Raw' || tuned || version >= 12) ? performanceSpaces[mood] : null;
   const direct = compress(input, rate, space ? version : Math.min(version, 9));
   const double = space ? chorus(direct, rate, space.motion)
     : version >= 5 && !tuned ? chorus(direct, rate, chorusLevels[mood] * (refined ? .6 : 1)) : [];

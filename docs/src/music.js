@@ -15,6 +15,7 @@ export const SCALES = {
 };
 export const OCTAVES = [2, 3, 4, 5];
 export const DEFAULT_MUSIC = { enabled: false, root: 0, scale: 'major', low: 2, high: 5 };
+export const MOOD_PRESETS = { Drift: 'Drift', Warmth: 'Warm', Raw: 'Raw' };
 export const CAPTURE_MUSIC = { ...DEFAULT_MUSIC, enabled: true, root: 9, scale: 'minor' };
 
 export function musicSettings(value) {

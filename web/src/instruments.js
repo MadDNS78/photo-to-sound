@@ -166,7 +166,7 @@ export function instrumentPlan(samples, mood, baseDuration, version) {
   const phraseEnd = phrase + 0.1;
   const count = arrangements[mood].count + (version >= 5 ? 2 : 0);
   let landmarksInPhrase = landmarks(samples, count);
-  const expressive = version >= 9 && mood !== 'Raw';
+  const expressive = version >= 9 && (mood !== 'Raw' || version >= 12);
   if (expressive) {
     // Let stable spans sustain between contour gestures instead of retriggering each segment.
     landmarksInPhrase = landmarksInPhrase.filter((point, index, points) =>
@@ -199,7 +199,7 @@ function voice(instrument, point, foreground) {
   };
 }
 
-const bassLevels = { Still: .18, Depth: .30, Warmth: .24, Drift: .20 };
+const bassLevels = { Still: .18, Depth: .30, Warmth: .24, Drift: .20, Raw: .12 };
 
 function playGesturedNote(dry, rate, bank, instrument, note, time, length, point, strength, short, alternate, tuned, refined) {
   const expression = voice(instrument, point, strength);
@@ -228,11 +228,15 @@ const phrasing = {
   Still: { hold: 1.12, response: .43, accent: .84 },
   Depth: { hold: 1.28, response: .55, accent: 1 },
   Warmth: { hold: .93, response: .73, accent: .98 },
-  Drift: { hold: 1.04, response: .60, accent: .89 }
+  Drift: { hold: 1.04, response: .60, accent: .89 },
+  Raw: { hold: .66, response: .48, accent: 1.06 }
 };
 
-function performedEvents(points, phraseEnd, mood, quantize, legato) {
+function performedEvents(points, phraseEnd, mood, quantize, version) {
+  const legato = version >= 11;
   const drift = legato && mood === 'Drift';
+  const raw = mood === 'Raw';
+  const shapedTouch = version >= 12 && (raw || mood === 'Warmth');
   const { lead, reply, register } = drift
     ? { lead: 'cello', reply: 'harp', register: 0 }
     : arrangements[mood];
@@ -261,6 +265,10 @@ function performedEvents(points, phraseEnd, mood, quantize, legato) {
       swell: cello && !short ? .58 - .25 * velocity : 0,
       ease: true
     };
+    if (shapedTouch && (instrument === 'piano' || instrument === 'pizz')) {
+      expression.attack *= 1 + 1.35 * (1 - velocity) ** 2;
+      expression.release *= .82 + .28 * velocity;
+    }
     events.push({ instrument, note, time, length, level: presence * (.045 + .36 * velocity ** 1.55),
       expression, performance: { velocity, articulation, alternate } });
   }
@@ -280,14 +288,17 @@ function performedEvents(points, phraseEnd, mood, quantize, legato) {
     const holdTime = legato && lead === 'cello'
       ? clamp(gap + .35 + .34 * (1 - energy), .86, 7)
       : clamp(.45 + gap * hold * (1.08 - .30 * energy), .54, 3.25);
-    play(lead, pitch(degree, register), point.time, bowedShort ? .71 : holdTime,
-      velocity, 1, bowedShort ? 'short' : tremoloLead ? 'tremolo' : 'sustain', index % 2);
+    const length = bowedShort ? .71 : raw ? Math.min(holdTime, 1.8) : holdTime;
+    play(lead, pitch(degree, register), point.time, length, velocity, 1,
+      bowedShort ? 'short' : tremoloLead ? 'tremolo' : 'sustain', index % 2);
 
     if (after && point.time - lastResponse > 1.2 && (turns || energy > .64 || (mood === 'Warmth' && slope < -.36))) {
       const offset = Math.min(gap * .48, .24 + (1 - energy) * .48);
       const tremolo = reply === 'cello' && mood === 'Drift' && gap > 1.3;
       const replyDegree = degree + (reply === 'cello' ? -1.6 : 1.7);
-      play(reply, pitch(replyDegree), point.time + offset, clamp(gap * 1.1 + .48, .85, 2.9),
+      const answerLength = shapedTouch && reply === 'cello'
+        ? clamp(gap * 1.16 + .58, 1.05, 3.8) : clamp(gap * 1.1 + .48, .85, 2.9);
+      play(reply, pitch(replyDegree), point.time + offset, answerLength,
         clamp(velocity * .86 + (turns ? .10 : 0), .22, .96), drift ? response * .68 : response,
         tremolo ? 'tremolo' : 'sustain', (index + 1) % 2);
       lastResponse = point.time;
@@ -359,6 +370,7 @@ function pianoTakes(bank, firm) {
 
 function performanceTakes(bank, instrument, { velocity, articulation, alternate }) {
   if (instrument === 'piano') return pianoTakes(bank, velocity >= .64);
+  if (instrument === 'pizz') return [...bank.pizzLow, ...bank.pizz];
   if (instrument !== 'cello') return bank[instrument];
   if (articulation === 'short') return bank.spiccato;
   if (articulation === 'tremolo') return bank.celloTremolo;
@@ -369,10 +381,9 @@ export function instrumentEvents(samples, mood, baseDuration, version, music) {
   const { lead, reply, register } = arrangements[mood];
   const { points, phraseEnd } = instrumentPlan(samples, mood, baseDuration, version);
   const quantize = music ? makeQuantizer(music) : null;
-  if (version >= 9 && mood !== 'Raw') {
-    const legato = version >= 11;
-    const events = performedEvents(points, phraseEnd, mood, quantize, legato);
-    return legato ? connectPerformance(events, samples, points, phraseEnd) : events;
+  if (version >= 9 && (mood !== 'Raw' || version >= 12)) {
+    const events = performedEvents(points, phraseEnd, mood, quantize, version);
+    return version >= 11 ? connectPerformance(events, samples, points, phraseEnd) : events;
   }
   const events = [];
   const schedule = (instrument, note, time, length, level, expression, gesture) => {

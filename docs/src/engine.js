@@ -2,8 +2,8 @@ import { instrumentDuration, instrumentPlan, renderInstruments } from './instrum
 import { orchestraTail } from './orchestra.js';
 import { contourNotes, hasPitch, midiToHz, musicSettings } from './music.js';
 
-export const ENGINE_VERSION = 11;
-export const SUPPORTED_ENGINE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, ENGINE_VERSION];
+export const ENGINE_VERSION = 12;
+export const SUPPORTED_ENGINE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, ENGINE_VERSION];
 export const SAMPLE_RATE = 44100;
 export const MOODS = {
   Still: { pitch: 150, span: 0.54, tone: 0.12, attack: 0.35, duration: 7 },
@@ -58,12 +58,10 @@ export function interpolateGaps(path, supported, maxGap = 8) {
 export function extract({ data, width, height }) {
   if (width < 8 || height < 8) throw new Error('Choose a photo or crop at least 8 pixels wide and tall.');
   const gray = new Float32Array(width * height);
-  let brightness = 0, temperature = 0, saturation = 0, squares = 0;
+  let temperature = 0, saturation = 0;
   for (let i = 0; i < gray.length; i++) {
     const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
     gray[i] = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    brightness += gray[i];
-    squares += gray[i] ** 2;
     temperature += r - b;
     saturation += Math.max(r, g, b) - Math.min(r, g, b);
   }
@@ -138,11 +136,8 @@ export function extract({ data, width, height }) {
   const measured = supported.slice(bestStart, bestStart + bestLength).filter(Boolean).length;
   const usable = bestLength >= Math.max(8, width * 0.12) && measured >= bestLength * .70;
   const samples = usable ? normalize(segment.map(point => 1 - point[1])) : null;
-  const mean = brightness / gray.length;
-  const contrast = Math.sqrt(Math.max(0, squares / gray.length - mean ** 2));
   const suggested = temperature / gray.length > 12 && saturation / gray.length > 24 ? 'Warmth'
-    : mean < 85 ? 'Depth' : edges / gray.length > 0.27 ? 'Raw'
-      : contrast < 23 ? 'Still' : saturation / gray.length < 16 ? 'Pure' : 'Drift';
+    : edges / gray.length > .27 ? 'Raw' : 'Drift';
   return { points, segment, width, height, samples, coverage, confidence: coverage * bestLength / path.length, suggested };
 }
 

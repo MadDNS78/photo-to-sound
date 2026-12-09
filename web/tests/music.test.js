@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { ENGINE_VERSION, MOODS, normalize, render, SAMPLE_RATE, wav } from '../src/engine.js';
 import { fixture } from '../src/fixtures.js';
 import { instrumentEvents, loadInstruments } from '../src/instruments.js';
-import { CAPTURE_MUSIC, contourNotes, makeQuantizer, midiToHz, musicSettings, sameMusic, SCALES, scaleNotes } from '../src/music.js';
+import { CAPTURE_MUSIC, MOOD_PRESETS, contourNotes, makeQuantizer, midiToHz, musicSettings, sameMusic, SCALES, scaleNotes } from '../src/music.js';
 
 const contour = normalize(fixture('triangle'));
 const key = { enabled: true, root: 5, scale: 'lydian', low: 3, high: 4 };
@@ -116,4 +116,23 @@ test('Engine 11 Drift uses contour-driven cello bows with soft harp accents', ()
   }));
   assert.ok(harp.length > 0 && Math.max(...harp.map(event => event.level)) < Math.max(...bows.map(event => event.level)));
   assert.ok(current.every(event => makeQuantizer(CAPTURE_MUSIC)(event.note) === event.note));
+});
+
+test('Engine 12 gives the three presets distinct contour-driven phrasing', () => {
+  const shape = normalize(fixture('sine'));
+  const sparse = normalize(fixture('step'));
+  const events = (shape, mood, version = ENGINE_VERSION) =>
+    instrumentEvents(shape, mood, MOODS[mood].duration, version, CAPTURE_MUSIC);
+  assert.deepEqual(Object.values(MOOD_PRESETS), ['Drift', 'Warm', 'Raw']);
+  assert.deepEqual(events(shape, 'Drift'), events(shape, 'Drift', 11));
+  const warm = events(shape, 'Warmth');
+  const raw = events(shape, 'Raw');
+  assert.equal(warm[0].instrument, 'piano');
+  assert.equal(raw[0].instrument, 'pizz');
+  assert.ok(warm.some(event => event.instrument === 'cello' && event.expression.pressure));
+  const plucks = raw.filter(event => event.instrument === 'pizz');
+  assert.ok(plucks.length > events(sparse, 'Raw').filter(event => event.instrument === 'pizz').length);
+  assert.ok(Math.max(...plucks.map(event => event.level)) > Math.min(...plucks.map(event => event.level)) * 2);
+  assert.ok(raw.some(event => event.instrument === 'bass'));
+  assert.ok(raw.every(event => makeQuantizer(CAPTURE_MUSIC)(event.note) === event.note));
 });

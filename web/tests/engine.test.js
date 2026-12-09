@@ -96,11 +96,9 @@ test('sampled instruments follow the contour and retain natural phrases across m
     assert.deepEqual(run(sine), signal);
     assert.notDeepEqual(run(step), signal);
     const previousMix = render(sine, mood, 'frequency', SAMPLE_RATE, 6, bank);
-    if (mood === 'Raw') assert.deepEqual(signal, previousMix);
-    else {
-      assert.notDeepEqual(signal, previousMix);
-      assert.notDeepEqual(signal, render(sine, mood, 'frequency', SAMPLE_RATE, ENGINE_VERSION, mutedBass));
-    }
+    if (mood === 'Raw') assert.deepEqual(render(sine, mood, 'frequency', SAMPLE_RATE, 11, bank), previousMix);
+    assert.notDeepEqual(signal, previousMix);
+    assert.notDeepEqual(signal, render(sine, mood, 'frequency', SAMPLE_RATE, ENGINE_VERSION, mutedBass));
     signals.push(signal);
   }
   assert.notDeepEqual(signals[1], signals[2]);

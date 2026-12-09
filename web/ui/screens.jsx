@@ -4,7 +4,7 @@ import createCache from '@emotion/cache';
 import createEmotionServer from '@emotion/server/create-instance';
 import { renderToString } from 'react-dom/server';
 import { GlobalStyles, ThemeProvider } from '@mui/material';
-import { OCTAVES, ROOTS, SCALES } from '../src/music.js';
+import { MOOD_PRESETS, OCTAVES, ROOTS, SCALES } from '../src/music.js';
 import { GlassButton, GlassIconButton, GlassInput, GlassSelect, GlassSurface, PlaybackProgress, PlaybackSlider, RegionSlider, theme, variables } from './theme.js';
 
 function PhotoIcon() {
@@ -86,7 +86,9 @@ function App() {
           <div className="player-options">
             <div className="mood">
               <label htmlFor="mood">Mood</label>
-              <GlassSelect id="mood" label="Mood"><option>Still</option><option>Depth</option><option>Warmth</option><option>Raw</option><option>Drift</option><option>Pure</option></GlassSelect>
+              <GlassSelect id="mood" label="Mood">
+                {Object.entries(MOOD_PRESETS).map(([mood, label]) => <option key={mood} value={mood}>{label}</option>)}
+              </GlassSelect>
               <p id="suggested" hidden></p>
             </div>
             <div className="actions player-actions">

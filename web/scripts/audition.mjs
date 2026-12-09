@@ -1,9 +1,9 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ENGINE_VERSION, MOODS, normalize, render, SAMPLE_RATE, wav } from '../src/engine.js';
+import { ENGINE_VERSION, normalize, render, SAMPLE_RATE, wav } from '../src/engine.js';
 import { fixture } from '../src/fixtures.js';
 import { loadInstruments } from '../src/instruments.js';
-import { CAPTURE_MUSIC } from '../src/music.js';
+import { CAPTURE_MUSIC, MOOD_PRESETS } from '../src/music.js';
 
 const [destination, contourFile] = process.argv.slice(2);
 if (!destination) throw new Error('Provide an output folder and, optionally, a JSON file of named contours.');
@@ -11,7 +11,7 @@ const photos = contourFile ? JSON.parse(await readFile(contourFile, 'utf8')) : {
 const bank = await loadInstruments(async name =>
   Uint8Array.from(await readFile(new URL('../assets/' + name + '.wav', import.meta.url))).buffer);
 const shapes = { sine: normalize(fixture('sine')), triangle: normalize(fixture('triangle')), step: normalize(fixture('step')), ...photos };
-const previousVersion = 10;
+const previousVersion = 11;
 const comparisonName = shapes.lake ? 'lake' : 'triangle';
 await mkdir(destination, { recursive: true });
 
@@ -33,7 +33,7 @@ for (const [name, samples] of Object.entries(shapes)) {
   await example(name + '-warmth-engine-' + previousVersion, samples, 'Warmth', previousVersion, CAPTURE_MUSIC);
   await example(name + '-warmth-engine-' + ENGINE_VERSION, samples, 'Warmth', ENGINE_VERSION, CAPTURE_MUSIC);
 }
-for (const mood of Object.keys(MOODS)) {
+for (const mood of Object.keys(MOOD_PRESETS)) {
   if (mood === 'Warmth') continue;
   await example(comparisonName + '-' + mood.toLowerCase() + '-engine-' + previousVersion,
     shapes[comparisonName], mood, previousVersion, CAPTURE_MUSIC);
