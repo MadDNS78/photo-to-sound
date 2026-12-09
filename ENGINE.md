@@ -77,3 +77,10 @@ Engine 7's synthetic sine, triangle and step references established the comparis
 Still, Depth, Warmth and Drift let steady sections of a contour sustain between gestures. The amount and direction of contour movement set note strength, attack, length and the timing of the answering instrument. The strength of a gesture selects a soft or firm piano recording. Bowed cello can sustain a lower note or play a short stroke, and Drift can use a tremolo answer. Raw uses alternate piano and plucked cello takes when quantized. The selected root and scale constrain every sampled voice.
 
 The new engine uses six additional CC0 takes from the existing libraries. Early engine versions and the free Raw and Pure renders stay reproducible. Playback, WAV and video use the same rendered buffer. See [instrument credits](web/assets/INSTRUMENTS.md).
+
+
+## Photo analysis and Engine 10 space
+
+New imports use a high-quality, bounded 864-pixel render of the selected image region. Analysis uses a one-pixel luminance smooth and estimates its edge threshold from the image. A hard minimum and required measured coverage keep flat areas and noise from producing an invented contour. This lets coherent soft edges contribute even when the source has low contrast. Saved moments keep the geometry they already contain.
+
+The sampled mix has mood-specific room reflections, a longer hall and a damped echo. Chorus movement feeds the hall so the dry notes hold their chosen pitch. A slower soft-knee compressor keeps the attacks audible, and the final peak stays bounded. Depth and Drift have the longest tails, Warmth has a closer room and a shorter repeat, and quantized Raw gets a small amount of space. Free Raw and Pure use their existing renders. The playback envelope, WAV and video still come from one PCM render.

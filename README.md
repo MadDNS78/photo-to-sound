@@ -33,21 +33,22 @@ Commit the source changes and the updated `docs/` folder together. GitHub Pages 
 
 ## Listening comparisons
 
-Generate paired Engine 8 and Engine 9 exports. Both versions use C♯ / D♭ melodic minor at octaves 2–5 for the comparison.
+Generate paired Engine 9 and Engine 10 exports. Both versions use A natural minor at octaves 2–5 for the comparison.
 
 ```sh
 node web/scripts/audition.mjs /tmp/soundscape-auditions
 ```
 
-Play the same source with Warmth in Engines 8 and 9 at a fixed listening volume. Compare the piano touch, bow attacks and pauses. Compare the Engine 9 moods on the same source, then try the free-pitch Warmth export. Import different photos and keep the same mood to hear how their contours change timing and pitch. The script can also take a JSON file of named arrays of normalized contour samples as its second argument.
+Play the same source at a fixed listening volume and compare the room, echo and hall. Compare the Engine 10 moods on the same source, then try the free-pitch Warmth export. Import different photos and keep the same mood to hear how their contours change timing and pitch. The script can also take a JSON file of named arrays of normalized contour samples as its second argument.
 
 ## MVP validation
 
-- All 14 tests pass, including scale and register constraints for every root, legacy playback, measured sample pitch, WAV encoding and gain.
+- All 16 tests pass, including scale and register constraints for every root, legacy playback, measured sample pitch, WAV encoding and gain.
 - In the in-app browser, verified import, playback, looping, keyboard focus, region controls, save and reopen of originals and remixes, WAV download, PNG and video preparation, and offline playback of a saved remix. The 320, 390 and desktop layouts fit their viewport. A saved Engine 7 moment exported the identical WAV after toggling musical interpretation on and off in the MVP.
 - Eight usable photo and geometry fixtures produced eight distinct Warmth audio renders. The very low contrast fixture correctly yielded no usable contour. The engine retained all 18 Engine 7 reference hashes. On the synthetic sine, triangle and step batch, the active-window RMS range across the four refined moods narrowed from 6.6 dB to 3.8 dB. This measures signal level.
 - Chrome screenshots were reviewed at 375 × 812, 390 × 844, 768 × 1024, and 1440 × 900. The decorative waveform follows the photo’s reflection line at each size, and both capture actions fit the first view with 44 px tap targets. Import opens the player with Musical interpretation expanded. Enter toggled the section and the scale selector appeared after enabling quantization.
 - Engine 9 browser checks verified the checked and expanded capture preset, playback and WAV preparation. Forty-eight Engine 7 and 8 reference renders matched their original PCM hashes. The listening pack compares versions with identical source contours and musical settings.
+- Engine 10 browser checks verified a low-contrast JPEG import, A natural minor, playback, and WAV preparation. Twenty-four Engine 9 reference renders matched their original PCM hashes. The unit tests cover the measured low-contrast contour, noise rejection and decaying echo and hall energy.
 - The production build was verified at a local subpath with its service worker and audio assets. The existing public GitHub Pages deployment remains on the previous release.
 
 Physical iOS and Android checks remain for camera behavior, native sharing, home-screen installation and interruption recovery. Browser support controls video format and file sharing. Quantization applies to frequency mappings. Natural variation remains audible in the recorded instruments. Subjective acoustic approval and final visual approval are pending.

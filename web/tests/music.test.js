@@ -25,7 +25,7 @@ test('all roots and scales choose the closest permitted pitch in the selected oc
   }
   assert.deepEqual(SCALES.melodicMinor.steps, [0, 2, 3, 5, 7, 9, 11]);
   assert.ok(sameMusic(undefined, musicSettings()));
-  assert.deepEqual(musicSettings(CAPTURE_MUSIC), { enabled: true, root: 1, scale: 'melodicMinor', low: 2, high: 5 });
+  assert.deepEqual(musicSettings(CAPTURE_MUSIC), { enabled: true, root: 9, scale: 'minor', low: 2, high: 5 });
   assert.ok(sameMusic(key, { ...key }));
   assert.ok(!sameMusic(key, { ...key, root: 0 }));
   assert.ok(!sameMusic(key, { ...key, enabled: false }));

@@ -15,7 +15,7 @@ export const SCALES = {
 };
 export const OCTAVES = [2, 3, 4, 5];
 export const DEFAULT_MUSIC = { enabled: false, root: 0, scale: 'major', low: 2, high: 5 };
-export const CAPTURE_MUSIC = { ...DEFAULT_MUSIC, enabled: true, root: 1, scale: 'melodicMinor' };
+export const CAPTURE_MUSIC = { ...DEFAULT_MUSIC, enabled: true, root: 9, scale: 'minor' };
 
 export function musicSettings(value) {
   const { enabled, root, scale, low, high } = value ?? DEFAULT_MUSIC;

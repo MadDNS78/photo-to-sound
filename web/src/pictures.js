@@ -21,12 +21,13 @@ export function analyze(photo, region) {
   const [left, top, right, bottom] = region;
   const sw = (right - left) * photo.naturalWidth;
   const sh = (bottom - top) * photo.naturalHeight;
-  const scale = Math.min(1, 720 / Math.max(sw, sh));
+  const scale = Math.min(1, 864 / Math.max(sw, sh));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(sw * scale);
   canvas.height = Math.round(sh * scale);
   if (canvas.width < 8 || canvas.height < 8) throw new Error('Choose a wider or taller region to analyze.');
   const ctx = canvas.getContext('2d', { willReadFrequently: true, alpha: false });
+  ctx.imageSmoothingQuality = 'high';
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(photo, left * photo.naturalWidth, top * photo.naturalHeight, sw, sh, 0, 0, canvas.width, canvas.height);
@@ -106,6 +107,7 @@ export function visual(photo, geometry, region, limit) {
   canvas.width = Math.max(1, Math.round(photo.naturalWidth * scale));
   canvas.height = Math.max(1, Math.round(photo.naturalHeight * scale));
   const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(photo, 0, 0, canvas.width, canvas.height);
   drawTrace(ctx, [0, 0, canvas.width, canvas.height], geometry, region);
   return canvas;

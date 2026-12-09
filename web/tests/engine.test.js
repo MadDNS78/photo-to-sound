@@ -163,3 +163,51 @@ test('Engine 8 sampled mixes narrow the active level range and retain headroom',
   }
   assert.notDeepEqual(refined[0], refined[4]);
 });
+
+test('photo analysis tracks a low-contrast edge and rejects flat or noisy texture', () => {
+  const width = 160;
+  const height = 96;
+  const ridge = x => Math.round(43 + 12 * Math.sin(x / 22) + 4 * Math.cos(x / 9));
+  function pixels(contrast, jitter) {
+    const data = new Uint8ClampedArray(width * height * 4);
+    let seed = 82729;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        const noise = Math.round((seed / 2 ** 32 * 2 - 1) * jitter);
+        const position = (y * width + x) * 4;
+        data.fill(118 + (y < ridge(x) ? contrast : 0) + noise, position, position + 3);
+        data[position + 3] = 255;
+      }
+    }
+    return { data, width, height };
+  }
+  const clean = extract(pixels(85, 0));
+  const lowContrast = extract(pixels(12, 4));
+  assert.ok(lowContrast.confidence > .9);
+  assert.ok(lowContrast.samples.some(value => value !== 0));
+  assert.equal(lowContrast.segment.length, clean.segment.length);
+  for (const [x, y] of lowContrast.segment) {
+    assert.ok(Math.abs(y * height - ridge(Math.floor(x * width))) <= 1.5);
+  }
+  assert.equal(extract(pixels(4, 0)).samples, null);
+  assert.equal(extract(pixels(0, 34)).samples, null);
+});
+
+test('Engine 10 adds decaying echo and hall energy with quantization active', () => {
+  const rate = 22050;
+  const impulse = new Float32Array(rate / 2);
+  impulse[0] = .5;
+  const previous = renderOrchestra(impulse, 'Drift', rate, 9, true);
+  const updated = renderOrchestra(impulse, 'Drift', rate, 10, true);
+  const tight = renderOrchestra(impulse, 'Warmth', rate, 10, true);
+  const peak = (signal, start, end) => signal.subarray(start * rate, end * rate)
+    .reduce((max, value) => Math.max(max, Math.abs(value)), 0);
+  assert.ok(peak(updated, .337, .356) > 2 * peak(previous, .337, .356));
+  assert.ok(peak(updated, .7, 1.6) > 2 * peak(previous, .7, 1.6));
+  assert.ok(peak(updated, 1.75, 2.6) < peak(updated, .7, 1.6));
+  assert.ok(updated.length > tight.length);
+  assert.ok(updated.every(value => Number.isFinite(value) && Math.abs(value) <= .461));
+  assert.ok(updated.at(-1) === 0);
+  assert.deepEqual(renderOrchestra(impulse, 'Raw', rate, 10), renderOrchestra(impulse, 'Raw', rate, 9));
+});

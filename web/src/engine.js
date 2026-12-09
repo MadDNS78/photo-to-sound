@@ -2,8 +2,8 @@ import { instrumentDuration, instrumentPlan, renderInstruments } from './instrum
 import { orchestraTail } from './orchestra.js';
 import { contourNotes, hasPitch, midiToHz, musicSettings } from './music.js';
 
-export const ENGINE_VERSION = 9;
-export const SUPPORTED_ENGINE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, ENGINE_VERSION];
+export const ENGINE_VERSION = 10;
+export const SUPPORTED_ENGINE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, ENGINE_VERSION];
 export const SAMPLE_RATE = 44100;
 export const MOODS = {
   Still: { pitch: 150, span: 0.54, tone: 0.12, attack: 0.35, duration: 7 },
@@ -67,17 +67,38 @@ export function extract({ data, width, height }) {
     temperature += r - b;
     saturation += Math.max(r, g, b) - Math.min(r, g, b);
   }
-  const scores = new Float32Array(width * height);
-  let edges = 0;
+  // Smooth the luminance copy by one pixel to suppress speckle and JPEG block edges.
+  const softened = gray.slice();
   for (let y = 1; y < height - 1; y++) {
     for (let x = 1; x < width - 1; x++) {
       const i = y * width + x;
-      const gx = gray[i + 1 - width] + 2 * gray[i + 1] + gray[i + 1 + width] - gray[i - 1 - width] - 2 * gray[i - 1] - gray[i - 1 + width];
-      const gy = gray[i - 1 + width] + 2 * gray[i + width] + gray[i + 1 + width] - gray[i - 1 - width] - 2 * gray[i - width] - gray[i + 1 - width];
-      scores[i] = clamp((Math.abs(gy) + 0.28 * Math.abs(gx)) / 4, 0, 100);
-      if (scores[i] >= 13) edges++;
+      const above = gray[i - width - 1] + 2 * gray[i - width] + gray[i - width + 1];
+      const row = gray[i - 1] + 2 * gray[i] + gray[i + 1];
+      const below = gray[i + width - 1] + 2 * gray[i + width] + gray[i + width + 1];
+      softened[i] = (above + 2 * row + below) / 16;
     }
   }
+
+  const scores = new Float32Array(width * height);
+  const strengths = new Uint32Array(101);
+  let edges = 0;
+  for (let y = 2; y < height - 2; y++) {
+    for (let x = 2; x < width - 2; x++) {
+      const i = y * width + x;
+      const gx = softened[i + 1 - width] + 2 * softened[i + 1] + softened[i + 1 + width] - softened[i - 1 - width] - 2 * softened[i - 1] - softened[i - 1 + width];
+      const gy = softened[i - 1 + width] + 2 * softened[i + width] + softened[i + 1 + width] - softened[i - 1 - width] - 2 * softened[i - width] - softened[i + 1 - width];
+      const strength = clamp((Math.abs(gy) + 0.28 * Math.abs(gx)) / 4, 0, 100);
+      scores[i] = strength;
+      strengths[Math.floor(strength)]++;
+      if (strength >= 13) edges++;
+    }
+  }
+  // Estimate the noise floor from the common edge strengths. A minimum still rejects flat photos.
+  const percentile = (width - 4) * (height - 4) * .8;
+  let observed = 0;
+  const ordinaryEdge = strengths.findIndex(count => (observed += count) >= percentile);
+  const supportFloor = clamp(4.5 + 1.15 * ordinaryEdge, 4.5, 28);
+  const jumpCost = clamp(.43 * supportFloor, 2.4, 6);
 
   let previous = new Float32Array(height);
   let next = new Float32Array(height);
@@ -87,7 +108,7 @@ export function extract({ data, width, height }) {
       let best = -Infinity, jump = 0;
       for (let dy = -4; dy <= 4; dy++) {
         if (y + dy < 1 || y + dy > height - 2) continue;
-        const score = previous[y + dy] - 5 * Math.abs(dy);
+        const score = previous[y + dy] - jumpCost * Math.abs(dy);
         if (score > best) { best = score; jump = dy; }
       }
       next[y] = best + scores[y * width + x];
@@ -101,10 +122,10 @@ export function extract({ data, width, height }) {
   const supported = new Array(width - 2);
   for (let x = width - 2; x >= 1; x--) {
     path[x - 1] = y;
-    supported[x - 1] = scores[y * width + x] >= 10;
+    supported[x - 1] = scores[y * width + x] >= supportFloor;
     y += jumps[y * width + x];
   }
-  const filled = interpolateGaps(path, supported, Math.max(2, Math.round(width * 0.035)));
+  const filled = interpolateGaps(path, supported, Math.max(2, Math.round(width * 0.026)));
   const coverage = supported.filter(Boolean).length / supported.length;
   let bestStart = 0, bestLength = 0, start = 0;
   for (let i = 0; i <= filled.length; i++) {
@@ -114,7 +135,9 @@ export function extract({ data, width, height }) {
   }
   const points = filled.map((row, i) => row === null ? null : [(i + 1.5) / width, (row + 0.5) / height]);
   const segment = points.slice(bestStart, bestStart + bestLength);
-  const samples = bestLength >= Math.max(8, width * 0.12) ? normalize(segment.map(point => 1 - point[1])) : null;
+  const measured = supported.slice(bestStart, bestStart + bestLength).filter(Boolean).length;
+  const usable = bestLength >= Math.max(8, width * 0.12) && measured >= bestLength * .70;
+  const samples = usable ? normalize(segment.map(point => 1 - point[1])) : null;
   const mean = brightness / gray.length;
   const contrast = Math.sqrt(Math.max(0, squares / gray.length - mean ** 2));
   const suggested = temperature / gray.length > 12 && saturation / gray.length > 24 ? 'Warmth'

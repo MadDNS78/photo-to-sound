@@ -8,15 +8,27 @@ const rooms = {
 
 const chorusLevels = { Still: 0.17, Depth: 0.25, Warmth: 0.22, Raw: 0.12, Drift: 0.31 };
 
-export const orchestraTail = (mood, version) => (rooms[mood]?.tail ?? 0) * (version >= 5 ? 1.35 : 1);
+const performanceSpaces = {
+  Still: { room: .95, hall: .70, decay: 1.16, preDelay: .029, echoTime: .174, echoLevel: .078, feedback: .20, motion: .10, tail: .35 },
+  Depth: { room: .94, hall: .99, decay: 1.24, preDelay: .044, echoTime: .284, echoLevel: .135, feedback: .31, motion: .16, tail: .65 },
+  Warmth: { room: 1.08, hall: .81, decay: 1.19, preDelay: .031, echoTime: .219, echoLevel: .145, feedback: .27, motion: .14, tail: .45 },
+  Raw: { room: .91, hall: .56, decay: 1.07, preDelay: .023, echoTime: .132, echoLevel: .068, feedback: .15, motion: .06, tail: 0 },
+  Drift: { room: .88, hall: 1.05, decay: 1.27, preDelay: .048, echoTime: .337, echoLevel: .21, feedback: .38, motion: .23, tail: .9 }
+};
+
+export function orchestraTail(mood, version) {
+  const base = (rooms[mood]?.tail ?? 0) * (version >= 5 ? 1.35 : 1);
+  return version >= 10 ? base + (performanceSpaces[mood]?.tail ?? 0) : base;
+}
 
 export function compress(input, rate, version = 4) {
   const smooth = seconds => 1 - Math.exp(-1 / (seconds * rate));
-  const attack = smooth(0.018);
-  const release = smooth(0.18);
-  const threshold = version >= 6 ? -16 : -20;
+  const spacious = version >= 10;
+  const attack = smooth(spacious ? 0.027 : 0.018);
+  const release = smooth(spacious ? 0.24 : 0.18);
+  const threshold = spacious ? -18 : version >= 6 ? -16 : -20;
   const knee = 8;
-  const slope = 1 - 1 / (version >= 6 ? 1.65 : 2.4);
+  const slope = 1 - 1 / (spacious ? 1.55 : version >= 6 ? 1.65 : 2.4);
   let power = 0;
   let smoothedGain = 1;
 
@@ -28,7 +40,7 @@ export function compress(input, rate, version = 4) {
     const reduction = slope * (over >= knee / 2 ? over : kneePosition ** 2 / (2 * knee));
     const gain = 10 ** (-reduction / 20);
     smoothedGain += (gain - smoothedGain) * (gain < smoothedGain ? attack : release);
-    return value * smoothedGain * 1.55;
+    return value * smoothedGain * (spacious ? 1.48 : 1.55);
   });
 }
 
@@ -76,17 +88,26 @@ function levelPhrase(signal, rate) {
 export function renderOrchestra(input, mood, rate, version = 4, tuned = false) {
   const { room, hall, decay } = rooms[mood];
   const refined = version >= 8 && mood !== 'Raw';
-  const direct = compress(input, rate, version);
-  const double = version >= 5 && !tuned ? chorus(direct, rate, chorusLevels[mood] * (refined ? .6 : 1)) : [];
+  const space = version >= 10 && (mood !== 'Raw' || tuned) ? performanceSpaces[mood] : null;
+  const direct = compress(input, rate, space ? version : Math.min(version, 9));
+  const double = space ? chorus(direct, rate, space.motion)
+    : version >= 5 && !tuned ? chorus(direct, rate, chorusLevels[mood] * (refined ? .6 : 1)) : [];
   const frames = seconds => Math.max(1, Math.round(seconds * rate));
+  const echo = space ? new Float32Array(frames(space.echoTime)) : null;
+  const echoDamping = 1 - Math.exp(-2 * Math.PI * 2300 / rate);
+  const echoBassCut = 1 - Math.exp(-2 * Math.PI * 185 / rate);
+  let echoIndex = 0;
+  let echoTone = 0;
+  let echoBass = 0;
   const reflections = [[0.013, 0.54], [0.023, 0.35], [0.037, -0.23], [0.048, 0.16]]
     .map(([time, gain]) => [frames(time), gain]);
-  const preDelay = frames(0.027);
+  const preDelay = frames(space?.preDelay ?? 0.027);
+  const hallDecay = decay * (version >= 5 ? 1.2 : 1);
   const lines = [0.0413, 0.0531, 0.0677, 0.0811].map(time => ({
     data: new Float32Array(frames(time)),
     index: 0,
     damped: 0,
-    gain: 10 ** (-3 * time / (decay * (version >= 5 ? 1.2 : 1)))
+    gain: 10 ** (-3 * time / (space ? hallDecay * space.decay : hallDecay))
   }));
   const signs = [1, -1, 1, -1];
   const damping = 1 - Math.exp(-2 * Math.PI * 3900 / rate);
@@ -94,14 +115,25 @@ export function renderOrchestra(input, mood, rate, version = 4, tuned = false) {
   let bass = 0;
   const output = new Float32Array(input.length + frames(orchestraTail(mood, version)));
   const fade = frames(0.25);
-  const earlyLevel = room * (refined ? .83 : 1);
-  const lateLevel = 0.5 * hall * (refined ? .78 : 1);
+  const earlyLevel = room * (space?.room ?? (refined ? .83 : 1));
+  const lateLevel = space ? hall * space.hall : 0.5 * hall * (refined ? .78 : 1);
 
   for (let i = 0; i < output.length; i++) {
     let early = 0;
     for (const [offset, gain] of reflections) early += (direct[i - offset] ?? 0) * gain;
 
-    const delayedInput = (direct[i - preDelay] ?? 0) + (double[i - preDelay] ?? 0);
+    if (echo) {
+      // Damped repeats stay clear of the original low notes and decay between gestures.
+      const dry = direct[i] ?? 0;
+      echoBass += echoBassCut * (dry - echoBass);
+      echoTone += echoDamping * (echo[echoIndex] - echoTone);
+      echo[echoIndex] = dry - echoBass + echoTone * space.feedback;
+      echoIndex = (echoIndex + 1) % echo.length;
+    }
+
+    // Engine 10 modulates only the hall send. The direct pitch stays intact.
+    const delayed = (direct[i - preDelay] ?? 0) + (double[i - preDelay] ?? 0);
+    const delayedInput = space ? delayed + echoTone * .22 : delayed;
     bass += bassCut * (delayedInput - bass);
     const excitation = delayedInput - bass;
     let reflected = 0;
@@ -116,7 +148,8 @@ export function renderOrchestra(input, mood, rate, version = 4, tuned = false) {
       line.data[line.index] = 0.5 * signs[index] * excitation + line.gain * (line.damped - 0.5 * sum);
       line.index = (line.index + 1) % line.data.length;
     }
-    const blend = (direct[i] ?? 0) + (double[i] ?? 0) + earlyLevel * early + lateLevel * reflected;
+    const extra = space ? space.echoLevel * echoTone : (double[i] ?? 0);
+    const blend = (direct[i] ?? 0) + extra + earlyLevel * early + lateLevel * reflected;
     const end = Math.min(1, (output.length - 1 - i) / fade);
     output[i] = end ** 2 * 0.48 * Math.tanh(blend / 0.48);
   }

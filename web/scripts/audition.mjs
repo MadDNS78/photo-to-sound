@@ -29,12 +29,12 @@ for (const [name, samples] of Object.entries(shapes)) {
     || samples.some(value => !Number.isFinite(value) || Math.abs(value) > 1)) {
     throw new Error('Invalid contour fixture: ' + name);
   }
-  await example(name + '-warmth-engine-8', samples, 'Warmth', 8, CAPTURE_MUSIC);
+  await example(name + '-warmth-engine-9', samples, 'Warmth', 9, CAPTURE_MUSIC);
   await example(name + '-warmth-engine-' + ENGINE_VERSION, samples, 'Warmth', ENGINE_VERSION, CAPTURE_MUSIC);
 }
 for (const mood of Object.keys(MOODS)) {
   if (mood === 'Warmth') continue;
-  await example(comparisonName + '-' + mood.toLowerCase() + '-engine-8', shapes[comparisonName], mood, 8, CAPTURE_MUSIC);
+  await example(comparisonName + '-' + mood.toLowerCase() + '-engine-9', shapes[comparisonName], mood, 9, CAPTURE_MUSIC);
   await example(comparisonName + '-' + mood.toLowerCase() + '-engine-' + ENGINE_VERSION,
     shapes[comparisonName], mood, ENGINE_VERSION, CAPTURE_MUSIC);
 }
