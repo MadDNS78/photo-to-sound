@@ -44,7 +44,7 @@ function clock(seconds) {
 }
 
 function isSaved(moment) {
-  return moment.record?.mood === moment.mood && sameMusic(moment.music, moment.record.music);
+  return Boolean(moment.record && moment.record.mood === moment.mood && sameMusic(moment.music, moment.record.music));
 }
 
 function renderVersion(moment) {
@@ -332,8 +332,9 @@ async function showCollection(ticket) {
     const title = document.createElement('strong');
     title.textContent = record.title;
     const metadata = document.createElement('span');
-    const { enabled, root, scale } = musicSettings(record.music);
-    const musical = enabled ? ' · ' + ROOTS[root] + ' ' + SCALES[scale].label.split(' / ')[0] : '';
+    const { enabled, root, scale, low, high } = musicSettings(record.music);
+    const octave = low === high ? String(low) : low + '–' + high;
+    const musical = enabled ? ' · ' + ROOTS[root] + ' ' + SCALES[scale].label.split(' / ')[0] + ' · ' + octave : '';
     metadata.textContent = record.mood + musical + ' · ' + clock(record.duration);
     open.append(thumbnail, title, metadata);
     item.append(open);

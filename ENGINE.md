@@ -66,3 +66,7 @@ The player keeps the existing extraction and note timing. A new interpretation w
 The sampled and direct renderers expose note events to the audio engine so a future event export can use the same timeline and pitches. Reverb keeps the room treatment. Chorus modulation is omitted on quantized renders. Recorded vibrato and overtones remain part of the instruments. The app renders a single PCM buffer per interpretation for playback, visualization, WAV and video.
 
 Saved moments keep their engine version. Musical settings are optional in IndexedDB and older records require no migration. Saving a remix creates a distinct ID and keeps the original photo and contour. New remixes point to the source moment. Reopening or reverting to a saved interpretation restores its saved engine.
+
+### Engine 8 mix
+
+Engine 7's synthetic sine, triangle and step references established the comparison baseline. Direct versus reflected energy was adjusted in Still, Depth, Warmth and Drift. These moods now use less chorus and hall, eased sample envelopes, and a single bounded gain per phrase based on active RMS blocks. Relative accents and within-phrase dynamics are preserved. Raw and Pure retain their Engine 7 free-pitch sound. All changes apply only to new Engine 8 interpretations. See the listening comparisons in README.md for human review.

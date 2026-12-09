@@ -135,3 +135,31 @@ test('playback reaches the extracted note positions and rests at the end during 
   assert.equal(positionAt(contourTimeline(shape, 'Pure', 'frequency', ENGINE_VERSION), 3), 0.5);
   assert.deepEqual(contourTimeline(shape, 'Pure', 'wavetable', ENGINE_VERSION), []);
 });
+
+test('Engine 8 sampled mixes narrow the active level range and retain headroom', async () => {
+  const bank = await loadInstruments(async name => Uint8Array.from(await readFile(new URL('../assets/' + name + '.wav', import.meta.url))).buffer);
+  const rate = 22050;
+  const block = Math.round(rate / 10);
+  const range = signals => {
+    const levels = signals.map(signal => {
+      const blocks = [];
+      for (let i = 0; i + block <= signal.length; i += block) {
+        const window = signal.subarray(i, i + block);
+        const power = window.reduce((sum, value) => sum + value ** 2, 0) / block;
+        if (power > .00001) blocks.push(power);
+      }
+      return 10 * Math.log10(blocks.reduce((sum, power) => sum + power, 0) / blocks.length);
+    });
+    return Math.max(...levels) - Math.min(...levels);
+  };
+  const names = ['Still', 'Depth', 'Warmth', 'Drift'];
+  const renderMixes = version => ['sine', 'triangle'].flatMap(shape =>
+    names.map(mood => render(normalize(fixture(shape)), mood, 'frequency', rate, version, bank)));
+  const refined = renderMixes(8);
+  assert.ok(range(refined) < range(renderMixes(7)));
+  for (const pcm of refined) {
+    assert.ok(pcm.every(value => Number.isFinite(value) && Math.abs(value) <= .461));
+    assert.ok(pcm[0] === 0 && pcm.at(-1) === 0);
+  }
+  assert.notDeepEqual(refined[0], refined[4]);
+});

@@ -115,7 +115,8 @@ function mixNote(output, sampleRate, choices, note, at, level, length, expressio
     const value = tuned && rate > 1
       ? filteredSample(source.pcm, phase, rate)
       : source.pcm[left] + (source.pcm[left + 1] - source.pcm[left]) * (phase - left);
-    const envelope = Math.min(1, i / fadeIn, (frames - 1 - i) / fadeOut);
+    const ramp = Math.min(1, i / fadeIn, (frames - 1 - i) / fadeOut);
+    const envelope = expression?.ease ? ramp * ramp * (3 - 2 * ramp) : ramp;
     tone = expression ? tone + openness * (value - tone) : value;
     const breath = swell ? 1 - swell * (1 - Math.sin(Math.PI * i / frames) ** 2) : 1;
     output[start + i] += level * envelope * tone * breath;
@@ -156,7 +157,7 @@ function voice(instrument, point, foreground) {
 
 const bassLevels = { Still: .18, Depth: .30, Warmth: .24, Drift: .20 };
 
-function playGesturedNote(dry, rate, bank, instrument, note, time, length, point, strength, short, alternate, tuned) {
+function playGesturedNote(dry, rate, bank, instrument, note, time, length, point, strength, short, alternate, tuned, refined) {
   const expression = voice(instrument, point, strength);
   let recordings = bank[instrument];
   if (instrument === 'cello') {
@@ -167,6 +168,14 @@ function playGesturedNote(dry, rate, bank, instrument, note, time, length, point
       ? { attack: .017, release: .16, cutoff: expression.cutoff * 1.5 }
       : { attack: .15 + (1 - strength) * .17, release: .67, swell: .55 - .17 * strength });
     length = short ? .76 : length + .48;
+  }
+  if (refined) {
+    expression.ease = true;
+    expression.attack *= 1 + .30 * (1 - strength);
+    if (instrument !== 'cello') {
+      expression.release *= 1 - .24 * Math.min(1, point.strength);
+      expression.cutoff *= .86;
+    }
   }
   mixNote(dry, rate, recordings, note, time, expression.level, length, expression, tuned);
 }
@@ -246,10 +255,11 @@ export function instrumentEvents(samples, mood, baseDuration, version, music) {
 export function renderInstruments(samples, mood, sampleRate, baseDuration, bank, version, music) {
   const duration = instrumentDuration(baseDuration, version);
   const dry = new Float32Array(Math.round(sampleRate * duration));
+  const refined = version >= 8 && mood !== 'Raw';
   for (const { instrument, note, time, length, level, expression, gesture } of instrumentEvents(samples, mood, baseDuration, version, music)) {
     if (gesture) {
       const { point, foreground, short, alternate } = gesture;
-      playGesturedNote(dry, sampleRate, bank, instrument, note, time, length, point, foreground, short, alternate, Boolean(music));
+      playGesturedNote(dry, sampleRate, bank, instrument, note, time, length, point, foreground, short, alternate, Boolean(music), refined);
     } else {
       mixNote(dry, sampleRate, bank[instrument], note, time, level, length, expression, Boolean(music));
     }
