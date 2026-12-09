@@ -1,5 +1,5 @@
-import { renderOrchestra } from './orchestra.js';
-import { makeQuantizer, midiToHz } from './music.js';
+import { mixPianoSpace, renderOrchestra } from './orchestra.js';
+import { MOOD_PRESETS, makeQuantizer, midiToHz } from './music.js';
 
 // Expanded banks list the recorded pitch, measured tuning and dynamic layer for each take.
 const recordings = {
@@ -15,6 +15,11 @@ const recordings = {
   celloLow: [['cello-low-bow', 50]],
   celloTremolo: [['cello-tremolo', 60]],
   pizzLow: [['pizz-c3', 60]],
+  clarinet: [
+    ['clarinet-d3', 50, 50.01, 1], ['clarinet-bb3', 58, 58.04, 1], ['clarinet-d4', 62, 62.05, 1],
+    ['clarinet-f4', 65, 65.01, 1], ['clarinet-bb4', 70, 70.05, 1]
+  ],
+  bowedBass: [['contrabass-bow-d2', 38, 38.01], ['contrabass-bow-a2', 45, 45.02]],
   pianoWarm: [
     ['warm-piano-cs2-v1', 49, 48.99, 1],
     ['warm-piano-cs2-v2', 49, 49.03, 2],
@@ -436,6 +441,10 @@ function expandedTake(bank, mood, { instrument, note, performance }, repetitions
   const { velocity, articulation } = performance;
   let takes;
   let layer = velocity >= .64 ? 2 : 1;
+  if (instrument === 'clarinet') {
+    takes = bank.clarinet;
+    layer = 1;
+  }
   if (mood === 'Warmth' && instrument === 'piano') takes = bank.pianoWarm;
   if (mood === 'Raw' && instrument === 'pizz') takes = bank.pizzRaw;
   if (mood === 'Drift' && instrument === 'cello') {
@@ -456,13 +465,38 @@ function expandedTake(bank, mood, { instrument, note, performance }, repetitions
   return variants[count % variants.length];
 }
 
+function balanceWoodwinds(events, mood) {
+  for (const event of events) {
+    if (event.instrument === 'bass') {
+      event.instrument = 'bowedBass';
+      event.level *= .76;
+      continue;
+    }
+
+    const high = clamp((event.note - 57) / 12, 0, 1);
+    event.level *= 1 - .40 * high;
+    event.expression.cutoff *= 1 - .28 * high;
+
+    if (event.instrument === 'cello' || (mood === 'Raw' && event.instrument === 'piano')) {
+      event.instrument = 'clarinet';
+      if (mood !== 'Drift') {
+        event.level *= .73;
+        event.expression.attack = Math.max(.085, event.expression.attack);
+        event.expression.cutoff = Math.min(1950, event.expression.cutoff);
+      }
+    }
+  }
+}
+
 export function instrumentEvents(samples, mood, baseDuration, version, music) {
   const { lead, reply, register } = arrangements[mood];
   const { points, phraseEnd } = instrumentPlan(samples, mood, baseDuration, version);
   const quantize = music ? makeQuantizer(music) : null;
   if (version >= 9 && (mood !== 'Raw' || version >= 12)) {
     const events = performedEvents(points, phraseEnd, mood, quantize, version);
-    return version >= 11 ? connectPerformance(events, samples, points, phraseEnd) : events;
+    const phrase = version >= 11 ? connectPerformance(events, samples, points, phraseEnd) : events;
+    if (version >= 14 && Object.hasOwn(MOOD_PRESETS, mood)) balanceWoodwinds(phrase, mood);
+    return phrase;
   }
   const events = [];
   const schedule = (instrument, note, time, length, level, expression, gesture) => {
@@ -535,6 +569,7 @@ export function instrumentEvents(samples, mood, baseDuration, version, music) {
 export function renderInstruments(samples, mood, sampleRate, baseDuration, bank, version, music) {
   const duration = instrumentDuration(baseDuration, version);
   const dry = new Float32Array(Math.round(sampleRate * duration));
+  const piano = version >= 14 && mood === 'Warmth' ? new Float32Array(dry.length) : null;
   const refined = version >= 8 && mood !== 'Raw';
   const repetitions = new Map();
   for (const event of instrumentEvents(samples, mood, baseDuration, version, music)) {
@@ -542,7 +577,8 @@ export function renderInstruments(samples, mood, sampleRate, baseDuration, bank,
     if (performance) {
       const recording = version >= 13 ? expandedTake(bank, mood, event, repetitions) : undefined;
       const takes = recording ? [recording] : performanceTakes(bank, instrument, performance);
-      mixNote(dry, sampleRate, takes, note, time, level, length, expression, true);
+      const track = instrument === 'piano' && piano ? piano : dry;
+      mixNote(track, sampleRate, takes, note, time, level, length, expression, true);
     } else if (version >= 9 && mood === 'Raw' && music) {
       const takes = instrument === 'pizz' ? [...bank.pizzLow, ...bank.pizz] : pianoTakes(bank, level > .23);
       mixNote(dry, sampleRate, takes, note, time, level, length, { ...expression, ease: true }, true);
@@ -553,6 +589,7 @@ export function renderInstruments(samples, mood, sampleRate, baseDuration, bank,
       mixNote(dry, sampleRate, bank[instrument], note, time, level, length, expression, Boolean(music));
     }
   }
+  if (piano) mixPianoSpace(dry, piano, sampleRate);
   if (version >= 4) return renderOrchestra(dry, mood, sampleRate, version, Boolean(music));
 
   const { room } = arrangements[mood];

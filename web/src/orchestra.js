@@ -44,21 +44,42 @@ export function compress(input, rate, version = 4) {
   });
 }
 
+function readDelay(input, position) {
+  const index = Math.floor(position);
+  const left = input[index] ?? 0;
+  return left + ((input[index + 1] ?? 0) - left) * (position - index);
+}
+
 function chorus(input, rate, level) {
-  function tap(position) {
-    const index = Math.floor(position);
-    const left = input[index] ?? 0;
-    return left + ((input[index + 1] ?? 0) - left) * (position - index);
-  }
   const firstRate = 2 * Math.PI * 0.23 / rate;
   const secondRate = 2 * Math.PI * 0.34 / rate;
   const output = new Float32Array(input.length + Math.ceil(rate * 0.036));
   for (let i = 0; i < output.length; i++) {
     const first = i - rate * (0.017 + 0.0032 * Math.sin(i * firstRate));
     const second = i - rate * (0.029 + 0.0043 * Math.sin(i * secondRate + 1.7));
-    output[i] = level * (0.56 * tap(first) + 0.44 * tap(second));
+    output[i] = level * (0.56 * readDelay(input, first) + 0.44 * readDelay(input, second));
   }
   return output;
+}
+
+// Keep Warm's recorded piano dry in front of two slowly moving, damped delay taps.
+export function mixPianoSpace(output, piano, rate) {
+  const delay = new Float32Array(piano.length);
+  const firstRate = 2 * Math.PI * .17 / rate;
+  const secondRate = 2 * Math.PI * .29 / rate;
+  const damping = 1 - Math.exp(-2 * Math.PI * 1850 / rate);
+  const bassCut = 1 - Math.exp(-2 * Math.PI * 140 / rate);
+  let dark = 0;
+  let bass = 0;
+  for (let i = 0; i < piano.length; i++) {
+    const first = i - rate * (.167 + .0045 * Math.sin(i * firstRate));
+    const second = i - rate * (.303 + .007 * Math.sin(i * secondRate + 1.4));
+    const repeats = .60 * readDelay(delay, first) + .40 * readDelay(delay, second);
+    bass += bassCut * (repeats - bass);
+    dark += damping * (repeats - bass - dark);
+    delay[i] = piano[i] + .42 * dark;
+    output[i] += piano[i] + .36 * dark;
+  }
 }
 
 // Match phrase level with one gain value. Silence and quiet tails don't drive the gain.

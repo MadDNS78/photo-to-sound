@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { compress, renderOrchestra } from '../src/orchestra.js';
+import { compress, mixPianoSpace, renderOrchestra } from '../src/orchestra.js';
 import { loadInstruments } from '../src/instruments.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -80,7 +80,8 @@ test('sampled instruments follow the contour and retain natural phrases across m
   const sine = normalize(fixture('sine'));
   const step = normalize(fixture('step'));
   const signals = [];
-  const mutedBass = { ...bank, bass: bank.bass.map(take => ({ ...take, pcm: new Float32Array(take.pcm.length) })) };
+  const mute = takes => takes.map(take => ({ ...take, pcm: new Float32Array(take.pcm.length) }));
+  const mutedBass = { ...bank, bass: mute(bank.bass), bowedBass: mute(bank.bowedBass) };
   for (const mood of Object.keys(MOODS)) {
     if (mood === 'Pure') continue;
     const run = contour => render(contour, mood, 'frequency', SAMPLE_RATE, ENGINE_VERSION, bank);
@@ -212,4 +213,18 @@ test('Engine 10 adds decaying echo and hall energy with quantization active', ()
   assert.ok(updated.every(value => Number.isFinite(value) && Math.abs(value) <= .461));
   assert.ok(updated.at(-1) === 0);
   assert.deepEqual(renderOrchestra(impulse, 'Raw', rate, 10), renderOrchestra(impulse, 'Raw', rate, 9));
+});
+
+test('Warm piano space keeps the strike and adds quiet, decaying repeats', () => {
+  const rate = 22050;
+  const note = new Float32Array(rate * 3);
+  note[0] = .5;
+  const mix = new Float32Array(note.length);
+  mixPianoSpace(mix, note, rate);
+  assert.equal(mix[0], note[0]);
+  assert.ok(mix.subarray(1, Math.round(.15 * rate)).every(value => value === 0));
+  const peak = signal => signal.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
+  const firstRepeat = peak(mix.subarray(Math.round(.15 * rate), rate));
+  assert.ok(firstRepeat > .002 && firstRepeat < .12);
+  assert.ok(peak(mix.subarray(rate * 2)) < firstRepeat * .05);
 });

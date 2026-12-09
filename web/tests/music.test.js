@@ -104,7 +104,7 @@ test('Engine 11 Drift uses contour-driven cello bows with soft harp accents', ()
   const shape = normalize(fixture('step'));
   const duration = MOODS.Drift.duration;
   const previous = instrumentEvents(shape, 'Drift', duration, 10, CAPTURE_MUSIC);
-  const current = instrumentEvents(shape, 'Drift', duration, ENGINE_VERSION, CAPTURE_MUSIC);
+  const current = instrumentEvents(shape, 'Drift', duration, 11, CAPTURE_MUSIC);
   const bows = current.filter(event => event.instrument === 'cello');
   const harp = current.filter(event => event.instrument === 'harp');
   assert.equal(previous[0].instrument, 'harp');
@@ -121,7 +121,7 @@ test('Engine 11 Drift uses contour-driven cello bows with soft harp accents', ()
 test('Engine 12 gives the three presets distinct contour-driven phrasing', () => {
   const shape = normalize(fixture('sine'));
   const sparse = normalize(fixture('step'));
-  const events = (shape, mood, version = ENGINE_VERSION) =>
+  const events = (shape, mood, version = 12) =>
     instrumentEvents(shape, mood, MOODS[mood].duration, version, CAPTURE_MUSIC);
   assert.deepEqual(Object.values(MOOD_PRESETS), ['Drift', 'Warm', 'Raw']);
   assert.deepEqual(events(shape, 'Drift'), events(shape, 'Drift', 11));
@@ -135,4 +135,22 @@ test('Engine 12 gives the three presets distinct contour-driven phrasing', () =>
   assert.ok(Math.max(...plucks.map(event => event.level)) > Math.min(...plucks.map(event => event.level)) * 2);
   assert.ok(raw.some(event => event.instrument === 'bass'));
   assert.ok(raw.every(event => makeQuantizer(CAPTURE_MUSIC)(event.note) === event.note));
+});
+
+test('Engine 14 pairs soft clarinet and bowed bass with each preset while keeping the contour pitches', () => {
+  const shape = normalize(fixture('sine'));
+  const melody = { Drift: 'clarinet', Warmth: 'piano', Raw: 'pizz' };
+  const quantize = makeQuantizer(CAPTURE_MUSIC);
+  for (const [mood, lead] of Object.entries(melody)) {
+    const plan = version => instrumentEvents(shape, mood, MOODS[mood].duration, version, CAPTURE_MUSIC);
+    const before = plan(13);
+    const current = plan(ENGINE_VERSION);
+    const timing = events => events.map(({ note, time, length }) => ({ note, time, length }));
+    assert.deepEqual(timing(current), timing(before));
+    assert.equal(current[0].instrument, lead);
+    assert.ok(current.some(event => event.instrument === 'clarinet'));
+    assert.ok(current.some(event => event.instrument === 'bowedBass' && event.level < .15));
+    assert.ok(current.every(event => quantize(event.note) === event.note));
+    assert.ok(current.some((event, index) => event.note >= 64 && event.level < .80 * before[index].level));
+  }
 });

@@ -11,7 +11,7 @@ const photos = contourFile ? JSON.parse(await readFile(contourFile, 'utf8')) : {
 const bank = await loadInstruments(async name =>
   Uint8Array.from(await readFile(new URL('../assets/' + name + '.wav', import.meta.url))).buffer);
 const shapes = { sine: normalize(fixture('sine')), triangle: normalize(fixture('triangle')), step: normalize(fixture('step')), ...photos };
-const previousVersion = 12;
+const previousVersion = 13;
 const comparisonName = shapes.lake ? 'lake' : 'triangle';
 await mkdir(destination, { recursive: true });
 

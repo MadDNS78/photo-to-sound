@@ -75,4 +75,18 @@ Warm uses the Knight upright across six pitch zones and two real touch layers. D
 | raw-cello-e3-v2-1.wav | VSCO 2 CE, Cello Section, pizzT_E3_v2_RR1.wav |
 | raw-cello-e3-v2-2.wav | VSCO 2 CE, Cello Section, pizzT_E3_v2_RR2.wav |
 
+## Engine 14 recordings
+
+Clarinet and softly bowed, non-vibrato solo contrabass are from VSCO 2 Community Edition. The bundled filenames use concert pitch.
+
+| Bundled file | Original recording |
+|---|---|
+| clarinet-d3.wav | VSCO 2 CE, Clarinet, susLong/DCClar_susLong_D2_v1_rr1_sum.wav |
+| clarinet-bb3.wav | VSCO 2 CE, Clarinet, susLong/DCClar_susLong_A#2_v1_rr1_sum.wav |
+| clarinet-d4.wav | VSCO 2 CE, Clarinet, susLong/DCClar_susLong_D3_v1_rr1_sum.wav |
+| clarinet-f4.wav | VSCO 2 CE, Clarinet, susLong/DCClar_susLong_F3_v1_rr1_sum.wav |
+| clarinet-bb4.wav | VSCO 2 CE, Clarinet, susLong/DCClar_susLong_A#3_v1_rr1_sum.wav |
+| contrabass-bow-d2.wav | VSCO 2 CE, Solo Contrabass, SusNV/BKCtbss_SusNV_D1_v1_rr1.wav |
+| contrabass-bow-a2.wav | VSCO 2 CE, Solo Contrabass, SusNV/BKCtbss_SusNV_A1_v1_rr1.wav |
+
 [Versilian Community Sample Library, source snapshot](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e) · [VSCO 2 Community Edition, source snapshot](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)

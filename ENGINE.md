@@ -105,3 +105,10 @@ New captures suggest Warm for warm, saturated images, Raw for dense edges and Dr
 Warm uses the recorded Knight upright at six pitches and two touch strengths. Drift adds soft and firm sustained cello in five registers plus three tremolo recordings. Raw picks the nearest recorded pluck across five pitches, chooses its recorded dynamic layer from the contour gesture and alternates the two takes of that layer deterministically. Each take is tuned to the chosen note from its measured recorded pitch.
 
 The contour still determines all note pitches, scheduling and gestures. Existing room, hall, echo and compression settings apply to the expanded bank. Older engine versions keep the original recordings. The expanded sample files ship with the offline cache. See [instrument credits](web/assets/INSTRUMENTS.md) for source paths and license.
+
+
+## Engine 14 clarinet, bowed bass and Warm piano
+
+Drift leads with the recorded clarinet over harp accents. Warm leads with the Knight upright and gives its answers to the clarinet. Raw keeps the quick pizzicato cello and uses the clarinet on its answering phrases. All three use a quiet bowed contrabass. Upper notes get progressively less gain and brightness across roughly an octave, with about 4 dB of attenuation at A4 and above.
+
+Warm sends the piano into two moving, damped delays with gentle feedback. The original attack stays in the foreground and the repeats fade into the existing room and hall. The effect comes entirely from the piano played by the contour. Preset durations, mapped pitches and note timing stay the same as Engine 13. Saved moments keep their version and recordings.
