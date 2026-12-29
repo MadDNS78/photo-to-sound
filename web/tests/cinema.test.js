@@ -9,7 +9,7 @@ import { profiles } from '../src/profiles.js';
 
 const asset = path => readFile(new URL('../assets/' + path, import.meta.url));
 const read = async name => Uint8Array.from(await asset(name + '.wav')).buffer;
-const { samples, segment } = JSON.parse(await asset('reference-warm-contour.json'));
+const { samples, segment } = JSON.parse(await readFile(new URL('./contour.json', import.meta.url)));
 const points = segment.map(([x, y], i) => ({ x, y, contrast: .3, curvature: .1, slope: (segment[i + 1]?.[1] ?? y) - y }));
 const flipped = { points: points.map(point => ({ ...point, y: 1 - point.y, slope: -point.slope })), samples: samples.map(value => -value) };
 const energy = (channel, from, to) => {

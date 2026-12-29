@@ -9,7 +9,7 @@ import { readingAt, grooves, duration } from '../src/scan.js';
 
 const asset = path => readFile(new URL('../assets/' + path, import.meta.url));
 const read = async name => Uint8Array.from(await asset(name + '.wav')).buffer;
-const { samples, segment } = JSON.parse(await asset('reference-warm-contour.json'));
+const { samples, segment } = JSON.parse(await readFile(new URL('./contour.json', import.meta.url)));
 const points = segment.map(([x, y], i) => ({
   x, y, contrast: .5, curvature: .1, slope: (segment[i + 1]?.[1] ?? y) - y
 }));

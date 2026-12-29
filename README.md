@@ -87,7 +87,7 @@ node web/scripts/audition.mjs /tmp/soundscape-auditions
 
 Compare Warm against Engine 16 on the same image to hear the piano answers between contour notes. Compare all three on the same contour to hear how their instruments, dynamics and space differ. Try the free-pitch Warmth export to hear how the quantizer affects the phrase. Import different photos and keep the same mood to hear how their contours change timing and pitch. The script can also take a JSON file of named arrays of normalized contour samples as its second argument.
 
-Open the [composed Warm example](https://maddns78.github.io/photo-to-sound/#moment/reference-warm-composed) directly or from Collection. Open example on the first visit starts the same photograph in Listen with Dust. Skip dismisses the introduction. Collection keeps the original A Lydian reference.
+Open the [Mountain lake example](https://maddns78.github.io/photo-to-sound/#moment/example-lake) directly, from Collection or with Open example on the first visit. It plays Pulse. Its contour was guided along the summit ridge, where snow and sky have almost the same brightness. Skip dismisses the introduction.
 
 ## MVP validation
 
@@ -105,7 +105,6 @@ Open the [composed Warm example](https://maddns78.github.io/photo-to-sound/#mome
 - Engine 14 browser checks verified photo import, playback and WAV preparation in Warm, Drift and Raw. All 24 Engine 13 reference renders stayed bit-identical. The new note plans retain the original timing and scale, and all 70 recordings are included in the production bundle and offline cache list. Warm piano delay and the new high-note balance are covered by tests. Phone listening remains open.
 - Engine 15 browser checks verified the 15-second Warm player, playback and WAV preparation. All 24 Engine 14 reference renders matched bit-for-bit. The Warm comparison adds three seconds to the rendered decay and retains the original note timeline. On-device listening remains open.
 - Engine 16 browser checks verified photo import, Drift playback, a live switch to Raw and WAV preparation. All 24 Engine 15 reference renders matched bit-for-bit. Warm also matched Engine 15 across both reference contours with and without quantization. The A/B files and three-preset comparison are ready for a listening review.
-- The published **Referenz · Warm** entry opens from Collection in a fresh browser and plays the owner-approved A Lydian setting at octaves 2–5. Its exported WAV matches the saved original byte for byte. A local remix leaves the public reference intact. The published photo preserves the original pixels and color profile with personal image metadata stripped.
 - The compact controls were checked at 390 px and desktop widths. The player, region and share controls retained 44 px tap targets, and import, playback and WAV preparation still worked.
 - The production build was verified at a local subpath with its service worker and audio assets. The public build is served at [SoundScape on GitHub Pages](https://maddns78.github.io/photo-to-sound/).
 

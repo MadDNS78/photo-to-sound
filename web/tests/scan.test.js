@@ -66,7 +66,7 @@ test('the optical cursor uses the exact unsnapped path and current oscillator fr
 test('Dust uses the published Warm sample mix, with a separately switchable beat and synchronized notes', async () => {
   const read = async file => readFile(new URL('../assets/' + file, import.meta.url));
   const bank = await loadWarm(async name => Uint8Array.from(await read(name + '.wav')).buffer);
-  const geometry = JSON.parse(await read('reference-warm-contour.json'));
+  const geometry = JSON.parse(await readFile(new URL('./contour.json', import.meta.url)));
   const { width, height, samples, segment } = geometry;
   const pixels = image(x => segment[Math.max(0, Math.min(segment.length - 1, x - 1))][1] * height, width, height);
   const points = measure(pixels, geometry);

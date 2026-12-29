@@ -1,7 +1,7 @@
 import * as listen from './listen.js';
 import { wireDial } from './controls.js';
 import { loadInstruments } from './instruments.js';
-import { ENGINE_VERSION, SUPPORTED_ENGINE_VERSIONS, SAMPLE_RATE, contourTimeline, durationFor, positionAt, render } from './engine.js';
+import { ENGINE_VERSION, SUPPORTED_ENGINE_VERSIONS, SAMPLE_RATE, contourTimeline, positionAt, render } from './engine.js';
 import { renderOutput, createPlayer, playbackBuffer, remapPosition } from './audio.js';
 import { CAPTURE_MUSIC, MOOD_PRESETS, ROOTS, SCALES, hasPitch, musicSettings, sameMusic } from './music.js';
 import { FULL_REGION, analyze, decode, drawTrace, drawTracePlayback, imageBlob, projectPoint, visual } from './pictures.js';
@@ -10,36 +10,27 @@ import { wireShare } from './share.js';
 import { createFilm, opticalProfile } from './film.js';
 import { profiles } from './profiles.js';
 
-const referenceMoment = {
-  id: 'reference-warm',
-  title: 'Referenz · Warm',
-  mood: 'Warmth',
-  mapping: 'frequency',
+// The published example opens like a saved moment. Changes to it are saved as a local remix.
+const exampleMoment = {
+  id: 'example-lake',
+  published: true,
+  title: 'Mountain lake',
   region: FULL_REGION,
-  engineVersion: 16,
-  music: { enabled: true, root: 9, scale: 'lydian', low: 2, high: 5 },
-  thumbnailUrl: './assets/reference-warm-thumb.webp'
+  duration: 25.2,
+  listen: {
+    id: 'pulse', label: 'Pulse · Take 1 · A minor', tuning: 'minor', groove: 'punch', beat: true, dial: 0,
+    loop: false, view: 'cursor', engine: 2, take: 1
+  },
+  thumbnailUrl: './assets/example-lake-thumb.webp'
 };
-referenceMoment.duration = durationFor(referenceMoment.mood, referenceMoment.mapping, referenceMoment.engineVersion);
+const publicMoments = new Map([[exampleMoment.id, exampleMoment]]);
 
-const composedWarmMoment = {
-  ...referenceMoment,
-  id: 'reference-warm-composed',
-  title: 'Warm · A Minor',
-  engineVersion: 17,
-  music: CAPTURE_MUSIC
-};
-const publicMoments = new Map([
-  [referenceMoment.id, referenceMoment],
-  [composedWarmMoment.id, composedWarmMoment]
-]);
-
-async function loadReferenceMoment(moment) {
+async function loadPublished(moment) {
   const [photo, contour] = await Promise.all([
-    fetch('./assets/reference-warm.png'),
-    fetch('./assets/reference-warm-contour.json')
+    fetch('./assets/example-lake.jpg'),
+    fetch('./assets/example-lake-contour.json')
   ]);
-  if (!photo.ok || !contour.ok) throw new Error('The reference could not load. Try again when online.');
+  if (!photo.ok || !contour.ok) throw new Error('The example could not load. Try again when online.');
   const [originalImage, geometry] = await Promise.all([photo.blob(), contour.json()]);
   return { ...moment, originalImage, geometry };
 }
@@ -128,7 +119,7 @@ function syncControls() {
   const saved = isSaved(current);
   get('save').disabled = saving || !hasAudio || saved;
   const saveLabel = saved ? 'Saved' : current.record ? 'Save remix' : 'Save';
-  const editable = saved && !publicMoments.has(current.record.id);
+  const editable = saved;
   get('rename-form').hidden = get('delete').hidden = !editable;
   get('save').setAttribute('aria-label', saveLabel);
   get('save-label').textContent = saveLabel;
@@ -413,8 +404,10 @@ async function route() {
     else if (hash.startsWith('moment/')) {
       const id = hash.slice(7);
       const published = publicMoments.get(id);
-      const record = await (published ? loadReferenceMoment(published) : getMoment(id));
+      if (published) message('Loading example…');
+      const record = await (published ? loadPublished(published) : getMoment(id));
       if (ticket !== routeTicket) return;
+      message();
       if (!record) throw new Error('This moment is no longer in your collection.');
       if (record.listen) return await startListen(record);
       if (!SUPPORTED_ENGINE_VERSIONS.includes(record.engineVersion)) throw new Error('This moment was saved with a different audio engine version.');
@@ -547,7 +540,7 @@ get('rename-form').onsubmit = async event => {
   if (!listenStage.hidden) return listen.renameListen(event);
   event.preventDefault();
   const opened = current;
-  if (!opened?.record || publicMoments.has(opened.record.id)) return;
+  if (!opened?.record) return;
   const title = get('title').value.trim();
   if (!title) { message('Enter a title for this moment.'); return; }
   const record = { ...opened.record, title };
@@ -571,7 +564,7 @@ get('delete').onclick = () => { deleteDialog.returnValue = ''; deleteDialog.show
 deleteDialog.onclose = async () => {
   if (!listenStage.hidden) return listen.deleteListen();
   const opened = current;
-  if (deleteDialog.returnValue !== 'delete' || !opened?.record || publicMoments.has(opened.record.id)) return;
+  if (deleteDialog.returnValue !== 'delete' || !opened?.record) return;
   try {
     await deleteMoment(opened.record.id);
     if (current === opened) {
@@ -696,29 +689,11 @@ function dismissGuide() {
   }
 }
 
-// The first listen uses the same player and Dust defaults as an imported photograph.
-async function openExample() {
-  const ticket = ++analysisTicket;
-  message('Loading example…');
-  try {
-    const { originalImage, geometry } = await loadReferenceMoment(composedWarmMoment);
-    if (ticket !== analysisTicket) return;
-    draft = {
-      profileDraft: true, title: 'Example', originalImage, geometry, region: FULL_REGION,
-      mapping: 'frequency', mood: activeMood(geometry.suggested), music: musicSettings(CAPTURE_MUSIC)
-    };
-    if (location.hash === '#draft') await route();
-    else location.hash = 'draft';
-  } catch (error) {
-    if (ticket === analysisTicket) message(error.message || 'The example could not load.');
-  }
-}
-
 onboardingDialog.onclick = event => {
   const button = event.target.closest('button');
   if (!button) return;
   dismissGuide();
-  if (button.value === 'example') void openExample();
+  if (button.value === 'example') location.hash = 'moment/' + exampleMoment.id;
   else get('capture-title').focus();
 };
 

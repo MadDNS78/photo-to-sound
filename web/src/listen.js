@@ -380,12 +380,12 @@ function syncActions() {
   const saved = active && savedMoment && region.every((value, i) => value === savedMoment.region[i]) && Object.keys(active).every(key =>
     key === 'label' || savedMoment.listen[key] === active[key]);
   const label = saved ? 'Saved' : savedMoment ? 'Save remix' : 'Save';
-  get('save').disabled = saving || !available;
+  get('save').disabled = saving || !available || Boolean(saved && savedMoment.published);
   get('share').disabled = !available;
   get('save').dataset.saved = String(Boolean(saved));
   get('save').dataset.remix = String(!saved && !!savedMoment);
   get('save-label').textContent = saving ? 'Saving…' : label;
-  get('save').title = saved ? 'Saved · Manage moment' : label;
+  get('save').title = saved && !savedMoment.published ? 'Saved · Manage moment' : label;
   get('save').setAttribute('aria-label', get('save').title);
   saveStatus.textContent = '';
 }

@@ -199,16 +199,22 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
   ctx.lineWidth = 1.5;
   ctx.stroke(path);
   ctx.shadowBlur = 0;
-  let lastX = -Infinity;
+  let lastX = -Infinity, pulse = 0, struck;
   for (const event of plan.markers) {
     const cx = px(event), cy = py(event);
-    if (cx < 0 || cx > width || cx - lastX < (compact ? 18 : 28) || Math.abs(cx - x) < 9) continue;
+    if (cx < 0 || cx > width || cx - lastX < (compact ? 18 : 28)) continue;
+    lastX = cx;
+    const age = active.time - event.time;
+    if (!reduced && fraction > 0 && age >= 0 && age < .75) {
+      pulse = Math.min(1, age / .035) * Math.exp(-6 * age);
+      struck = { cx, cy, age };
+    }
+    if (Math.abs(cx - x) < 9) continue;
     const triggered = active.time >= event.time && active.time - event.time < .14;
     const size = compact ? 5 : 6;
     square(cx, cy, size + 2, '#171717a6');
     square(cx, cy, size, triggered ? accent : '#f3eee7');
     if (!triggered) square(cx, cy, size - 2.5, '#2b2826');
-    lastX = cx;
   }
 
   // An optical hairline crosses the actual playback position. Its readout follows the active voice.
@@ -218,9 +224,28 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
   stem.addColorStop(clamp(y / panelTop, .05, .95), accent + 'e8');
   stem.addColorStop(1, accent + '29');
   ctx.shadowColor = accent;
-  ctx.shadowBlur = halo * .6;
-  line(x, 0, x, panelTop, stem, 1);
-  square(x, y, point, accent);
+  ctx.shadowBlur = halo * (.6 + 2.2 * pulse);
+  line(x, 0, x, panelTop, stem, 1 + 1.9 * pulse);
+  if (struck && pulse > .02) {
+    const alpha = value => Math.round(255 * clamp(value, 0, 1)).toString(16).padStart(2, '0');
+    // The struck marker opens like a shutter while the hairline lights up around it.
+    const glow = ctx.createLinearGradient(0, y - 130, 0, y + 130);
+    glow.addColorStop(0, '#ffd9cc00');
+    glow.addColorStop(.5, '#ffd9cc' + alpha(.85 * pulse));
+    glow.addColorStop(1, '#ffd9cc00');
+    line(x, y - 130, x, y + 130, glow, 1.2);
+    const open = 7 + 24 * (1 - Math.exp(-6 * struck.age));
+    ctx.strokeStyle = accent + alpha(.9 * pulse);
+    ctx.lineWidth = 1;
+    ctx.strokeRect(struck.cx - open / 2, struck.cy - open / 2, open, open);
+    // A spark runs down the line to the notes below.
+    const travel = struck.age / .32;
+    if (travel < 1) {
+      const at = y + (bottom - y) * travel ** 1.5;
+      line(x, at - 9, x, at + 3, '#ffd9cc' + alpha(.9 * (1 - travel)), 2);
+    }
+  }
+  square(x, y, point + 3 * pulse, accent);
   ctx.shadowBlur = 0;
   square(x, y, 3, '#fff4ea');
 

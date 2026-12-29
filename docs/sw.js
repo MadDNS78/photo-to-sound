@@ -1,4 +1,4 @@
-const VERSION = 'soundscape-build-001-c416d5b1a472';
+const VERSION = 'soundscape-build-001-4f48246baeab';
 const PREFIX = 'soundscape:' + self.registration.scope + ':';
 const CACHE = PREFIX + VERSION;
 const shell = [
@@ -28,12 +28,12 @@ const shell = [
   './assets/contrabass-bow-d2.wav', './assets/contrabass-bow-a2.wav', './assets/clarinet-d3.wav',
   './assets/clarinet-bb3.wav', './assets/clarinet-d4.wav', './assets/clarinet-f4.wav', './assets/clarinet-bb4.wav',
   './assets/drift-flute-c4.wav', './assets/drift-flute-e4.wav', './assets/drift-flute-a4.wav',
-  './assets/reference-warm-thumb.webp', './assets/reference-warm-contour.json',
+  './assets/example-lake-thumb.webp', './assets/example-lake-contour.json',
   './src/instruments.js', './src/music.js', './src/orchestra.js', './src/app.js', './src/engine.js', './src/audio.js', './src/controls.js', './src/pictures.js', './src/storage.js', './src/video.js'
 ];
-const referencePhoto = new URL('./assets/reference-warm.png', self.registration.scope).href;
+const examplePhoto = new URL('./assets/example-lake.jpg', self.registration.scope).href;
 const files = new Set(shell.map(path => new URL(path, self.registration.scope).href));
-files.add(referencePhoto);
+files.add(examplePhoto);
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(shell)));
@@ -59,7 +59,7 @@ self.addEventListener('fetch', event => {
     const cached = await cache.match(url.href);
     if (cached) return cached;
     const response = await fetch(request);
-    if (url.href === referencePhoto && response.ok) await cache.put(url.href, response.clone()).catch(() => {});
+    if (url.href === examplePhoto && response.ok) await cache.put(url.href, response.clone()).catch(() => {});
     return response;
   })());
 });
