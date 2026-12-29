@@ -145,3 +145,5 @@ Take cycles through four interpretations of the same photograph. Take and contou
 Engine 3 keeps the arrangement of engine 2 and replaces the drums. Six break families hold four bars each: call, answer, variation and turnaround. The Punch knob sets the home family for Dust, Pulse has its own set and Drift uses slow half-time breaks with skins and rims. The take rotates the bars and picks the family for the second half. Edge contrast, bends and slope add pickup kicks, ghost strokes, hats and chopped rolls, so different pictures and takes play different breaks.
 
 The kick settles at 41 Hz with a longer body and saturated partials. A squashed copy of the kit sits under the dry one. The compressor and the loudness match largely ignore the sub, so the kick no longer pushes the melody down. Moments saved with `engine: 2` keep their earlier beat bit for bit.
+
+Key offers four characters: A minor, D minor 7, A Lydian and E Phrygian. Each has its own progressions for all four takes. Phrygian limits the sampled melody to five notes around its low second and holds an E under the F and D minor chords. The first Listen renderer keeps its two original keys.

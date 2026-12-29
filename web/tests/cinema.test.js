@@ -16,7 +16,7 @@ const energy = (channel, from, to) => {
   const part = channel.subarray(Math.round(from * SAMPLE_RATE), Math.round(to * SAMPLE_RATE));
   return Math.sqrt(part.reduce((sum, value) => sum + value * value, 0) / part.length);
 };
-const allowed = { minor: [0, 2, 4, 5, 7, 9, 11], dm7: [0, 2, 5, 9] };
+const allowed = { minor: [0, 2, 4, 5, 7, 9, 11], dm7: [0, 2, 5, 9], lydian: [1, 3, 4, 6, 8, 9, 11], phrygian: [0, 2, 4, 5, 7, 9, 11] };
 
 for (const id of ['dust', 'pulse', 'drift']) {
   test(id + ' builds a reproducible eight-bar arc from the contour, in key and within headroom', async () => {
@@ -39,10 +39,13 @@ for (const id of ['dust', 'pulse', 'drift']) {
     assert.ok(sound.hits.length > 10);
     for (const hit of sound.hits) assert.ok(hit.time >= 0 && hit.time < sound.boundary);
 
-    for (const tuning of ['minor', 'dm7']) {
+    const melodies = new Set();
+    for (const tuning of Object.keys(allowed)) {
       const { plan } = tuning === 'minor' ? first : compose(undefined, tuning);
       for (const voice of plan.voices) assert.ok(allowed[tuning].includes(voice.note % 12), tuning + ' ' + voice.instrument + ' ' + voice.note);
+      melodies.add(plan.voices.filter(voice => voice.instrument === plan.lead).map(voice => voice.note).join());
     }
+    assert.equal(melodies.size, 4);
     const lead = sound.plan.voices.find(voice => voice.instrument === sound.plan.lead);
     assert.equal(readingAt(sound.plan, (lead.time + .003) / sound.plan.duration).frequency, lead.frequency);
 

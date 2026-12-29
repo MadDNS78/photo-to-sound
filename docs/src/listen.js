@@ -135,6 +135,8 @@ async function prepare() {
   const cinematic = engine >= 2 && id !== 'raw';
   beat.hidden = !cinematic && id !== 'dust';
   takeKey.hidden = !cinematic;
+  // The first renderer only knows its two original keys.
+  for (const option of tuning.options) option.hidden = option.disabled = !cinematic && !['minor', 'dm7'].includes(option.value);
   takeKey.querySelector('span').textContent = 'Take ' + take;
   dial.closest('.level-dial').hidden = id === 'raw';
   if (id === 'raw') player.setEffect(null, 0);

@@ -150,6 +150,7 @@ function Listen() {
             </GlassButton>
             <GlassSelect id="tuning" label="Key">
               <option value="minor">A minor</option><option value="dm7">D minor 7</option>
+              <option value="lydian">A Lydian</option><option value="phrygian">E Phrygian</option>
             </GlassSelect>
           </div>
           <ToneDial id="listen-dial" />

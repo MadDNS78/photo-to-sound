@@ -43,7 +43,9 @@ const chords = {
   minor: {
     Am: [9, 0, 4, 11], F: [5, 9, 0, 4], C: [0, 4, 7, 2], G: [7, 11, 2, 4], Dm: [2, 5, 9, 0], Em: [4, 7, 11, 2]
   },
-  dm7: { D: [2, 5, 9, 0], F: [5, 9, 0, 2], A: [9, 0, 2, 5], C: [0, 5, 9, 2] }
+  dm7: { D: [2, 5, 9, 0], F: [5, 9, 0, 2], A: [9, 0, 2, 5], C: [0, 5, 9, 2] },
+  lydian: { A: [9, 1, 4, 8], B: [11, 3, 6, 1], E: [4, 8, 11, 6], Fsm: [6, 9, 1, 4], Csm: [1, 4, 8, 11], Gsm: [8, 11, 3, 6] },
+  phrygian: { Em: [4, 7, 11, 2], F: [5, 9, 0, 4], G: [7, 11, 2, 9], Am: [9, 0, 4, 11], C: [0, 4, 7, 11], Dm: [2, 5, 9, 0] }
 };
 // Each quarter of the picture picks the left chord when its contour lies low and the right one when it lies high.
 const progressions = {
@@ -58,7 +60,27 @@ const progressions = {
     [['D', 'D'], ['C', 'F'], ['F', 'A'], ['A', 'C']],
     [['F', 'F'], ['C', 'A'], ['D', 'D'], ['A', 'C']],
     [['A', 'A'], ['D', 'F'], ['C', 'C'], ['F', 'A']]
+  ],
+  lydian: [
+    [['A', 'A'], ['Fsm', 'B'], ['A', 'E'], ['Csm', 'B']],
+    [['A', 'A'], ['B', 'Gsm'], ['Fsm', 'Csm'], ['E', 'B']],
+    [['Fsm', 'Fsm'], ['A', 'B'], ['A', 'E'], ['B', 'Gsm']],
+    [['E', 'E'], ['B', 'Csm'], ['A', 'A'], ['Fsm', 'B']]
+  ],
+  phrygian: [
+    [['Em', 'Em'], ['F', 'F'], ['Am', 'C'], ['F', 'Dm']],
+    [['Em', 'Em'], ['Am', 'Dm'], ['F', 'F'], ['G', 'C']],
+    [['F', 'F'], ['Em', 'G'], ['F', 'C'], ['Dm', 'Em']],
+    [['Am', 'Am'], ['F', 'F'], ['Em', 'G'], ['F', 'Dm']]
   ]
+};
+
+// Phrygian keeps a five-note melody around its low second and holds the root under the chords.
+const keys = {
+  minor: { music: CAPTURE_MUSIC },
+  dm7: { music: dMinor7 },
+  lydian: { music: { ...CAPTURE_MUSIC, root: 9, scale: 'lydian' } },
+  phrygian: { music: { ...CAPTURE_MUSIC, root: 4, scale: 'phrygian', steps: [0, 1, 3, 7, 8] }, pedal: 40 }
 };
 
 function harmony(samples, tuning, take) {
@@ -81,7 +103,7 @@ function harmony(samples, tuning, take) {
       voicing.push(open);
     }
     voicing.sort((a, b) => a - b);
-    return { name, tones, voicing, root: 33 + (tones[0] + 3) % 12, height: heights[i] };
+    return { name, tones, voicing, root: keys[tuning].pedal && ['F', 'Dm'].includes(name) ? keys[tuning].pedal : 33 + (tones[0] + 3) % 12, height: heights[i] };
   });
 }
 
@@ -539,7 +561,7 @@ export function arrangeCinema({ points, samples }, id, tuning, bank, take = 1) {
   const form = forms[id];
   const beat = 60 / form.bpm;
   const phrase = bars * 4 * beat;
-  const music = tuning === 'dm7' ? dMinor7 : CAPTURE_MUSIC;
+  const { music } = keys[tuning];
   const seed = signature(samples, take);
   const rand = random(seed);
   const harmonies = harmony(samples, tuning, take);
