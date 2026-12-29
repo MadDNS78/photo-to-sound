@@ -8,6 +8,24 @@ Turn your visual moments into audible experiences.
 
 SoundScape extracts a contour from a photo and uses its shape to control synthesis. Photos and saved moments stay in the browser's local collection.
 
+## Listen experiment (local branch only)
+
+Run `npm --prefix web run dev` and open [Listen](http://127.0.0.1:4173/listen.html). Open an image, press Play, then drag the photo or use the keyboard-accessible play position. Switch between Raw and Dust, Continuous and D minor 7, or the two cursor modes at the same playback position. Beat is optional in Dust. Playback uses a single Web Audio source. Measurements and audio stay in memory. The development server alone renders this screen.
+
+### Audit and mapping
+
+The existing decoder and bounded image analysis already find a dominant edge using luminance gradients, a continuity penalty and gap rejection. Stored moments and the sampled arrangements use a centered 256-point signal and selected phrase landmarks. For this experiment the original normalized segment, local pixels and detected support matter. The prototype reuses the measured segment before resampling, the Web Audio clock with stereo buffer support and the glass controls. It has a separate renderer and does not write to Collection.
+
+The supported span scans linearly from left to right in 12 seconds. Higher points raise the main oscillator frequency. A minimum vertical window of 32% avoids amplifying tiny fluctuations into full-register jumps. The continuous scan interpolates height before converting it to pitch. D minor 7 holds each measured column at its nearest D, F, A or C from D3 to C5. This keeps the underlying photo coordinates intact. Contrast and curvature set level, and the magnitude of the slope sets harmonic brightness. The white past trace, current dot and frequency label follow the same audio position. The grid shows harmonic targets. Small dots indicate pitch changes or contour turns, and beat marks use the actual sample indices of the scheduled hits.
+
+Dust adds a slow, detuned lower voice, restrained cross-channel reflections and an optional 80 BPM rhythm. Contour contrast, slope and curvature affect hit strength and placement. The comparison uses the same primary oscillator in every profile. All layers share a pre-rendered stereo buffer, so starting midway preserves phase, rhythm and the delay history.
+
+### Checks and limits
+
+The local branch passed 25 tests and the normal production build. Chrome checks covered file input, profile and tuning changes, the optional beat, pause, dragging, resuming, end-of-playback, both views and widths of 320, 390, 768 and 1280 px. Five synthetic silhouettes tracked the supplied pixel edges within three pixels. A wooded ridge, tree line, cropped water reflection, building and fruit each produced a distinct PCM hash. Architecture and fruit used OpenCV's [building](https://github.com/opencv/opencv/blob/4.x/samples/data/building.jpg) and [fruits](https://github.com/opencv/opencv/blob/4.x/samples/data/fruits.jpg) test photos.
+
+The extractor follows one continuous left-to-right edge. On overlapping shapes it can switch objects, and short gaps use the existing interpolation. A vertical facade or an image with weak edges may yield only a partial contour. A physical phone check, human A/B listening and review of the visual results are still open. Keep this experiment outside the production release until review.
+
 ## Run in VS Code
 
 Open this folder in VS Code. In its terminal, run the following with Node.js 24.

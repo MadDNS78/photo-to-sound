@@ -11,6 +11,53 @@ function PhotoIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 4-4 5 5M15 8h.1"/></svg>;
 }
 
+function Listen() {
+  return <Fragment>
+    <header className="masthead">
+      <a className="wordmark" href="./">
+        <svg viewBox="0 0 34 24" width="34" height="24" aria-hidden="true">
+          <path d="M2 11v2m5-5v8m5-12v16m5-19v22m5-17v12m5-9v6m5-4v2"/>
+        </svg>
+        SoundScape.
+      </a>
+      <GlassButton type="button" id="choose"><PhotoIcon />Import a photo</GlassButton>
+      <input id="choose-file" type="file" accept="image/*" hidden />
+    </header>
+    <main className="listen">
+      <div className="listen-heading">
+        <h1>Listen</h1>
+        <div className="reading"><output id="frequency" /> <span id="coordinates" /></div>
+      </div>
+      <figure id="photograph">
+        <canvas id="scan" role="img" aria-label="Photograph with the measured contour and live frequency" />
+        <input id="scan-seek" type="range" min="0" max="1" step=".001" defaultValue="0" aria-label="Scrub the photograph" />
+      </figure>
+      <p id="feedback" role="status">Analyzing photo…</p>
+      <GlassSurface className="listen-controls">
+        <div className="listen-transport">
+          <GlassIconButton id="transport" type="button" aria-label="Play" variant="contained">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path id="transport-icon" d="M7 4L20 12 7 20Z" /></svg>
+          </GlassIconButton>
+          <RegionSlider id="seek" type="range" min="0" max="1" step=".001" defaultValue="0" aria-label="Playback position" disabled />
+          <output id="clock">0:00</output>
+        </div>
+        <div className="listen-options">
+          <GlassSelect id="profile" label="Sound profile">
+            <option value="raw">Raw</option><option value="dust">Dust</option>
+          </GlassSelect>
+          <GlassSelect id="tuning" label="Pitch mapping">
+            <option value="dm7">D minor 7</option><option value="continuous">Continuous</option>
+          </GlassSelect>
+          <GlassButton type="button" id="beat" aria-pressed="false" hidden>Beat</GlassButton>
+          <GlassSelect id="view" label="Playhead">
+            <option value="cursor">Moving cursor</option><option value="scroll">Moving photo</option>
+          </GlassSelect>
+        </div>
+      </GlassSurface>
+    </main>
+  </Fragment>;
+}
+
 function App() {
   return <Fragment>
   <header className="masthead">
@@ -204,7 +251,7 @@ export function renderScreen(name) {
     <CacheProvider value={cache}>
       <ThemeProvider theme={theme}>
         <GlobalStyles styles={{ ':root': variables }} />
-        {name === 'lab.html' ? <Lab /> : <App />}
+        {name === 'listen.html' ? <Listen /> : name === 'lab.html' ? <Lab /> : <App />}
       </ThemeProvider>
     </CacheProvider>
   );

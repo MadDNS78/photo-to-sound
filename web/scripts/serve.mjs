@@ -14,8 +14,8 @@ http.createServer(async (request, response) => {
     const file = resolve(root, '.' + (path.endsWith('/') ? path + 'index.html' : path));
     if (!file.startsWith(root + sep)) throw new Error('Invalid path');
     let body;
-    if (render && ['/index.html', '/lab.html', '/'].includes(path)) {
-      body = render(path === '/lab.html' ? 'lab.html' : 'index.html');
+    if (render && ['/index.html', '/lab.html', '/listen.html', '/'].includes(path)) {
+      body = render(path === '/' ? 'index.html' : path.slice(1));
     } else {
       body = await readFile(design && path === '/assets/inter.woff2' ? design.font : file);
     }

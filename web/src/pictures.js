@@ -17,7 +17,7 @@ export async function decode(blob) {
   }
 }
 
-export function analyze(photo, region) {
+export function analyze(photo, region, inspect = extract) {
   const [left, top, right, bottom] = region;
   const sw = (right - left) * photo.naturalWidth;
   const sh = (bottom - top) * photo.naturalHeight;
@@ -31,7 +31,7 @@ export function analyze(photo, region) {
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(photo, left * photo.naturalWidth, top * photo.naturalHeight, sw, sh, 0, 0, canvas.width, canvas.height);
-  return extract(ctx.getImageData(0, 0, canvas.width, canvas.height));
+  return inspect(ctx.getImageData(0, 0, canvas.width, canvas.height));
 }
 
 export function drawTrace(ctx, box, geometry, region, preview) {

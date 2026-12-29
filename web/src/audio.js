@@ -34,8 +34,9 @@ export function createPlayer(update, Context = globalThis.AudioContext || global
       if (context.state !== 'running') await context.resume();
       if (ticket !== generation) return;
       if (context.state !== 'running') throw new Error('Audio is unavailable');
-      const buffer = context.createBuffer(1, pcm.length, SAMPLE_RATE);
-      buffer.copyToChannel(pcm, 0);
+      const channels = Array.isArray(pcm) ? pcm : [pcm];
+      const buffer = context.createBuffer(channels.length, channels[0].length, SAMPLE_RATE);
+      channels.forEach((samples, channel) => buffer.copyToChannel(samples, channel));
       const source = context.createBufferSource();
       const gain = context.createGain();
       source.buffer = buffer;
