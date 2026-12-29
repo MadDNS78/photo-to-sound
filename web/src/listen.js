@@ -1,8 +1,9 @@
 import { createPlayer } from './audio.js';
 import { analyze, decode, FULL_REGION } from './pictures.js';
 import { extract } from './engine.js';
-import { measure, scanPlan, renderRaw, readingAt } from './scan.js';
-import { loadWarm, composeDust, mixDust } from './dust.js';
+import { measure, readingAt } from './scan.js';
+import { profiles, arrangeProfile, renderProfile } from './profiles.js';
+import { createFilm, measureOutput } from './film.js';
 import { plot, drawEnvelope } from './scan-view.js';
 
 const get = id => document.getElementById(id);
@@ -10,6 +11,7 @@ const canvas = get('scan');
 const transport = get('transport');
 const seek = get('seek');
 const profile = get('profile');
+profile.replaceChildren(...Object.entries(profiles).map(([id, preset]) => new Option(preset.label, id)));
 const tuning = get('tuning');
 const beat = get('beat');
 const view = get('view');
@@ -20,13 +22,18 @@ const controls = document.querySelector('.listen-controls');
 const envelope = get('sound-envelope');
 const clock = seconds => '0:' + String(Math.floor(seconds)).padStart(2, '0');
 let picture, points, plan, sound, playing = false, fraction = 0, importId = 0;
-let imageBox, scrubbing, resume, recordings, composition;
+let imageBox, scrubbing, resume, composition;
+let selectionId = 0, pendingPlay = false;
+const banks = new Map();
+const film = createFilm(get('emulsion'), draw);
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+motion.addEventListener('change', draw);
 const pressed = button => button.getAttribute('aria-pressed') === 'true';
 
 function draw() {
   if (!picture?.raster) return;
   const panelTop = controls.getBoundingClientRect().top - canvas.getBoundingClientRect().top;
-  imageBox = plot(canvas, picture.raster, plan, sound?.hits, fraction, view.value === 'scroll', panelTop);
+  imageBox = plot(canvas, film, picture.raster, sound, fraction, view.value === 'scroll', panelTop, motion.matches);
 }
 
 function showPosition(position) {
@@ -60,49 +67,73 @@ function play() {
   void player.play(sound.channels, pressed(loop), fraction >= 1 ? 0 : fraction);
 }
 
-function prepare() {
-  const dust = profile.value === 'dust';
-  beat.hidden = !dust;
-  tuning.querySelector('[value=continuous]').hidden = dust;
-  tuning.querySelector('[value=minor]').hidden = !dust;
+async function prepare() {
+  const id = profile.value;
+  const preset = profiles[id];
+  const selection = ++selectionId;
+  beat.hidden = id !== 'dust';
+  tuning.querySelector('[value=continuous]').hidden = id !== 'raw';
+  tuning.querySelector('[value=minor]').hidden = id === 'raw';
   if (!points?.length) return;
-  if (dust && !recordings) {
-    transport.disabled = seek.disabled = photoSeek.disabled = true;
+  pendingPlay ||= playing;
+  player.pause(fraction);
+  transport.disabled = seek.disabled = photoSeek.disabled = true;
+  if (preset.load && !banks.has(id)) {
+    feedback.hidden = false;
+    feedback.textContent = 'Loading instruments…';
+    banks.set(id, preset.load());
+  }
+  try {
+    const bank = await banks.get(id);
+    if (selection !== selectionId) return;
+    if (composition?.id !== id || composition.tuning !== tuning.value) {
+      const geometry = { points, samples: picture.geometry.samples };
+      composition = arrangeProfile(geometry, id, tuning.value, bank);
+      composition.id = id;
+      composition.tuning = tuning.value;
+    }
+    sound = renderProfile(composition, id, pressed(beat));
+    sound.energy = measureOutput(sound.channels);
+    sound.visual = preset.visual;
+    plan = sound.plan;
+  } catch (error) {
+    if (selection !== selectionId) return;
+    banks.delete(id);
+    pendingPlay = false;
+    if (id !== 'raw') {
+      profile.value = 'raw';
+      tuning.value = 'continuous';
+      await prepare();
+      if (selectionId !== selection + 1) return;
+      feedback.textContent = preset.label + ' could not load. Playing is available in Raw.';
+    } else {
+      feedback.textContent = error.message;
+    }
+    feedback.hidden = false;
     return;
   }
   transport.disabled = seek.disabled = photoSeek.disabled = false;
   feedback.hidden = true;
-  const wasPlaying = playing;
-  player.pause(fraction);
-  if (dust) {
-    if (composition?.tuning !== tuning.value) {
-      composition = composeDust(points, picture.geometry.samples, recordings, tuning.value);
-      composition.tuning = tuning.value;
-    }
-    plan = composition.plan;
-    sound = mixDust(composition, pressed(beat));
-  } else {
-    plan = scanPlan(points, tuning.value === 'dm7');
-    sound = renderRaw(plan);
-  }
-
   get('photo-title').textContent = profile.selectedOptions[0].text + ' · ' + tuning.selectedOptions[0].text;
   plan.center = plan.events.reduce((sum, point) => sum + point.y, 0) / plan.events.length;
-  plan.levels = drawEnvelope(envelope, sound.channels);
+  drawEnvelope(envelope, sound.channels);
   plan.markers = plan.voices
-    ? plan.voices.filter(voice => voice.instrument === 'piano').map(voice => {
-      const event = plan.events[readingAt(plan, voice.time / plan.duration).index];
+    ? plan.voices.filter(voice => voice.instrument === plan.lead).map(voice => {
+      const event = readingAt(plan, voice.time / plan.duration);
       return { x: event.x, y: event.y, time: voice.time };
     })
     : plan.events.filter((point, i, events) => i > 0 && (plan.snapped
       ? events[i - 1].frequency !== point.frequency
       : point.slope * events[i - 1].slope <= 0 && point.curvature > .08));
   showPosition(fraction);
-  if (wasPlaying) play();
+  if (pendingPlay) play();
+  pendingPlay = false;
 }
 
 async function openPhoto(source) {
   const ticket = ++importId;
+  selectionId++;
+  pendingPlay = false;
   plan = sound = points = composition = undefined;
   envelope.replaceChildren();
   player.stop();
@@ -134,23 +165,11 @@ async function openPhoto(source) {
       return measure(image, picture.geometry);
     });
     if (!points.length) throw new Error('No continuous edge found. Try a tighter crop or another photo.');
-    if (!recordings) {
-      feedback.textContent = 'Loading instruments…';
-      const bank = await loadWarm();
-      if (ticket !== importId) return;
-      recordings = bank;
-    }
-    prepare();
+    await prepare();
   } catch (error) {
     if (ticket !== importId) return;
-    if (points?.length && !recordings) {
-      profile.value = 'raw';
-      profile.onchange();
-      feedback.hidden = false;
-      feedback.textContent = 'Warm recordings could not load. Raw is available. Reload to try Dust again.';
-    } else {
-      feedback.textContent = error.message;
-    }
+    feedback.hidden = false;
+    feedback.textContent = error.message;
   }
 }
 
@@ -166,7 +185,8 @@ get('choose-file').onchange = event => {
   if (file) void openPhoto(file);
 };
 profile.onchange = () => {
-  if (tuning.value !== 'dm7') tuning.value = profile.value === 'raw' ? 'continuous' : 'minor';
+  if (profile.value === 'raw') tuning.value = 'continuous';
+  else if (tuning.value === 'continuous') tuning.value = 'minor';
   prepare();
 };
 tuning.onchange = prepare;
@@ -203,7 +223,7 @@ photoSeek.onpointerdown = event => {
   const initial = (imageBox.active.x - plan.first) / plan.span;
   const { left, w } = imageBox;
   const bounds = canvas.getBoundingClientRect();
-  const fixed = view.value === 'scroll';
+  const fixed = view.value === 'scroll' && !motion.matches;
   function move(pointer) {
     const position = fixed ? initial + (start - pointer.clientX) / (w * plan.span)
       : ((pointer.clientX - bounds.left - left) / w - plan.first) / plan.span;

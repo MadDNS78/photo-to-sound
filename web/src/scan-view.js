@@ -1,7 +1,8 @@
 import { readingAt } from './scan.js';
+import { responseAt } from './film.js';
 import { ROOTS } from './music.js';
 
-const accent = '#ff7950';
+const accent = '#FF408C';
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 // Each line describes a percentile of the rendered stereo signal in consecutive time windows.
@@ -34,34 +35,32 @@ export function drawEnvelope(group, channels) {
       group.append(path);
     }
   }
-  return bins.map(bin => bin.at(-1) / peak);
 }
 
-function drawScore(ctx, plan, hits, time, width, bottom, cursor) {
+// Small exposure marks retain the measured timing of attacks without covering the photo.
+function drawEvents(ctx, sound, time, width, bottom, cursor) {
+  const { plan, hits } = sound;
+  if (!plan.voices) return;
   const x = t => width * t / plan.duration;
-  const voices = plan.voices ?? [];
-  const low = Math.min(...voices.map(voice => voice.note));
-  const high = Math.max(...voices.map(voice => voice.note));
-  const scale = width < 600 ? 39 : 65;
-  for (const voice of voices) {
-    const start = x(voice.time), end = x(voice.time + voice.length);
-    const y = bottom - 30 - scale * (voice.note - low) / Math.max(1, high - low);
+  for (const voice of plan.voices) {
+    if (voice.instrument !== plan.lead) continue;
     const active = time >= voice.time && time < voice.time + voice.length;
-    ctx.fillStyle = active ? accent : voice.time < time ? '#fffd' : '#ffffff73';
-    ctx.fillRect(start, y, Math.max(1, end - start - 2), 1.5 + 9 * voice.level);
+    ctx.fillStyle = active ? accent : '#ffffff92';
+    ctx.fillRect(x(voice.time), bottom - 13, Math.max(1, x(voice.length) - 2), 1.5);
   }
   for (const hit of hits) {
-    const height = hit.kick ? 18 : hit.snare ? 11 : 5;
-    ctx.fillStyle = Math.abs(hit.time - time) < .09 ? accent : hit.time <= time ? '#fffd' : '#ffffff73';
-    ctx.fillRect(x(hit.time), bottom - height, hit.kick ? 3 : 1.5, height);
+    const age = time - hit.time;
+    const height = hit.kick ? 9 : hit.snare ? 6 : 3;
+    ctx.fillStyle = age >= 0 && age < .09 ? accent : '#ffffff70';
+    ctx.fillRect(x(hit.time), bottom - height, hit.kick ? 2 : 1, height);
   }
-  if (voices.length || hits.length) {
-    ctx.fillStyle = '#fffb';
-    ctx.fillRect(cursor, bottom - scale - 36, 1, scale + 40);
-  }
+  ctx.fillStyle = accent;
+  ctx.fillRect(cursor, bottom - 17, 1, 21);
 }
 
-export function plot(canvas, photo, plan, hits, fraction, scroll, panelTop) {
+export function plot(canvas, film, photo, sound, fraction, scroll, panelTop, reduced) {
+  const plan = sound?.plan;
+  const style = sound?.visual ?? { contrast: 1, grain: 0, bloom: 0 };
   const ctx = canvas.getContext('2d');
   const width = canvas.clientWidth, height = canvas.clientHeight;
   const scale = Math.min(2, devicePixelRatio);
@@ -72,7 +71,7 @@ export function plot(canvas, photo, plan, hits, fraction, scroll, panelTop) {
   }
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   const active = plan && readingAt(plan, fraction);
-  const fixed = scroll && active;
+  const fixed = scroll && active && !reduced;
   const fit = Math.max(width / photo.width, height / photo.height) * (fixed ? 1.45 : 1);
   const w = photo.width * fit, h = photo.height * fit;
   const first = plan?.first ?? 0, span = plan?.span ?? 1;
@@ -82,11 +81,16 @@ export function plot(canvas, photo, plan, hits, fraction, scroll, panelTop) {
   const left = clamp(cursor - (active?.x ?? .5) * w, width - w, 0);
   const middle = plan?.center ?? .43;
   const top = clamp(height * .42 - (fixed ? active.y : middle) * h, height - h, 0);
-  ctx.drawImage(photo, left, top, w, h);
+  ctx.clearRect(0, 0, width, height);
+  const x = left + (active?.x ?? .5) * w;
+  const y = top + (active?.y ?? .5) * h;
+  const fx = active ? responseAt(sound, active.time, reduced) : {};
+  film(ctx, photo, { width, height, left, top, w, h, x, y }, style, fx);
   const shade = ctx.createLinearGradient(0, 0, 0, height);
-  shade.addColorStop(0, '#07090cce');
-  shade.addColorStop(.24, '#0b0c1130');
-  shade.addColorStop(.42, '#07090c13');
+  shade.addColorStop(0, '#080808ce');
+  shade.addColorStop(.19, '#08080864');
+  shade.addColorStop(.31, '#08080815');
+  shade.addColorStop(.42, '#0707070e');
   shade.addColorStop(.72, '#08080878');
   shade.addColorStop(1, '#080808c7');
   ctx.fillStyle = shade;
@@ -95,7 +99,7 @@ export function plot(canvas, photo, plan, hits, fraction, scroll, panelTop) {
 
   const px = point => left + point.x * w;
   const py = point => top + point.y * h;
-  const x = px(active), y = py(active);
+
   const events = plan.events;
   ctx.lineJoin = ctx.lineCap = 'round';
   function line(x1, y1, x2, y2, stroke, weight = 1) {
@@ -121,20 +125,32 @@ export function plot(canvas, photo, plan, hits, fraction, scroll, panelTop) {
     ctx.stroke();
   }
 
-  const bottom = panelTop - 20;
+  const bottom = panelTop - 18;
   const axis = width * fraction;
-  drawScore(ctx, plan, hits, active.time, width, bottom, axis);
-  ctx.shadowColor = '#0008';
-  ctx.shadowBlur = 3;
-  trace(events.length - 1, '#09090996', 3.2);
-  trace(events.length - 1, '#ffffffcc', 1.3);
-  trace(active.index, accent, 2.45);
-
+  drawEvents(ctx, sound, active.time, width, bottom, axis);
+  trace(events.length - 1, '#0009', 2.8);
+  trace(events.length - 1, '#ffffffe5', 1.1);
+  // Narrow, sharp core on the played section. Only the live part receives variable diffusion.
+  if (fraction > 0) {
+    trace(active.index, accent, 1.55);
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = (style.glow + fx.pulse * (style.pulse ?? 0)) * scale;
+    ctx.beginPath();
+    for (let i = active.index; i >= 0 && px(events[i]) > x - 90; i--) {
+      if (i === active.index) ctx.moveTo(x, y);
+      ctx.lineTo(px(events[i]), py(events[i]));
+    }
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = accent;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
   let lastX = -Infinity;
   for (const event of plan.markers) {
-    if (px(event) - lastX < 12) continue;
-    dot(px(event), py(event), 3.3, '#0c0c0cb0');
-    dot(px(event), py(event), 2.15, event.time <= active.time ? accent : '#fff');
+    if (px(event) - lastX < 13) continue;
+    const current = active.time >= event.time && active.time - event.time < .14;
+    dot(px(event), py(event), 2.8, '#000a');
+    dot(px(event), py(event), 1.75, current ? accent : '#fff');
     lastX = px(event);
   }
 
@@ -142,29 +158,32 @@ export function plot(canvas, photo, plan, hits, fraction, scroll, panelTop) {
   const name = active.lead ? ROOTS[active.lead.note % 12].split(' / ')[0] + (Math.floor(active.lead.note / 12) - 1) : '';
   const caption = [name, label].filter(Boolean).join('  ·  ');
   const stemTop = Math.max(0, y - Math.min(108, height * .12));
-  line(x, stemTop, x, bottom + 3, '#ffffff91', .85);
-  line(x - 10, y, x + 10, y, '#fff9');
-  const ring = 12 + 6 * (plan.levels[Math.floor(fraction * (plan.levels.length - 1))] ?? 0);
-  ctx.strokeStyle = '#ff865dd4';
-  ctx.lineWidth = 1.4;
+  line(x, stemTop, x, bottom + 3, '#FF408CBF', .85);
+  line(x - 9, y, x + 9, y, accent, .85);
+  ctx.shadowColor = accent;
+  ctx.shadowBlur = (style.glow + fx.pulse * (style.pulse ?? 0)) * scale;
+  const ring = 11 + 4 * fx.kick + 3 * fx.pulse + 2 * fx.swell;
+  ctx.strokeStyle = '#FF408CE0';
+  ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.arc(x, y, ring, 0, Math.PI * 2);
   ctx.stroke();
-  dot(x, y, 5, accent);
-  dot(x, y, 2.2, '#fff');
+  dot(x, y, 4, accent);
+  ctx.shadowBlur = 0;
+  dot(x, y, 1.65, '#fff');
   ctx.font = '500 12px Inter, sans-serif';
   ctx.textBaseline = 'middle';
   const labelWidth = ctx.measureText(caption).width + 20;
   const labelX = clamp(x + 10, 6, width - labelWidth - 6);
   const headingBottom = Math.max(150, height * .21);
   const below = y - 65 < headingBottom && y + 67 < bottom;
-  const labelY = below ? y + 51 : Math.max(24, y - 51);
+  const labelY = clamp(below ? y + 51 : y - 51, 24, bottom - 32);
   if (caption) {
-    ctx.fillStyle = '#0a0a0ac7';
+    ctx.fillStyle = '#050505ec';
     ctx.beginPath();
     ctx.roundRect(labelX, labelY - 13, labelWidth, 26, 13);
     ctx.fill();
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = accent;
     ctx.fillText(caption, labelX + 10, labelY);
   }
   ctx.shadowBlur = 0;

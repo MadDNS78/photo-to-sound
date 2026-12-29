@@ -5,23 +5,27 @@ import { rhythmTrack, scanPlan } from './scan.js';
 
 // The published A-minor example uses this version even if the main app advances.
 const version = 17;
-const mood = 'Warmth';
-const baseDuration = MOODS[mood].duration;
-const dMinor7 = { ...CAPTURE_MUSIC, root: 2, steps: [0, 3, 7, 10], low: 3, high: 5 };
+export const dMinor7 = { ...CAPTURE_MUSIC, root: 2, steps: [0, 3, 7, 10], low: 3, high: 5 };
 
 export function loadWarm(read) {
   return loadInstruments(read, ['pianoWarm', 'clarinet', 'bowedBass']);
 }
 
 export function composeDust(points, samples, bank, tuning = 'minor') {
+  return composeSampled(points, samples, bank, tuning, 'Warmth', 'piano');
+}
+
+export function composeSampled(points, samples, bank, tuning, mood, lead) {
+  const baseDuration = MOODS[mood].duration;
   const music = tuning === 'dm7' ? dMinor7 : CAPTURE_MUSIC;
   const timeline = contourTimeline(samples, mood, 'frequency', version);
   const plan = scanPlan(points, false, timeline);
   const pcm = renderInstruments(samples, mood, SAMPLE_RATE, baseDuration, bank, version, music);
   const voices = instrumentEvents(samples, mood, baseDuration, version, music);
   plan.duration = pcm.length / SAMPLE_RATE;
+  plan.lead = lead;
   plan.voices = voices.map(event => ({ ...event, frequency: midiToHz(event.note) }));
-  return { pcm, plan };
+  return { pcm, plan, music };
 }
 
 export function mixDust({ plan, pcm }, enabled) {

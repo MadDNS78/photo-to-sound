@@ -24,6 +24,7 @@ function Listen() {
     </header>
     <main className="listen">
       <figure id="photograph">
+        <canvas id="emulsion" aria-hidden="true" />
         <canvas id="scan" role="img" aria-label="Photograph with the measured contour, current note and scheduled rhythm" />
         <input id="scan-seek" type="range" min="0" max="1" step=".001" defaultValue="0" aria-label="Scrub the photograph" />
       </figure>
@@ -51,9 +52,7 @@ function Listen() {
         </div>
         <div className="listen-options">
           <label htmlFor="profile">Mood</label>
-          <GlassSelect id="profile" label="Sound profile">
-            <option value="dust">Dust</option><option value="raw">Raw</option>
-          </GlassSelect>
+          <GlassSelect id="profile" label="Sound profile" />
           <GlassButton type="button" id="beat" aria-pressed="true">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 8v4m4-8v12m4-10v8m4-12v16m4-10v4" /></svg>
             Beat

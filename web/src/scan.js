@@ -3,8 +3,8 @@ import { midiToHz } from './music.js';
 
 const chord = [50, 53, 57, 60, 62, 65, 69, 72];
 export const notes = chord.map(midiToHz);
-const bpm = 80;
-export const duration = 16 * 60 / bpm;
+export const dustBpm = 80;
+export const duration = 16 * 60 / dustBpm;
 const clamp = value => Math.max(0, Math.min(1, value));
 const tau = 2 * Math.PI;
 
@@ -77,7 +77,7 @@ export function readingAt(plan, fraction) {
   const mix = time >= b.time ? 1 : clamp((first + span * position - a.x) / (b.x - a.x));
   const y = a.y + mix * (b.y - a.y);
   const lead = plan.voices?.findLast(voice =>
-    voice.instrument === 'piano' && voice.time <= time && time < voice.time + voice.length);
+    voice.instrument === plan.lead && voice.time <= time && time < voice.time + voice.length);
   const frequency = snapped ? (mix >= 1 ? b : a).frequency : frequencyAt(y, false, plan.register);
   return {
     x: first + span * position, y, time,
@@ -93,7 +93,7 @@ export function rhythmTrack(plan, frames) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 2147483648 - 1;
   };
-  const subdivision = 60 / bpm / 4;
+  const subdivision = 60 / dustBpm / 4;
   const hits = [];
   // Four bars, then let the piano and its hall decay.
   for (let step = 0; step < 64; step++) {
@@ -106,8 +106,8 @@ export function rhythmTrack(plan, frames) {
     const hat = step % 4 === 2 || (step % 2 && Math.abs(event.slope) > .55);
     if (!kick && !snare && !hat) continue;
     const frame = Math.round(time * SAMPLE_RATE);
-    hits.push({ time: frame / SAMPLE_RATE, kick, snare, hat });
     const strength = (.72 + .28 * weight) * (step >= 48 ? .84 : 1);
+    hits.push({ time: frame / SAMPLE_RATE, kick, snare, hat, strength });
     const length = Math.min(frames - frame, Math.round(SAMPLE_RATE * (kick ? .55 : snare ? .32 : .11)));
     let dust = 0;
     for (let i = 0; i < length; i++) {
