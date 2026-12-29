@@ -159,3 +159,22 @@ In Pulse the Beat key steps through Machine, Break and off. Machine is the strai
 New imports follow the upper edge of whatever stands before the backdrop. `silhouette.js` starts at the top of the picture and measures how much colour change lies between each pixel and that edge. Slow gradients and grain cost nothing. A border scores by the jump across it, minus the distance already travelled, so the first clear outline wins over a stronger edge further down, such as a waterline or a reflection. The line may climb steeply only along a real upright edge. It ends by settling on the sharpest row of the border.
 
 The search compares colours and distances only. It does not classify objects. Pictures without a calm area at the top, such as aerial views or dense textures, still give a line, but it is less obvious. Saved moments and the published example keep the geometry they were stored with.
+
+
+## Listen engine 5: the character of the photograph
+
+Engines 2 to 4 gave every photograph the same tempo, the same bar for the peak and the full melodic range. `characterOf` in `shape.js` now measures six traits once at import and stores them with the geometry: motion and relief of the line, its height in the picture, brightness, warmth and the place of the summit.
+
+- Motion sets the tempo (Dust 70 to 92, Pulse 86 to 118, Drift 58 to 82 bpm), the density of drums, bass and sequence, and the length of the room.
+- Relief sets the melodic range and the weight of the peak. A flat ridge stays a narrow melody.
+- The summit puts the peak in bar 3, 5 or 7. Drums, pads, impact and mix follow it.
+- Brightness and warmth open or close the filters. Warmth also picks the progression that Take starts from.
+
+Pulse keeps its four-on-the-floor kick. Without a stored character the arrangement equals engine 4 bit for bit, so earlier moments and the published example replay unchanged.
+
+
+## Bending the line
+
+Eight handles sit at fixed places on the measured line. Dragging one up or down bends the line around it and fades out at its neighbours. Sideways movement still scrubs. While a handle moves, the melody note nearest to it sounds and is shown in the selected key. On release the piece is composed again. A double tap returns a handle to the photograph.
+
+The offsets are stored with the moment as `shape`. Points, segment, samples and character in the source geometry never change, and the measured line stays visible as a dashed trace. The handles have no keyboard control yet.

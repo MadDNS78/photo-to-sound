@@ -5,7 +5,9 @@ import { imageBlob, visual, analyze, decode, FULL_REGION } from './pictures.js';
 import { extract } from './engine.js';
 import { measure, readingAt, duration as dustBars, grooves } from './scan.js';
 import { profiles, arrangeProfile, renderProfile } from './profiles.js';
-import { LISTEN_ENGINE, TAKES, arrangeCinema, renderCinema } from './cinema.js';
+import { LISTEN_ENGINE, TAKES, arrangeCinema, noteNear, renderCinema } from './cinema.js';
+import { HANDLES, bend, characterOf, handleAt, packShape, unpackShape } from './shape.js';
+import { midiToHz } from './music.js';
 import { createFilm, measureOutput, opticalProfile } from './film.js';
 import { plot, drawEnvelope } from './scan-view.js';
 
@@ -35,6 +37,8 @@ const drumNames = { machine: 'Machine', break: 'Break' };
 const choosesDrums = id => id === 'pulse' && engine >= 4;
 const envelope = get('sound-envelope');
 const clock = seconds => '00:' + String(Math.floor(seconds)).padStart(2, '0');
+// The measured line stays untouched. Eight handles store how far a person moved it.
+let source, offsets = unpackShape(''), grip;
 let picture, points, plan, sound, playing = false, fraction = 0, importId = 0;
 let imageBox, scrubbing, resume, composition;
 let selectionId = 0, pendingPlay = false;
@@ -68,8 +72,28 @@ function printRegion(photo, [left, top, right, bottom]) {
 
 function draw() {
   if (stage.hidden || !picture?.raster || !frame) return;
-  imageBox = plot(canvas, film, picture.raster, sound, fraction, view === 'scroll', { ...frame, reveal }, motion.matches);
+  imageBox = plot(canvas, film, picture.raster, sound, fraction, view === 'scroll', { ...frame, reveal, handles: handles(), original: offsets.some(Boolean) ? source : null, grip }, motion.matches);
 }
+
+const bendable = () => engine >= 2 && selectedProfile() !== 'raw' && !!source?.length && !!plan;
+function handles() {
+  if (!bendable()) return null;
+  const { first, span, events } = plan;
+  return Array.from({ length: HANDLES }, (_, i) => {
+    const x = first + span * handleAt(i);
+    const near = events.findIndex(point => point.x >= x);
+    return { i, x, y: events[near < 0 ? events.length - 1 : near].y, moved: offsets[i] !== 0 };
+  });
+}
+
+function shapeLine() {
+  const shaped = bend(source, picture.geometry, offsets);
+  points = shaped.points;
+  picture.samples = shaped.samples;
+}
+const drawnGeometry = () => offsets.some(Boolean)
+  ? { ...picture.geometry, points: points.map(({ x, y }) => [x, y]), segment: points.map(({ x, y }) => [x, y]) } : picture.geometry;
+const geometryNow = () => ({ points, samples: picture.samples, origin: picture.geometry.samples, character: engine >= 5 ? picture.geometry.character : null });
 
 let reveal = 1, tracing;
 function trace() {
@@ -196,7 +220,7 @@ async function prepare() {
     const bank = await banks.get(id);
     if (selection !== selectionId) return;
     if (!reusable) {
-      const geometry = { points, samples: picture.geometry.samples };
+      const geometry = geometryNow();
       if (cinematic) {
         feedback.hidden = false;
         feedback.textContent = 'Composing…';
@@ -231,8 +255,9 @@ async function prepare() {
   feedback.hidden = true;
   document.body.dataset.profile = id;
   get('photo-title').textContent = preset.label;
-  plan.highest = Math.min(...plan.events.map(point => point.y));
-  plan.center = plan.events.reduce((sum, point) => sum + point.y, 0) / plan.events.length;
+  // Frame the measured line, so the photograph never jumps while its line is bent.
+  plan.highest = Math.min(...source.map(point => point.y));
+  plan.center = source.reduce((sum, point) => sum + point.y, 0) / source.length;
   if (plan.voices) {
     const notes = plan.voices.map(voice => voice.note);
     plan.range = { low: Math.min(...notes), high: Math.max(...notes) };
@@ -253,13 +278,14 @@ async function prepare() {
   pendingPlay = false;
 }
 
-export async function openPhoto(source, record = null) {
+export async function openPhoto(file, record = null) {
   const ticket = ++importId;
   savedMoment = record?.listen ? record : null;
   region = record?.region ?? FULL_REGION;
   selectionId++;
   pendingPlay = false;
-  plan = sound = points = composition = undefined;
+  plan = sound = points = source = composition = grip = undefined;
+  offsets = unpackShape(record?.listen?.shape);
   saveStatus.textContent = '';
   if (!record?.listen) {
     profile.querySelector('input[value=dust]').checked = true;
@@ -299,8 +325,7 @@ export async function openPhoto(source, record = null) {
   feedback.textContent = 'Analyzing photo…';
   get('photo-title').textContent = '';
   try {
-    if (source instanceof Blob && source.size > 30 * 1024 * 1024) throw new Error('Choose a photo under 30 MB.');
-    const file = source;
+    if (file instanceof Blob && file.size > 30 * 1024 * 1024) throw new Error('Choose a photo under 30 MB.');
     const next = await decode(file);
     if (ticket !== importId) { URL.revokeObjectURL(next.url); return; }
     if (picture) URL.revokeObjectURL(picture.url);
@@ -310,11 +335,13 @@ export async function openPhoto(source, record = null) {
     const { photo } = picture;
     picture.raster = printRegion(photo, region);
     draw();
-    points = analyze(photo, region, image => {
+    source = analyze(photo, region, image => {
       picture.geometry = record?.geometry ?? extract(image);
+      if (!record?.geometry) picture.geometry.character = characterOf(image, picture.geometry);
       return measure(image, picture.geometry);
     });
-    if (!points.length) throw new Error('No continuous edge found. Try a photo with a clearer edge.');
+    if (!source.length) throw new Error('No continuous edge found. Try a photo with a clearer edge.');
+    shapeLine();
     await prepare();
     if (ticket === importId && !record?.listen && sound) trace();
   } catch (error) {
@@ -379,7 +406,89 @@ photoSeek.onpointerdown = event => {
   event.preventDefault();
   photoSeek.setPointerCapture(event.pointerId);
   const start = event.clientX;
-  if (!imageBox?.active) return;
+  // The first tap may pan the photograph, so a double tap is matched on the screen, not on the line.
+  const again = event.timeStamp - tapped.at < 420 && Math.hypot(event.clientX - tapped.x, event.clientY - tapped.y) < 24;
+  const hold = again ? { i: tapped.i, ...handles()?.[tapped.i] } : handleUnder(event);
+  if (hold) {
+    // Up or down bends the line. Sideways still scrubs, so no mode is needed.
+    photoSeek.onpointermove = pointer => {
+      const dx = Math.abs(pointer.clientX - event.clientX), dy = Math.abs(pointer.clientY - event.clientY);
+      if (Math.max(dx, dy) < 5) return;
+      if (dy >= dx) bendLine(hold, event, pointer);
+      else { scrubFrom(event, start); photoSeek.onpointermove(pointer); }
+    };
+    photoSeek.onpointerup = () => { photoSeek.onpointermove = null; if (!tapHandle(hold, event)) { scrubFrom(event, start); photoSeek.onpointerup(); } };
+    photoSeek.onpointercancel = photoSeek.onlostpointercapture = () => { photoSeek.onpointermove = null; };
+    return;
+  }
+  scrubFrom(event, start);
+};
+
+// A finger on a handle must not scroll the page.
+photoSeek.addEventListener('touchstart', event => {
+  if (event.touches.length === 1 && plan && imageBox?.active && handleUnder(event.touches[0])) event.preventDefault();
+}, { passive: false });
+
+function handleUnder(pointer) {
+  const bounds = canvas.getBoundingClientRect(), { left, top, w, h } = imageBox;
+  const reach = pointer.pointerType === 'mouse' ? 13 : 24;
+  return handles()?.map(handle => ({ ...handle, away: Math.hypot(left + handle.x * w + bounds.left - pointer.clientX, top + handle.y * h + bounds.top - pointer.clientY) }))
+    .filter(handle => handle.away <= reach).sort((a, b) => a.away - b.away)[0];
+}
+
+function bendLine(hold, event, first) {
+  const { h, top } = imageBox;
+  const resumeAfter = playing;
+  const before = offsets.slice();
+  const y0 = top + hold.y * h, origin = canvas.getBoundingClientRect().top;
+  const ceiling = Math.min(y0, frame.headingBottom + 14), floor = Math.max(y0, frame.panelTop - 96);
+  const times = plan.events.map(point => point.time);
+  if (playing) player.pause(player.position());
+  grip = { i: hold.i };
+  let heardNote;
+  function move(pointer) {
+    const y = Math.max(ceiling, Math.min(floor, y0 + pointer.clientY - event.clientY));
+    offsets = before.slice();
+    offsets[hold.i] += (y - y0) / h;
+    // Close to the measured line the handle clicks back onto it.
+    if (Math.abs(offsets[hold.i]) * h < 5) offsets[hold.i] = 0;
+    shapeLine();
+    plan.events = points.map((point, i) => ({ ...plan.events[i], ...point, time: times[i] }));
+    const note = noteNear(geometryNow(), selectedProfile(), tuning.value, handleAt(hold.i));
+    if (note !== heardNote) { player.sing(midiToHz(note)); heardNote = note; }
+    grip = { i: hold.i, note };
+    draw();
+  }
+  move(first);
+  photoSeek.onpointermove = move;
+  photoSeek.onpointerup = photoSeek.onpointercancel = photoSeek.onlostpointercapture = () => {
+    photoSeek.onpointermove = photoSeek.onpointerup = photoSeek.onpointercancel = photoSeek.onlostpointercapture = null;
+    player.hush();
+    grip = null;
+    recompose(resumeAfter);
+  };
+}
+
+function recompose(resumeAfter) {
+  composition = undefined;
+  pendingPlay ||= resumeAfter;
+  void prepare();
+}
+
+let tapped = { i: -1, at: -Infinity };
+function tapHandle(hold, { clientX, clientY, timeStamp: now }) {
+  if (tapped.i === hold.i && now - tapped.at < 420 && offsets[hold.i]) {
+    offsets[hold.i] = 0;
+    shapeLine();
+    recompose(playing);
+    tapped = { i: -1, at: -Infinity };
+    return true;
+  }
+  tapped = { i: hold.i, at: now, x: clientX, y: clientY };
+  return false;
+}
+
+function scrubFrom(event, start) {
   const initial = (imageBox.active.x - plan.first) / plan.span;
   const { left, w } = imageBox;
   const bounds = canvas.getBoundingClientRect();
@@ -419,7 +528,7 @@ function settings() {
   return {
     id, label: [profiles[id].label, cinematic && 'Take ' + take, pattern, tuning.selectedOptions[0].text].filter(Boolean).join(' · '),
     tuning: tuning.value, groove, beat: pressed(beat), dial: id === 'raw' ? 0 : dial.valueAsNumber,
-    loop: pressed(loop), view, ...(engine >= 2 && { engine, take }), ...(choosesDrums(id) && { drums: pulseDrums })
+    loop: pressed(loop), view, shape: packShape(offsets), ...(engine >= 2 && { engine, take }), ...(choosesDrums(id) && { drums: pulseDrums })
   };
 }
 
@@ -428,7 +537,7 @@ function syncActions() {
   const available = !!sound?.playback && !transport.disabled;
   const active = available && settings();
   const saved = active && savedMoment && region.every((value, i) => value === savedMoment.region[i]) && Object.keys(active).every(key =>
-    key === 'label' || savedMoment.listen[key] === active[key]);
+    key === 'label' || (savedMoment.listen[key] ?? '') === active[key]);
   const label = saved ? 'Saved' : savedMoment ? 'Save remix' : 'Save';
   get('save').disabled = saving || !available || Boolean(saved && savedMoment.published);
   get('share').disabled = !available;
@@ -456,11 +565,12 @@ export async function saveListen() {
     duration: sound.playback.duration, listen,
     ...(savedMoment && { remixOf: savedMoment.remixOf ?? savedMoment.id })
   };
+  const drawn = drawnGeometry();
   saving = true;
   syncActions();
   let notice;
   try {
-    record.thumbnail = await imageBlob(visual(opened.photo, record.geometry, record.region, 384), 'image/webp');
+    record.thumbnail = await imageBlob(visual(opened.photo, drawn, record.region, 384), 'image/webp');
     await putMoment(record);
     if (picture !== opened) return;
     savedMoment = record;
@@ -529,7 +639,7 @@ export const shareSource = {
     const id = selectedProfile();
     return renderOutput(sound.playback.channels, id === 'dust' ? null : dialMode(id), dial.valueAsNumber / 100, signal);
   },
-  photo: limit => visual(picture.photo, picture.geometry, region, limit),
+  photo: limit => visual(picture.photo, drawnGeometry(), region, limit),
   video: videoFrames
 };
 
@@ -539,7 +649,7 @@ export function leaveListen() {
   pendingPlay = false;
   player.stop();
   if (picture) URL.revokeObjectURL(picture.url);
-  picture = savedMoment = points = plan = sound = composition = undefined;
+  picture = savedMoment = points = source = plan = sound = composition = undefined;
   if (manage.open) manage.close();
 }
 export const stopListening = () => player.stop();

@@ -223,5 +223,41 @@ export function createPlayer(update, Context = globalThis.AudioContext || global
     active.source.loop = value;
   }
 
-  return { play, pause, stop, position, setLoop, setEffect };
+  // One soft tone while a contour handle moves. It never touches the transport.
+  let voice;
+  function sing(frequency) {
+    openSpeaker();
+    try {
+      context ??= new Context();
+      if (context.state !== 'running') void context.resume();
+      const now = context.currentTime;
+      if (!voice) {
+        const tone = context.createOscillator(), filter = context.createBiquadFilter(), gain = context.createGain();
+        tone.type = 'triangle';
+        filter.frequency.value = 1500;
+        gain.gain.value = 0;
+        tone.frequency.value = frequency;
+        tone.connect(filter).connect(gain).connect(context.destination);
+        tone.start();
+        voice = { tone, gain };
+      }
+      voice.tone.frequency.setTargetAtTime(frequency, now, .008);
+      voice.gain.gain.cancelScheduledValues(now);
+      voice.gain.gain.setTargetAtTime(.16, now, .012);
+      voice.gain.gain.setTargetAtTime(.05, now + .12, .2);
+    } catch { /* The preview tone is optional. */ }
+  }
+  function hush() {
+    if (!voice) return;
+    const { tone, gain } = voice;
+    voice = null;
+    const now = context.currentTime;
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setTargetAtTime(0, now, .05);
+    tone.onended = () => gain.disconnect();
+    tone.stop(now + .4);
+    if (!active) silence?.pause();
+  }
+
+  return { play, pause, stop, position, setLoop, setEffect, sing, hush };
 }

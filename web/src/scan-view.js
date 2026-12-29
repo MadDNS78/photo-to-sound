@@ -187,6 +187,16 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
     if (i <= active.index) played.lineTo(ex, ey);
   }
   played.lineTo(x, y);
+  if (frame.original && !frame.output) {
+    // The measured line stays visible behind a bent one.
+    ctx.beginPath();
+    for (const point of frame.original) ctx.lineTo(px(point), py(point));
+    ctx.setLineDash([2, 5]);
+    ctx.strokeStyle = '#f3eee75c';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
   ctx.strokeStyle = '#17171780';
   ctx.lineWidth = 2.8;
   ctx.stroke(path);
@@ -210,7 +220,7 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
   ctx.stroke(path);
   ctx.shadowBlur = 0;
   let lastX = -Infinity, pulse = 0, struck;
-  for (const event of plan.markers) {
+  for (const event of frame.grip ? [] : plan.markers) {
     const cx = px(event), cy = py(event);
     if (cx < 0 || cx > width || cx - lastX < (compact ? 18 : 28)) continue;
     lastX = cx;
@@ -221,10 +231,21 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
     }
     if (Math.abs(cx - x) < 9) continue;
     const triggered = active.time >= event.time && active.time - event.time < .14;
+    // Where the line can be bent, notes are plain dots and only the handles are squares.
+    if (frame.handles) { square(cx, cy, triggered ? 4 : 2.4, triggered ? accent : '#f3eee7b0'); continue; }
     const size = compact ? 5 : 6;
     square(cx, cy, size + 2, '#171717a6');
     square(cx, cy, size, triggered ? accent : '#f3eee7');
     if (!triggered) square(cx, cy, size - 2.5, '#2b2826');
+  }
+  for (const handle of frame.output ? [] : frame.handles ?? []) {
+    const cx = px(handle), cy = py(handle), held = frame.grip?.i === handle.i;
+    if (cx < 0 || cx > width) continue;
+    const size = held ? 13 : compact ? 9 : 8;
+    if (held) line(cx, cy - 44, cx, cy + 44, accent + '70', .8);
+    square(cx, cy, size + 2, '#171717a6');
+    square(cx, cy, size, held || handle.moved ? accent : '#f3eee7');
+    if (!held) square(cx, cy, size - 2.5, '#2b2826');
   }
 
   ctx.restore();
@@ -243,6 +264,25 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
     square(front, py(events[at]), point + 1, accent);
     ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
+    return { left, top, w, h, active };
+  }
+
+  if (frame.grip) {
+    // While a handle moves only its note matters.
+    const held = frame.handles[frame.grip.i], hx = px(held), hy = py(held);
+    if (frame.grip.note !== undefined) {
+      const name = ROOTS[frame.grip.note % 12].split(' / ')[0] + (Math.floor(frame.grip.note / 12) - 1);
+      ctx.font = '480 15px Inter, sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = '#171717';
+      ctx.shadowBlur = 4;
+      ctx.fillStyle = accent;
+      const side = hx > width - 64 ? -1 : 1;
+      ctx.textAlign = side < 0 ? 'right' : 'left';
+      ctx.fillText(name, hx + side * 18, Math.max(26, hy - 26));
+      ctx.textAlign = 'left';
+      ctx.shadowBlur = 0;
+    }
     return { left, top, w, h, active };
   }
 

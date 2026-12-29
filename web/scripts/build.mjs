@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 
 const root = new URL('../', import.meta.url);
 const dist = new URL('dist/', root);
-const modules = ['listen.js', 'dust.js', 'cinema.js', 'silhouette.js', 'film.js', 'profiles.js', 'scan-view.js', 'scan.js', 'share.js', 'app.js', 'audio.js', 'controls.js', 'engine.js', 'instruments.js', 'music.js', 'orchestra.js', 'pictures.js', 'storage.js', 'video.js'];
+const modules = ['listen.js', 'dust.js', 'cinema.js', 'silhouette.js', 'shape.js', 'film.js', 'profiles.js', 'scan-view.js', 'scan.js', 'share.js', 'app.js', 'audio.js', 'controls.js', 'engine.js', 'instruments.js', 'music.js', 'orchestra.js', 'pictures.js', 'storage.js', 'video.js'];
 const files = ['index.html', 'listen.html', 'listen.css', 'style.css', 'manifest.webmanifest', ...modules.map(name => 'src/' + name)];
 for (const name of await readdir(new URL('assets/', root))) files.push('assets/' + name);
 await Promise.all(['src/', 'assets/'].map(path => mkdir(new URL(path, dist), { recursive: true })));

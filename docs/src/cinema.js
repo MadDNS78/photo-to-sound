@@ -6,10 +6,11 @@ import { readingAt, scanPlan } from './scan.js';
 
 // Listen engines 2 to 4 share the arrangement. Engine 3 plays breakbeats everywhere.
 // Engine 4 lets Pulse choose between its straight machine beat and the break.
+// Engine 5 lets the character of the photograph set tempo, density, range, tone and the bar of the peak.
 // Eight bars with an arc: opening, build, peak and release.
 // Every decision comes from the measured contour and the chosen take, so a render is reproducible.
 export const TAKES = 4;
-export const LISTEN_ENGINE = 4;
+export const LISTEN_ENGINE = 5;
 const forms = {
   dust: { bpm: 80, mood: 'Warmth', lead: 'piano', source: 2.1, pad: .62, bass: .5, verb: .85 },
   pulse: { bpm: 96, lead: 'synth', source: 1, pad: .6, bass: .5, verb: .8 },
@@ -22,6 +23,11 @@ const tau = 2 * Math.PI;
 const clamp = (value, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 const frameAt = time => Math.round(time * SAMPLE_RATE);
 const smooth = value => { const x = clamp(value); return x * x * (3 - 2 * x); };
+
+// Bars before and after the peak map onto the original arc, whose peak sits in bar 4.
+const arcBar = (bar, peak) => bar < peak ? bar * 4 / peak : 4 + (bar - peak) * 4 / (bars - peak);
+const tempos = { dust: [70, 92], pulse: [86, 118], drift: [58, 82] };
+const between = ([low, high], mix) => low + (high - low) * mix;
 
 function random(seed) {
   let state = seed >>> 0 || 1;
@@ -301,6 +307,7 @@ function drums(arrangement, pattern) {
   const hits = [];
   const sixteenth = 15 / form.bpm;
   const phrase = plan.phrase;
+  const { peak, motion } = arrangement;
 
   function place(sound, time, level, pan = 0, wet = 0) {
     const start = frameAt(time);
@@ -324,13 +331,13 @@ function drums(arrangement, pattern) {
     const event = plan.events[reading.index];
     // Edge contrast and bends in the contour decide how hard the kit is played.
     const image = clamp(event.contrast * .8 + event.curvature + .25 * Math.min(1, Math.abs(event.slope)));
-    const arc = [.72, .86, .92, .95, 1, 1, 1, .97][bar];
+    const arc = [.72, .86, .92, .95, 1, 1, 1, .97][Math.floor(arcBar(bar, peak))];
     const force = arc * (.8 + .2 * image);
-    const fill = (bar === 3 || bar === 7) && slot >= 12;
+    const fill = (bar === peak - 1 || bar === 7) && slot >= 12;
     // A breath before the peak.
-    const pause = bar === 3 && slot >= 14;
+    const pause = bar === peak - 1 && slot >= 14;
     if (beat.drum) {
-      const extra = bar >= 4 && image > .4 && slot === 8;
+      const extra = bar >= peak && image > .4 && slot === 8;
       if (beat.drum[bar % 2].includes(slot) || extra) {
         place(kit.drum, time + late, .5 * force, 0, .55);
         mark(time, 'kick', force);
@@ -339,7 +346,11 @@ function drums(arrangement, pattern) {
       if (fill && slot % 2 === 0 && !pause) { place(kit.tom, time, (.16 + .04 * (slot - 12)) * force, slot % 4 ? .3 : -.3, .6); mark(time, 'snare', force * .5); }
       continue;
     }
-    const kicks = beat.kick[(bar + (take > 2 ? 1 : 0)) % 2];
+    // The machine keeps its four on the floor. A restless line adds pickups and sixteenths, a calm one leaves air.
+    const machine = id === 'pulse' && motion !== null;
+    const kicks = machine ? [0, 4, 8, 12, ...(bar % 2 ? motion > .66 ? [7, 14] : motion > .33 ? [14] : [] : motion > .66 ? [10] : [])]
+      : beat.kick[(bar + (take > 2 ? 1 : 0)) % 2];
+    const hat = !machine || motion > .5 ? beat.hat : motion > .25 ? [0, 4, 7, 8, 12, 15] : [4, 12];
     if ((kicks.includes(slot) || (id === 'dust' && slot === 7 && image > .62 && bar > 3)) && !pause) {
       const strength = force * (slot ? .88 : 1) * (beat.weight ?? 1);
       place(kit.kick, time, .62 * strength);
@@ -371,8 +382,8 @@ function drums(arrangement, pattern) {
       place(sound, time + late, (.14 + .055 * (slot - 12)) * force, (slot - 13.5) * .22, .4);
       mark(time, 'snare', .5);
     }
-    const busy = bar >= 4 && slot % 2 && rand() < .22 + .5 * image;
-    if ((beat.hat.includes(slot) || busy) && !pause) {
+    const busy = bar >= peak && slot % 2 && rand() < (.22 + .5 * image) * (machine ? 1.6 * motion : 1);
+    if ((hat.includes(slot) || busy) && !pause) {
       const accent = slot % 4 === 2 ? 1 : slot % 4 === 0 ? .72 : .48;
       place(kit.hats[Math.floor(rand() * 3)], time + late, .19 * accent * force * (.8 + .4 * rand()), slot % 4 === 2 ? .22 : -.16, .05);
       mark(time, 'hat', accent * force);
@@ -454,7 +465,11 @@ function breakbeat(arrangement, pattern) {
   const families = drift ? ['half', 'half', 'heavy', 'half'] : partners[id === 'pulse' ? 'pulse' : pattern];
   // The knob or profile sets the home break. The take chooses where the second half goes.
   const home = breaks[drift ? families[take - 1] : families[0]];
-  const away = breaks[drift ? 'heavy' : families[1 + (take - 1) % 3]];
+  const wild = arrangement.motion === null ? take - 1 : Math.min(2, Math.floor(arrangement.motion * 3)) + take - 1;
+  const away = breaks[drift ? 'heavy' : families[1 + wild % 3]];
+  const { peak } = arrangement;
+  // Without a measured character every density keeps its engine 3 value.
+  const stir = arrangement.motion === null ? 1 : .35 + 1.5 * arrangement.motion;
   const turned = pattern === 'reverse' && id === 'dust';
 
   function place(sound, time, level, pan = 0, wet = 0) {
@@ -481,11 +496,11 @@ function breakbeat(arrangement, pattern) {
   }
 
   for (let bar = 0; bar < bars; bar++) {
-    const family = bar < 4 ? home : away;
+    const family = bar < peak ? home : away;
+    const closing = bar === peak - 1 || bar === bars - 1;
     // Rotate the four bars with the take, but keep each half closing on its turnaround.
-    const row = bar % 4 === 3 ? 3 : (bar + take - 1) % 3;
-    const arc = [.74, .84, .9, .96, 1, 1, 1, 1][bar];
-    const closing = bar % 4 === 3;
+    const row = closing ? 3 : (bar + take - 1) % 3;
+    const arc = [.74, .84, .9, .96, 1, 1, 1, 1][Math.floor(arcBar(bar, peak))];
     for (let slot = 0; slot < 16; slot++) {
       const step = bar * 16 + slot;
       const time = step * sixteenth + (slot % 2 ? family.swing * sixteenth : 0);
@@ -493,17 +508,17 @@ function breakbeat(arrangement, pattern) {
       const image = clamp(event.contrast * .8 + event.curvature + .25 * Math.min(1, Math.abs(event.slope)));
       const force = arc * (.8 + .2 * image);
       const loose = (rand() - .5) * .007;
-      const silent = bar === 3 && slot >= 14;
+      const silent = bar === peak - 1 && slot >= 14;
       if (silent) continue;
 
       let stroke = strokes[family.kick[row][slot]] ?? 0;
       // A busy edge adds a pickup kick, away from the backbeat.
-      if (!stroke && slot % 2 && slot % 8 !== 4 && bar > 1 && rand() < .04 + .26 * image) stroke = .5;
+      if (!stroke && slot % 2 && slot % 8 !== 4 && bar > 1 && rand() < (.04 + .26 * image) * stir) stroke = .5;
       if (stroke && (!drift || bar > 1 || slot === 0)) kick(time, stroke * force);
 
       if (bar || slot >= 12) {
         const sign = family.snare[row][slot];
-        const level = strokes[sign] ?? 0;
+        const level = sign === 'g' && stir < .7 && slot % 2 ? 0 : strokes[sign] ?? 0;
         if (level && (!drift || bar > 1)) {
           const ghost = sign === 'g';
           if (turned && !ghost) {
@@ -530,13 +545,13 @@ function breakbeat(arrangement, pattern) {
       if (closing && drift && slot >= 12) { place(kit.tom, time, (.12 + .04 * (slot - 12)) * force, slot % 2 ? .35 : -.35, .7); mark(time, 'snare', .45); }
 
       // Hats lean on the off-beats, open before a kick and double up near the peak.
-      const lively = bar >= 4 ? .75 : bar >= 2 ? .5 : .3;
-      if (drift ? bar >= 4 && slot % 4 === 2 : slot % 2 === 0 || rand() < lively * (.35 + .6 * image)) {
+      const lively = (bar >= peak ? .75 : bar >= peak / 2 ? .5 : .3) * stir;
+      if (drift ? bar >= peak && slot % 4 === 2 : slot % 2 === 0 || rand() < lively * (.35 + .6 * image)) {
         const accent = slot % 4 === 2 ? 1 : slot % 4 === 0 ? .62 : .4;
         const opens = !drift && slot % 8 === 6 && (row % 2 === 1 || bar >= 6);
         place(opens ? kit.open : kit.hats[Math.floor(rand() * 3)], time + loose, (opens ? .24 : .31) * accent * force * (.75 + .5 * rand()), slot % 4 === 2 ? .24 : -.18, drift ? .4 : .05);
         mark(time, 'hat', accent * force);
-        if (!drift && bar >= 4 && slot % 8 === 7 && rand() < .5) {
+        if (!drift && bar >= peak && slot % 8 === 7 && rand() < .5) {
           place(kit.hats[1], time + sixteenth / 2, .08 * force, .3, .05);
         }
       }
@@ -558,14 +573,51 @@ function breakbeat(arrangement, pattern) {
 
 // ---- Arrangement
 
-export function arrangeCinema({ points, samples }, id, tuning, bank, take = 1) {
-  const form = forms[id];
+// Everything the character decides, or the fixed values of engines 2 to 4 when there is none.
+function treat(character, form, id) {
+  if (!character) return { form, peak: 4, motion: null, tone: 1, drama: null, melody: samples => samples, lift: 0, route: 0 };
+  const { motion, relief, height, light, warmth, peak } = character;
+  const spread = .5 + .6 * relief, lift = clamp(.7 * (height - .64), -.28, .28);
+  return {
+    form: { ...form, bpm: Math.round(between(tempos[id], motion)), verb: form.verb * (1.3 - .6 * motion),
+      pad: form.pad * (1.12 - .3 * motion), source: form.source * (.94 + .12 * light) },
+    peak, motion, drama: relief, lift, tone: 2 ** (1.7 * (light - .5) + .5 * (.5 - warmth)),
+    // A flat ridge stays a narrow melody. Only a tall shape uses the whole register.
+    melody: samples => samples.map(value => clamp(value * spread + lift, -1, 1)),
+    // Cool and warm pictures enter the harmony at different doors.
+    route: Math.min(3, Math.floor(warmth * 4))
+  };
+}
+
+// The melody note nearest to a place on the line, without rendering any sound.
+export function noteNear({ samples, points, character }, id, tuning, position) {
+  const { form, melody, lift } = treat(character, forms[id], id);
+  const { music } = keys[tuning];
+  if (form.mood) {
+    const phrase = bars * 240 / form.bpm;
+    const base = (phrase + 1.55) / 1.55;
+    const line = melody(samples);
+    const { points: landmarks } = instrumentPlan(line, form.mood, base, instruments);
+    const near = landmarks.reduce((best, point) => Math.abs(point.position - position) < Math.abs(best.position - position) ? point : best);
+    return instrumentEvents(line, form.mood, base, instruments, music).filter(event => event.instrument === form.lead)
+      .reduce((best, event) => Math.abs(event.time - near.time) < Math.abs(best.time - near.time) ? event : best).note;
+  }
+  const plan = scanPlan(points, false);
+  const target = hzToMidi(readingAt(plan, position).frequency) + 12 * lift;
+  const allowed = new Set(Object.values(chords[tuning]).flat());
+  return Array.from({ length: 60 }, (_, i) => i + 30).filter(note => allowed.has(note % 12))
+    .reduce((best, note) => Math.abs(note - target) < Math.abs(best - target) ? note : best);
+}
+
+export function arrangeCinema({ points, samples: line, origin = line, character }, id, tuning, bank, take = 1) {
+  const { form, peak, motion, tone, drama: scale, melody, lift, route } = treat(character, forms[id], id);
+  const samples = melody(line);
   const beat = 60 / form.bpm;
   const phrase = bars * 4 * beat;
   const { music } = keys[tuning];
-  const seed = signature(samples, take);
+  const seed = signature(origin, take);
   const rand = random(seed);
-  const harmonies = harmony(samples, tuning, take);
+  const harmonies = harmony(line, tuning, (take - 1 + route) % TAKES + 1);
   const section = phrase / 4;
   const chordAt = time => harmonies[Math.min(3, Math.floor(time / section + 1e-6))];
   const voices = [];
@@ -594,11 +646,11 @@ export function arrangeCinema({ points, samples }, id, tuning, bank, take = 1) {
 
   for (const [i, chord] of harmonies.entries()) {
     const start = i * section;
-    const rise = [.62, .8, 1.08, .92][i];
-    const bright = 1 + .35 * clamp(chord.height, -1, 1);
+    const rise = { 2: [.72, 1.08, .94, .78], 4: [.62, .8, 1.08, .92], 6: [.55, .68, .86, 1.1] }[peak][i];
+    const bright = (1 + .35 * clamp(chord.height, -1, 1)) * tone;
     const attack = i || id === 'pulse' ? .7 : 1.5;
     playPad(padLeft, padRight, chord.voicing, Math.max(0, start - (i ? .12 : 0)), section, .34 * rise * form.pad, 420 * bright, (1150 + 1500 * rise) * bright, attack, 2.4);
-    if (i === 2) playPad(padLeft, padRight, chord.voicing.slice(-2).map(note => note + 12), start, section, .17 * form.pad, 1200, 3800, 1.6, 2.6);
+    if (i === peak / 2) playPad(padLeft, padRight, chord.voicing.slice(-2).map(note => note + 12), start, section, .17 * form.pad, 1200, 3800, 1.6, 2.6);
     for (const note of chord.voicing) {
       voices.push({ instrument: 'pad', note, frequency: midiToHz(note), time: frameAt(start) / SAMPLE_RATE, length: section, level: .045,
         expression: { attack, release: 2.4, cutoff: .2 } });
@@ -606,7 +658,7 @@ export function arrangeCinema({ points, samples }, id, tuning, bank, take = 1) {
     // The bass waits for the second quarter, then follows the root.
     if (id === 'drift') playBass(bass, chord.root, start + .02, section - .15, .13 * rise);
     else if (i || take % 2 === 0) {
-      const pattern = id === 'pulse' ? [0, .75, 1.5, 2, 2.75, 3.5] : take === 3 ? [0, 2.5] : [0, 1.75, 2.5];
+      const pattern = id === 'pulse' ? motion === null || motion > .5 ? [0, .75, 1.5, 2, 2.75, 3.5] : motion > .25 ? [0, 1.5, 2, 3.5] : [0, 2] : motion !== null && motion < .25 ? [0] : motion > .66 ? [0, .75, 1.75, 2.5, 3.5] : take === 3 ? [0, 2.5] : [0, 1.75, 2.5];
       for (let bar = 0; bar < 2; bar++) {
         for (const [n, position] of pattern.entries()) {
           const next = pattern[n + 1] ?? 4;
@@ -623,8 +675,9 @@ export function arrangeCinema({ points, samples }, id, tuning, bank, take = 1) {
 
   // A sequenced line reads the contour height at its own time and snaps to the current chord.
   const patterns = [[0, 1, 2, 1], [0, 2, 1, 3], [2, 1, 0, 1], [0, 3, 2, 1]][take - 1];
-  const rate = id === 'pulse' ? .25 : .5;
-  const begin = id === 'pulse' ? 0 : phrase / 2;
+  const rate = id === 'pulse' ? .25 : motion > .6 ? .25 : .5;
+  const top = phrase * peak / bars;
+  const begin = id === 'pulse' ? 0 : top;
   const end = id === 'pulse' ? phrase : phrase * .94;
   if (id !== 'drift') {
     const count = Math.round((end - begin) / beat / rate);
@@ -634,15 +687,17 @@ export function arrangeCinema({ points, samples }, id, tuning, bank, take = 1) {
       const event = plan.events[reading.index];
       const chord = chordAt(time);
       const energy = clamp(event.contrast + .7 * event.curvature + .25 * Math.min(1, Math.abs(event.slope)));
-      const raw = (id === 'pulse' ? hzToMidi(reading.frequency) : 62) + [-12, 0, 5, 12][patterns[i % 4]];
+      const raw = (id === 'pulse' ? hzToMidi(reading.frequency) : 62) + Math.round(12 * lift) + [-12, 0, 5, 12][patterns[i % 4]];
       const note = [-1, 0, 1].flatMap(shift => chord.tones.map(tone => tone + 12 * (Math.floor(raw / 12) + shift)))
         .reduce((best, value) => Math.abs(value - raw) < Math.abs(best - raw) ? value : best);
       if (id === 'pulse' && i % 8 === 7 && rand() > .35 + energy) continue;
+      // A calm line breathes: its sequence drops the weak sixteenths until the picture gets busy.
+      if (id === 'pulse' && motion !== null && i % 2 && rand() > .12 + 1.25 * motion + .4 * energy) continue;
       const progress = time / phrase;
-      const lift = id === 'pulse' ? .55 + .45 * Math.sin(Math.PI * Math.min(1, progress * 1.15)) : smooth((time - begin) / (phrase * .2)) * smooth((end - time) / (phrase * .12));
-      const level = (id === 'pulse' ? .5 : .24) * (i % 4 ? .74 : 1) * (.7 + .3 * energy) * lift;
+      const swell = id === 'pulse' ? .55 + .45 * Math.sin(Math.PI * Math.min(1, peak === 4 ? progress * 1.15 : arcBar(progress * bars, peak) / bars * 1.15)) : smooth((time - begin) / (phrase * .2)) * smooth((end - time) / (phrase * .12));
+      const level = (id === 'pulse' ? .5 : .24) * (i % 4 ? .74 : 1) * (.7 + .3 * energy) * swell;
       const length = rate * beat * (.55 + .4 * energy);
-      pluck(left, right, note, time, length, level, 900 + 4200 * lift * (.45 + .55 * energy), i % 2 ? .5 : -.5);
+      pluck(left, right, note, time, length, level, (900 + 4200 * swell * (.45 + .55 * energy)) * tone, i % 2 ? .5 : -.5);
       if (id === 'pulse') {
         voices.push({ instrument: 'synth', note, frequency: midiToHz(note), time: frameAt(time) / SAMPLE_RATE, length, level,
           expression: { attack: .009, release: .16, cutoff: .3 } });
@@ -659,8 +714,8 @@ export function arrangeCinema({ points, samples }, id, tuning, bank, take = 1) {
 
   // The peak at half time: a rising breath, one impact and a low brass swell. Contrast sets its weight.
   const mean = points.reduce((sum, point) => sum + point.contrast, 0) / points.length;
-  const drama = .6 + .4 * clamp(mean * 2);
-  const middle = phrase / 2;
+  const drama = (.6 + .4 * clamp(mean * 2)) * (scale === null ? 1 : .55 + .75 * scale);
+  const middle = top;
   const kit = drumKit(random(8917));
   const effects = new Float32Array(frames);
   const add = (sound, time, level) => {
@@ -696,7 +751,7 @@ export function arrangeCinema({ points, samples }, id, tuning, bank, take = 1) {
   const airLeft = new Float32Array(frames), airRight = new Float32Array(frames);
   addHalf(airLeft, padLeft, 1); addHalf(airRight, padRight, 1);
   addHalf(airLeft, wetLeft, form.verb); addHalf(airRight, wetRight, form.verb);
-  return { id, take, seed, form, plan, frames, source, left, right, bass, airLeft, airRight, effects, kit };
+  return { id, take, seed, form, peak, motion, plan, frames, source, left, right, bass, airLeft, airRight, effects, kit };
 }
 
 // ---- Mix. Changing the beat reuses the arrangement.
@@ -711,7 +766,8 @@ export function renderCinema(arrangement, beat = true, pattern = 'punch', versio
   const lowCut = 1 - Math.exp(-tau * 27 / SAMPLE_RATE);
   const follow = 1 - Math.exp(-1 / (.012 * SAMPLE_RATE)), recover = 1 - Math.exp(-1 / (.19 * SAMPLE_RATE));
   const barLength = 240 / form.bpm;
-  const arc = [.6, .7, .78, .84, 1.12, 1.1, 1.06, .94, .82];
+  const steps = [.6, .7, .78, .84, 1.12, 1.1, 1.06, .94, .82];
+  const arc = steps.map((_, bar) => bar === bars ? steps[bars] : steps[Math.floor(arcBar(bar, arrangement.peak))]);
   // From engine 3 the deep kick no longer steers the compressor or the loudness match.
   const deaf = engine >= 3 ? 1 - Math.exp(-tau * 105 / SAMPLE_RATE) : 0;
   let subLeft = 0, subRight = 0, power = 0, deepLeft = 0, deepRight = 0;

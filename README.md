@@ -129,3 +129,9 @@ All 35 checks pass. The new tests cover reproducible output, notes in key, the r
 Playback declares a media audio session so the iPhone speaker also plays with the silent switch on. Older iOS versions use a silent media element. Both paths were simulated in Chromium and need confirmation on a physical iPhone.
 
 Engine 3 beats and the blended colour prints passed all 35 tests. Engine 2 renders matched their earlier PCM hashes. Listening on devices is still open.
+
+### Listen engine 5 and contour handles verification
+
+Twenty test photographs were arranged with engine 4 and engine 5. The mean correlation of their loudness curves fell from .96 to .59 in Dust, .99 to .70 in Pulse and .93 to .51 in Drift. The single tempo per profile became 15, 18 and 14 tempos. The highest sample peak was .948 and RMS stayed between −18.7 and −15.8 dB (A minor, all profiles). 48 of 48 comparison renders of engines 2 to 4 matched the previous code bit for bit. These numbers measure difference, not musical quality.
+
+Dragging, saving, reopening, resetting by double tap, sideways scrubbing and dragging during playback were checked in headless Chromium with a mouse and with emulated touch. Physical phones, Safari and Firefox still need review.
