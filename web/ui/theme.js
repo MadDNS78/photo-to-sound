@@ -4,21 +4,21 @@ import NativeSelect from '@mui/material/NativeSelect';
 import { createTheme, styled } from '@mui/material/styles';
 
 const colors = {
-  canvas: '#141815', sheet: '#232823', recess: '#101410', metal: '#62685c',
-  ink: '#e5e3d5', muted: '#bcc1b3', signal: '#c65379', live: '#e77c9f'
+  canvas: '#141110', sheet: '#241d1a', recess: '#100d0c', metal: '#6b5d54',
+  ink: '#f1e9e0', muted: '#c8bcb0', signal: '#f4573f', live: '#f4573f'
 };
 
 export const variables = {
   ...Object.fromEntries(Object.entries(colors).map(([name,value]) => ['--' + name, value])),
   '--dim': '#a3aa9b', '--line': '#b3bfa745', '--control-line': '#8d9483aa',
-  '--glass': '#202620dc', '--glass-hover': '#373e36ea', '--track': '#b3bfa759',
+  '--glass': '#221b18dc', '--glass-hover': '#3a2e29ea', '--track': '#b3bfa759',
   '--radius': '12px', '--pill': '5px', '--blur': 'blur(10px) saturate(.8)',
   '--font': 'Inter, Arial, sans-serif', '--micro': '.72rem', '--tracking': '.095em',
   '--control-size': '44px', '--control-font': '.8125rem', '--control-icon': '18px',
   '--control-check': '16px', '--control-thumb': '11px',
   '--cut': 'polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px))',
   '--engraved': 'inset 0 1px #fffad419, inset 0 -2px 3px #0005, 0 2px 4px #090e0a4d',
-  '--lit-face': 'radial-gradient(ellipse at 42% 0, #ed86a32d, transparent 90%), #38252bcc'
+  '--lit-face': 'radial-gradient(ellipse at 42% 0, #ed94862d, transparent 90%), #38252bcc'
 };
 
 const glass = {

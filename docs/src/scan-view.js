@@ -3,6 +3,26 @@ import { opticalProfile, responseAt } from './film.js';
 import { ROOTS } from './music.js';
 
 const rawPrint = opticalProfile('raw', { contrast: 1, grain: 0, bloom: 0 });
+// A 24 × 24 luminance map picks light or graphite ink where a mark sits directly on the print.
+const tones = new WeakMap();
+function inkFor(photo, x0, y0, x1, y1) {
+  if (!tones.has(photo)) {
+    const map = document.createElement('canvas');
+    map.width = map.height = 24;
+    const ctx = map.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(photo, 0, 0, 24, 24);
+    const { data } = ctx.getImageData(0, 0, 24, 24);
+    tones.set(photo, Array.from({ length: 576 }, (_, i) =>
+      (.2126 * data[i * 4] + .7152 * data[i * 4 + 1] + .0722 * data[i * 4 + 2]) / 255));
+  }
+  const cell = value => clamp(Math.floor(value * 24), 0, 23);
+  let sum = 0, count = 0;
+  for (let y = cell(y0); y <= cell(y1); y++) {
+    for (let x = cell(x0); x <= cell(x1); x++, count++) sum += tones.get(photo)[y * 24 + x];
+  }
+  return sum / count > .8 ? { ink: '#222222', edge: '#f3eee7' } : { ink: '#f3eee7', edge: '#171717' };
+}
+
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 // Each line describes a percentile of the rendered stereo signal in consecutive time windows.
@@ -38,7 +58,7 @@ export function drawEnvelope(group, channels) {
 }
 
 // A compact projection of the real note lengths, pitches and percussion onsets.
-function drawEvents(ctx, sound, time, width, bottom, reduced) {
+function drawEvents(ctx, sound, time, width, bottom, reduced, { ink, edge }) {
   const { plan, hits, visual } = sound;
   if (!plan.voices) return;
   const x = t => width * t / sound.playback.duration;
@@ -46,7 +66,7 @@ function drawEvents(ctx, sound, time, width, bottom, reduced) {
   const depth = clamp(bottom * .097, 18, 75);
   const lane = hits.length ? 24 : 0;
   ctx.save();
-  ctx.shadowColor = '#101211';
+  ctx.shadowColor = edge;
   ctx.shadowBlur = 3;
   for (const note of plan.voices) {
     const age = time - note.time;
@@ -55,18 +75,26 @@ function drawEvents(ctx, sound, time, width, bottom, reduced) {
     const y = bottom - lane - 5 - depth * (note.note - low) / Math.max(1, high - low);
     const level = Math.min(1, note.level * 5);
     ctx.globalAlpha = active ? .96 : .35 + level * .5;
-    ctx.fillStyle = active ? visual.signal : '#eee9d0';
+    ctx.fillStyle = active ? visual.signal : ink;
     if (!reduced && visual.pulse && tail >= 0 && tail < note.expression.release) {
       ctx.globalAlpha = .38 + .48 * (1 - tail / note.expression.release) ** 2;
       ctx.fillStyle = visual.signal;
     }
-    ctx.fillRect(x(note.time), y, Math.max(1.25, x(note.length) - 1), .8 + 1.15 * level);
+    const start = x(note.time), length = Math.max(1.25, x(note.length) - 1);
+    ctx.fillRect(start, y, length, .8 + 1.15 * level);
+    if (active && time > 0 && note.instrument !== 'pad') {
+      // A sounding note smears sideways like phosphor behind glass.
+      const smear = ctx.createLinearGradient(start - 26, 0, start + length + 26, 0);
+      for (const [stop, alpha] of [[0, '00'], [.2, '70'], [.8, '70'], [1, '00']]) smear.addColorStop(stop, visual.signal + alpha);
+      ctx.fillStyle = smear;
+      ctx.fillRect(start - 26, y - 3, length + 52, 7);
+    }
   }
   for (const hit of hits) {
     const age = hit.reverse ? hit.time - time : time - hit.time;
     const h = hit.kick ? 16 : hit.snare ? 10 : 5;
     ctx.globalAlpha = .52 + .42 * hit.strength;
-    ctx.fillStyle = age >= 0 && age < .09 ? visual.signal : '#e5e0c3';
+    ctx.fillStyle = age >= 0 && age < .09 ? visual.signal : ink;
     ctx.fillRect(x(hit.time), bottom - h, hit.kick ? 2.4 : 1.35, h);
   }
   ctx.fillStyle = visual.signal;
@@ -112,17 +140,7 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
   const x = left + (active?.x ?? .5) * w;
   const y = top + (active?.y ?? .5) * h;
   const fx = active ? responseAt(sound, active.time, reduced) : {};
-  film(ctx, photo, { width, height, left, top, w, h, x, y, flatten: frame.output }, style, fx);
-  const shade = ctx.createLinearGradient(0, 0, 0, height);
-  shade.addColorStop(0, '#0b100ff2');
-  shade.addColorStop(.10, '#0f1712d4');
-  shade.addColorStop(.21, '#141d18a8');
-  shade.addColorStop(.33, '#131a1524');
-  shade.addColorStop(.48, '#0d0f0b06');
-  shade.addColorStop(.68, '#0b100d5b');
-  shade.addColorStop(1, '#080c0ae4');
-  ctx.fillStyle = shade;
-  ctx.fillRect(0, 0, width, height);
+  film(ctx, photo, { width, height, left, top, w, h, x, y, flatten: frame.output, time: active?.time, headingBottom, panelTop }, style, fx);
   if (!active || frame.overlay === false) return { left, top, w, h };
 
   const px = point => left + point.x * w;
@@ -138,36 +156,16 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
     ctx.lineWidth = weight;
     ctx.stroke();
   }
-  function dot(cx, cy, radius, color) {
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  function square(cx, cy, size, color) {
     ctx.fillStyle = color;
-    ctx.fill();
+    ctx.fillRect(cx - size / 2, cy - size / 2, size, size);
   }
   const compact = width < 600;
   const bottom = panelTop - (compact ? 17 : 30);
-  const ring = compact ? 17 : clamp(width * .027, 20, 32);
-  const halo = (style.glow + fx.pulse * (style.pulse ?? 0)) * scale;
-  const faded = style.grain === 0;
-  drawEvents(ctx, sound, active.time, width, bottom, reduced);
-  if (!faded && !compact && height > 610) {
-    // Registration corners and ruler marks reference the exposed frame and original photo rows.
-    const inset = clamp(width * .022, 19, 40);
-    const start = clamp(height * .085, 68, 96);
-    const leg = clamp(width * .022, 16, 29);
-    for (const [edge, direction] of [[inset, 1], [width - inset, -1]]) {
-      line(edge, start, edge + leg * direction, start, '#e1cfa184', 1);
-      line(edge, start, edge, start + leg, '#e1cfa184', 1);
-    }
-    const step = h / photo.height * 16;
-    const startRow = Math.max(0, Math.ceil((start + leg + 16 - top) / step));
-    const endRow = Math.min(photo.height / 16, Math.floor((headingBottom + 60 - top) / step));
-    for (let row = startRow; row < endRow; row++) {
-      const cy = top + row * step;
-      line(inset - (row % 4 ? 3 : 7), cy, inset, cy, '#ece4c781', .8);
-    }
-  }
-
+  const point = compact ? 7 : 8;
+  const halo = (7 + 3 * (fx.pulse ?? 0)) * scale;
+  const inkAt = (x0, y0, x1, y1) => inkFor(photo, (x0 - left) / w, (y0 - top) / h, (x1 - left) / w, (y1 - top) / h);
+  drawEvents(ctx, sound, active.time, width, bottom, reduced, inkAt(0, bottom - 90, width, bottom));
   // The ink is registered to the measured columns, including the fractional leading edge.
   const path = new Path2D();
   const played = new Path2D();
@@ -179,15 +177,15 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
     if (i <= active.index) played.lineTo(ex, ey);
   }
   played.lineTo(x, y);
-  ctx.strokeStyle = '#181313b0';
-  ctx.lineWidth = faded ? 2.3 : 3.6;
+  ctx.strokeStyle = '#17171780';
+  ctx.lineWidth = 2.8;
   ctx.stroke(path);
-  ctx.strokeStyle = faded ? '#edece5d6' : '#cd6989e8';
-  ctx.lineWidth = faded ? 1 : 2.2;
+  ctx.strokeStyle = '#f3eee7d9';
+  ctx.lineWidth = 1;
   ctx.stroke(path);
   if (fraction > 0) {
     ctx.strokeStyle = accent;
-    ctx.lineWidth = faded ? 1.2 : 2.15;
+    ctx.lineWidth = 1.5;
     ctx.stroke(played);
   }
 
@@ -196,9 +194,9 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
   tail.addColorStop(.87, accent);
   tail.addColorStop(1, accent + '00');
   ctx.shadowColor = accent;
-  ctx.shadowBlur = halo * .7;
+  ctx.shadowBlur = halo;
   ctx.strokeStyle = tail;
-  ctx.lineWidth = 1.85 + fx.pulse * .8;
+  ctx.lineWidth = 1.5;
   ctx.stroke(path);
   ctx.shadowBlur = 0;
   let lastX = -Infinity;
@@ -206,9 +204,10 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
     const cx = px(event), cy = py(event);
     if (cx < 0 || cx > width || cx - lastX < (compact ? 18 : 28) || Math.abs(cx - x) < 9) continue;
     const triggered = active.time >= event.time && active.time - event.time < .14;
-    const r = (faded ? 1.6 : compact ? 2.2 : 3.2) + (triggered ? 1 : 0);
-    dot(cx, cy, r + 1.25, '#251c1ade');
-    dot(cx, cy, r, triggered ? accent : faded ? '#fff' : '#dfbec0');
+    const size = compact ? 5 : 6;
+    square(cx, cy, size + 2, '#171717a6');
+    square(cx, cy, size, triggered ? accent : '#f3eee7');
+    if (!triggered) square(cx, cy, size - 2.5, '#2b2826');
     lastX = cx;
   }
 
@@ -219,31 +218,19 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
   stem.addColorStop(clamp(y / panelTop, .05, .95), accent + 'e8');
   stem.addColorStop(1, accent + '29');
   ctx.shadowColor = accent;
-  ctx.shadowBlur = halo * .7;
-  line(x, 0, x, panelTop, stem, 1.08);
-  ctx.beginPath();
-  ctx.arc(x, y, ring, 0, Math.PI * 2);
-  ctx.fillStyle = '#872f4c38';
-  ctx.fill();
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = 1.45;
-  ctx.stroke();
-  const cross = ring * .54;
-  line(x - cross, y, x + cross, y, accent, 1.1);
-  line(x, y - cross, x, y + cross, accent, 1.1);
-  dot(x, y, 3.8, accent);
+  ctx.shadowBlur = halo * .6;
+  line(x, 0, x, panelTop, stem, 1);
+  square(x, y, point, accent);
   ctx.shadowBlur = 0;
-  dot(x, y, 1.7, '#fff0d4');
+  square(x, y, 3, '#fff4ea');
 
   const note = active.lead ? ROOTS[active.lead.note % 12].split(' / ')[0] +
     (Math.floor(active.lead.note / 12) - 1) : '';
   const label = active.frequency ? active.frequency.toFixed(1) + ' Hz' : '';
-  const sample = 'POINT ' + String(active.index + 1).padStart(3, '0');
-  const detail = note ? note + '  /  ' + sample : sample;
-  ctx.font = '510 ' + (compact ? 13 : 16) + 'px Inter, sans-serif';
+  ctx.font = '500 ' + (compact ? 13 : 16) + 'px ui-monospace, monospace';
   ctx.textBaseline = 'middle';
   const measure = Math.max(ctx.measureText(label).width, compact ? 86 : 100);
-  const dx = ring + (compact ? 12 : 16);
+  const dx = compact ? 22 : 30;
   const lx = clamp(x + dx + measure < width - 12 ? x + dx : x - dx - measure, 8, width - measure - 10);
   // Place the annotation outside the local ridge, even on a steep descent.
   let highest = y, lowest = y;
@@ -257,21 +244,22 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
   const above = Math.min(y - (compact ? 43 : 49), highest - (label ? 41 : 23));
   const below = Math.max(y + 38, lowest + 22);
   const ly = clamp(above < ceiling + 15 && below < bottom - 19 ? below : above, 26, bottom - 30);
-  const backing = ctx.createRadialGradient(lx + measure / 2, ly + 8, 3, lx + measure / 2, ly + 8, measure * .88);
-  backing.addColorStop(0, '#101211a8');
-  backing.addColorStop(1, '#10121100');
-  ctx.fillStyle = backing;
-  ctx.fillRect(lx - measure / 2, ly - measure, 2 * measure, 2 * measure);
-  ctx.shadowColor = '#090b09';
-  ctx.shadowBlur = 4;
+  // Inside the burned-in title area light ink always reads.
+  const { ink, edge } = !frame.output && ly < headingBottom + height * .06 ? { ink: '#f3eee7', edge: '#171717' }
+    : inkAt(lx, ly - 10, lx + measure, ly + 30);
+  ctx.shadowColor = edge;
+  ctx.shadowBlur = 3;
   if (label) {
-    ctx.fillStyle = '#fff4d8';
+    ctx.fillStyle = ink;
     ctx.fillText(label, lx, ly);
-    line(lx, ly + 12, lx + ctx.measureText(label).width, ly + 12, '#ffc1b696', .8);
+    const end = lx + ctx.measureText(label).width;
+    line(lx, ly + 12, end, ly + 12, ink + '99', .8);
+    // A short leader ties the reading to the measured point.
+    if (ly < y) line(lx > x ? lx : end, ly + 12, x + (lx > x ? point : -point), y - point, ink + '99', .8);
   }
   ctx.font = '500 ' + (compact ? 10 : 11) + 'px ui-monospace, monospace';
-  ctx.fillStyle = '#fff2d6';
-  ctx.fillText(detail, lx, ly + (label ? 24 : 3));
+  ctx.fillStyle = ink;
+  if (note) ctx.fillText(note, lx, ly + 24);
   ctx.shadowBlur = 0;
   return { left, top, w, h, active };
 }

@@ -89,13 +89,13 @@ export function drawTracePlayback(ctx, points, position, radius) {
   ctx.lineTo(headX, headY);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = '#ff408c';
+  ctx.strokeStyle = '#f4573f';
   ctx.lineWidth = radius * 0.95;
-  ctx.shadowColor = '#ff408c';
+  ctx.shadowColor = '#f4573f';
   ctx.shadowBlur = radius * 2.5;
   ctx.stroke();
   ctx.beginPath();
-  ctx.fillStyle = '#ff408c';
+  ctx.fillStyle = '#f4573f';
   ctx.arc(headX, headY, radius, 0, Math.PI * 2);
   ctx.fill();
   ctx.shadowBlur = 0;

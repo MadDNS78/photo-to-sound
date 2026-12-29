@@ -1,0 +1,565 @@
+import { SAMPLE_RATE } from './engine.js';
+import { instrumentEvents, instrumentPlan, renderInstruments } from './instruments.js';
+import { CAPTURE_MUSIC, hzToMidi, midiToHz } from './music.js';
+import { dMinor7 } from './dust.js';
+import { readingAt, scanPlan } from './scan.js';
+
+// Listen engine 2. Eight bars with an arc: opening, build, peak and release.
+// Every decision comes from the measured contour and the chosen take, so a render is reproducible.
+export const TAKES = 4;
+const forms = {
+  dust: { bpm: 80, mood: 'Warmth', lead: 'piano', source: 2.1, pad: .62, bass: .5, verb: .85 },
+  pulse: { bpm: 96, lead: 'synth', source: 1, pad: .6, bass: .5, verb: .8 },
+  drift: { bpm: 72, mood: 'Drift', lead: 'clarinet', source: 1.7, pad: .62, bass: .46, verb: 1 }
+};
+const bars = 8;
+const tail = 5.2;
+const instruments = 17;
+const tau = 2 * Math.PI;
+const clamp = (value, low = 0, high = 1) => Math.max(low, Math.min(high, value));
+const frameAt = time => Math.round(time * SAMPLE_RATE);
+const smooth = value => { const x = clamp(value); return x * x * (3 - 2 * x); };
+
+function random(seed) {
+  let state = seed >>> 0 || 1;
+  return () => {
+    state ^= state << 13; state >>>= 0;
+    state ^= state >>> 17;
+    state ^= state << 5; state >>>= 0;
+    return state / 4294967296;
+  };
+}
+
+function signature(samples, take) {
+  let hash = 2166136261;
+  for (const value of samples) hash = Math.imul(hash ^ Math.round((value + 1) * 512), 16777619);
+  return (hash ^ Math.imul(take, 0x9e3779b1)) >>> 0;
+}
+
+// Root first. Pitch classes stay inside the selected key.
+const chords = {
+  minor: {
+    Am: [9, 0, 4, 11], F: [5, 9, 0, 4], C: [0, 4, 7, 2], G: [7, 11, 2, 4], Dm: [2, 5, 9, 0], Em: [4, 7, 11, 2]
+  },
+  dm7: { D: [2, 5, 9, 0], F: [5, 9, 0, 2], A: [9, 0, 2, 5], C: [0, 5, 9, 2] }
+};
+// Each quarter of the picture picks the left chord when its contour lies low and the right one when it lies high.
+const progressions = {
+  minor: [
+    [['Am', 'Am'], ['F', 'C'], ['Dm', 'C'], ['Em', 'G']],
+    [['Am', 'Am'], ['Dm', 'G'], ['F', 'C'], ['G', 'Em']],
+    [['F', 'F'], ['Em', 'G'], ['Am', 'C'], ['Dm', 'G']],
+    [['Dm', 'Dm'], ['Am', 'C'], ['F', 'F'], ['G', 'Em']]
+  ],
+  dm7: [
+    [['D', 'D'], ['F', 'A'], ['A', 'C'], ['C', 'F']],
+    [['D', 'D'], ['C', 'F'], ['F', 'A'], ['A', 'C']],
+    [['F', 'F'], ['C', 'A'], ['D', 'D'], ['A', 'C']],
+    [['A', 'A'], ['D', 'F'], ['C', 'C'], ['F', 'A']]
+  ]
+};
+
+function harmony(samples, tuning, take) {
+  const size = samples.length / 4;
+  const heights = Array.from({ length: 4 }, (_, i) => {
+    const part = samples.slice(Math.floor(i * size), Math.floor((i + 1) * size));
+    return part.reduce((sum, value) => sum + value, 0) / part.length;
+  });
+  const middle = heights.reduce((sum, value) => sum + value, 0) / 4;
+  return progressions[tuning][take - 1].map((pair, i) => {
+    const name = pair[heights[i] > middle ? 1 : 0];
+    const tones = chords[tuning][name];
+    const center = 57 + 5 * clamp(heights[i], -1, 1);
+    const near = (tone, target) => tone + 12 * Math.round((target - tone) / 12);
+    // Open voicing: lift any note that would crowd its lower neighbour.
+    const voicing = [];
+    for (const note of tones.map((tone, j) => near(tone, center + (j - 1.5) * 4.6)).sort((a, b) => a - b)) {
+      let open = note;
+      while (voicing.some(other => Math.abs(other - open) < 3)) open += 12;
+      voicing.push(open);
+    }
+    voicing.sort((a, b) => a - b);
+    return { name, tones, voicing, root: 33 + (tones[0] + 3) % 12, height: heights[i] };
+  });
+}
+
+// ---- Synthesis. Pads and hall run at half rate: both are filtered well below its limit.
+
+function saw(phase, step) {
+  let value = 2 * phase - 1;
+  if (phase < step) { const x = phase / step; value -= x + x - x * x - 1; }
+  else if (phase > 1 - step) { const x = (phase - 1) / step; value -= x * x + x + x + 1; }
+  return value;
+}
+
+const half = SAMPLE_RATE / 2;
+
+// Three drifting oscillators per note, spread over the stereo field, through a slowly opening filter.
+function playPad(left, right, notes, start, length, level, open, close, attack, release) {
+  const first = Math.round(start * half);
+  const frames = Math.min(left.length - first, Math.round((length + release) * half));
+  const voices = notes.flatMap((note, i) => [-.0052, .0007, .0047].map((detune, j) => ({
+    phase: (i * .37 + j * .29) % 1, step: midiToHz(note) * (1 + detune) / half,
+    left: [.86, .6, .3][(i + j) % 3], right: [.3, .6, .86][(i + j) % 3]
+  })));
+  const gain = level / Math.sqrt(voices.length);
+  let l1 = 0, l2 = 0, r1 = 0, r2 = 0;
+  for (let i = 0; i < frames; i++) {
+    const age = i / half;
+    let l = 0, r = 0;
+    for (const voice of voices) {
+      voice.phase += voice.step;
+      if (voice.phase >= 1) voice.phase--;
+      const value = saw(voice.phase, voice.step);
+      l += value * voice.left;
+      r += value * voice.right;
+    }
+    const sweep = smooth(age / (length * .8));
+    const cutoff = (open + (close - open) * sweep) * (1 + .13 * Math.sin(age * 1.7 + start));
+    const k = 1 - Math.exp(-tau * cutoff / half);
+    l1 += k * (l - l1); l2 += k * (l1 - l2);
+    r1 += k * (r - r1); r2 += k * (r1 - r2);
+    const envelope = smooth(age / attack) * smooth((length + release - age) / release);
+    left[first + i] += l2 * envelope * gain;
+    right[first + i] += r2 * envelope * gain;
+  }
+}
+
+function pluck(left, right, note, time, length, level, cutoff, pan) {
+  const start = frameAt(time);
+  const release = .16;
+  const frames = Math.min(left.length - start, frameAt(length + release));
+  const step = midiToHz(note) / SAMPLE_RATE;
+  let a = 0, b = .4, low = 0, tone = 0;
+  for (let i = 0; i < frames; i++) {
+    const age = i / SAMPLE_RATE;
+    a += step * 1.0022; if (a >= 1) a--;
+    b += step * .9979; if (b >= 1) b--;
+    const k = 1 - Math.exp(-tau * cutoff * (.28 + .95 * Math.exp(-9 * age)) / SAMPLE_RATE);
+    low += k * (.5 * (saw(a, step) + saw(b, step)) - low);
+    tone += k * (low - tone);
+    const value = tone * level * Math.min(1, age / .004) * (.3 + .7 * Math.exp(-4.5 * age)) * smooth((length + release - age) / release);
+    left[start + i] += value * (1 - .55 * Math.max(0, pan));
+    right[start + i] += value * (1 + .55 * Math.min(0, pan));
+  }
+}
+
+// The second and third partials keep the line readable on a phone speaker.
+function playBass(output, note, time, length, level) {
+  const start = frameAt(time);
+  const frames = Math.min(output.length - start, frameAt(length + .12));
+  const step = tau * midiToHz(note) / SAMPLE_RATE;
+  for (let i = 0; i < frames; i++) {
+    const age = i / SAMPLE_RATE;
+    const wave = Math.sin(i * step) + (.3 + .25 * Math.exp(-5 * age)) * Math.sin(2 * i * step) + .13 * Math.sin(3 * i * step);
+    output[start + i] += level * Math.tanh(1.15 * wave) * Math.min(1, age / .012) * smooth((length + .12 - age) / .12);
+  }
+}
+
+// Eight diffused lines with damped feedback. Left and right read different line signs.
+function hall(left, right, seconds, cutoff) {
+  const times = [.0371, .0433, .0497, .0571, .0643, .0719, .0797, .0887];
+  const lines = times.map(time => {
+    const size = Math.round(time * 1.35 * half);
+    return { data: new Float32Array(size), at: 0, damp: 0, gain: 10 ** (-3 * size / half / seconds) };
+  });
+  const diffusers = [[.0047, .7], [.0089, .66], [.0131, .6]].map(([time, gain]) =>
+    ({ l: new Float32Array(Math.round(time * half)), r: new Float32Array(Math.round(time * 1.09 * half)), i: 0, j: 0, gain }));
+  const wetLeft = new Float32Array(left.length), wetRight = new Float32Array(left.length);
+  const damping = 1 - Math.exp(-tau * cutoff / half);
+  const lowCut = 1 - Math.exp(-tau * 240 / half);
+  const delay = Math.round(.034 * half);
+  const out = new Float64Array(8);
+  let bassLeft = 0, bassRight = 0;
+  for (let i = 0; i < left.length; i++) {
+    let l = left[i - delay] ?? 0, r = right[i - delay] ?? 0;
+    bassLeft += lowCut * (l - bassLeft); l -= bassLeft;
+    bassRight += lowCut * (r - bassRight); r -= bassRight;
+    for (const stage of diffusers) {
+      const heldLeft = stage.l[stage.i], heldRight = stage.r[stage.j];
+      const inLeft = l + stage.gain * heldLeft, inRight = r + stage.gain * heldRight;
+      stage.l[stage.i] = inLeft; stage.r[stage.j] = inRight;
+      l = heldLeft - stage.gain * inLeft; r = heldRight - stage.gain * inRight;
+      if (++stage.i === stage.l.length) stage.i = 0;
+      if (++stage.j === stage.r.length) stage.j = 0;
+    }
+    let sum = 0;
+    for (let n = 0; n < 8; n++) {
+      const line = lines[n];
+      line.damp += damping * (line.data[line.at] - line.damp);
+      out[n] = line.damp * line.gain;
+      sum += out[n];
+    }
+    for (let n = 0; n < 8; n++) {
+      const line = lines[n];
+      line.data[line.at] = (n % 2 ? r : l) + out[n] - sum * .25;
+      if (++line.at === line.data.length) line.at = 0;
+    }
+    wetLeft[i] = .5 * (out[0] - out[3] + out[4] - out[7] + .5 * (out[1] + out[6]));
+    wetRight[i] = .5 * (out[1] - out[2] + out[5] - out[6] + .5 * (out[0] + out[7]));
+  }
+  return [wetLeft, wetRight];
+}
+
+const reduce = input => Float32Array.from({ length: Math.ceil(input.length / 2) }, (_, i) =>
+  .25 * (input[2 * i - 1] ?? 0) + .5 * input[2 * i] + .25 * (input[2 * i + 1] ?? 0));
+
+function addHalf(output, input, gain) {
+  for (let i = 0; i < output.length; i++) {
+    const at = i >> 1;
+    output[i] += gain * (i % 2 ? .5 * (input[at] + (input[at + 1] ?? 0)) : input[at]);
+  }
+}
+
+// ---- Drums, rendered once and placed with a velocity.
+
+function hit(seconds, voice) {
+  const frames = frameAt(seconds);
+  const output = new Float32Array(frames);
+  for (let i = 0; i < frames; i++) {
+    const age = i / SAMPLE_RATE;
+    output[i] = voice(age) * Math.min(1, age / .0012) * Math.min(1, (frames - 1 - i) / (.012 * SAMPLE_RATE));
+  }
+  return output;
+}
+
+function drumKit(rand) {
+  const noise = () => 2 * rand() - 1;
+  function coloured(low, high) {
+    let a = 0, b = 0;
+    const ka = 1 - Math.exp(-tau * high / SAMPLE_RATE), kb = 1 - Math.exp(-tau * low / SAMPLE_RATE);
+    return () => { a += ka * (noise() - a); b += kb * (a - b); return a - b; };
+  }
+  const sweep = (age, end, drop, rate) => tau * (end * age + drop / rate * (1 - Math.exp(-rate * age)));
+  const click = coloured(1200, 6000);
+  const kick = hit(.62, age => Math.tanh(1.9 * Math.sin(sweep(age, 50, 150, 34)) * Math.exp(-5.6 * age)) * .82
+    + .5 * click() * Math.exp(-190 * age));
+  const rattle = coloured(900, 7800), body = coloured(180, 1500);
+  const snare = hit(.42, age => .5 * Math.sin(sweep(age, 176, 70, 60)) * Math.exp(-19 * age)
+    + 1.05 * rattle() * Math.exp(-13 * age) + .8 * body() * Math.exp(-21 * age));
+  const second = coloured(1100, 6800);
+  const clap = hit(.38, age => 1.5 * second() * (Math.exp(-15 * Math.max(0, age - .026)) * (age > .026 ? 1 : 0)
+    + .7 * Math.exp(-150 * (age % .013)) * (age < .026 ? 1 : 0)));
+  const hats = [0, 1, 2].map(i => {
+    const air = coloured(6200 + 500 * i, 15000);
+    return hit(.09, age => .95 * air() * Math.exp(-(62 - 7 * i) * age));
+  });
+  const wide = coloured(5600, 14000);
+  const open = hit(.34, age => .8 * wide() * Math.exp(-10 * age));
+  const rim = hit(.12, age => .55 * Math.sin(tau * 830 * age) * Math.exp(-62 * age) + .4 * Math.sin(tau * 415 * age) * Math.exp(-46 * age));
+  const skin = coloured(60, 620);
+  const drum = hit(1.5, age => .9 * Math.sin(sweep(age, 57, 46, 17)) * Math.exp(-3.4 * age) + 1.3 * skin() * Math.exp(-15 * age));
+  const tom = hit(.7, age => .75 * Math.sin(sweep(age, 96, 60, 20)) * Math.exp(-7 * age) + .5 * skin() * Math.exp(-28 * age));
+  const deep = coloured(20, 210);
+  const impact = hit(3.4, age => Math.tanh(1.5 * Math.sin(sweep(age, 32, 44, 5)) * Math.exp(-1.35 * age)) * .85 + 1.8 * deep() * Math.exp(-2.6 * age));
+  return { kick, snare, clap, hats, open, rim, drum, tom, impact, reversed: snare.slice().reverse() };
+}
+
+// Two-bar cycles in sixteenths. Ghosts are quiet strokes around the backbeat.
+const beats = {
+  classic: { swing: .15, kick: [[0, 10], [0, 7, 10]], snare: [4, 12], ghost: [15], hat: [0, 2, 4, 6, 8, 10, 12, 14] },
+  punch: { swing: .12, kick: [[0, 6, 10], [0, 3, 10]], snare: [4, 12], ghost: [7, 15], hat: [0, 2, 4, 6, 8, 10, 12, 14], weight: 1.12 },
+  break: { swing: .2, kick: [[0, 2, 10], [0, 2, 11, 13]], snare: [4, 12], ghost: [7, 9, 15], hat: [0, 2, 4, 6, 8, 10, 12, 14] },
+  half: { swing: .08, kick: [[0, 3], [0, 6, 14]], snare: [8], ghost: [13], hat: [0, 4, 6, 8, 12, 14], weight: 1.16 },
+  reverse: { swing: .1, kick: [[0, 6], [0, 10]], snare: [4, 12], ghost: [], hat: [2, 6, 10, 14], reverse: true },
+  pulse: { swing: 0, kick: [[0, 4, 8, 12], [0, 4, 8, 12, 14]], snare: [4, 12], ghost: [], hat: [0, 1, 3, 4, 5, 7, 8, 9, 11, 12, 13, 15], open: [2, 6, 10, 14], clap: true },
+  drift: { swing: 0, kick: [], snare: [], ghost: [], hat: [], drum: [[0, 11], [0, 6, 14]], rim: [8] }
+};
+
+function drums(arrangement, pattern) {
+  const { plan, form, id, seed, take, frames } = arrangement;
+  const beat = beats[id === 'dust' ? pattern : id];
+  const rand = random(seed ^ 0x51f15e);
+  const kit = arrangement.kit ??= drumKit(random(8917));
+  const left = new Float32Array(frames), right = new Float32Array(frames);
+  const send = new Float32Array(frames), key = new Float32Array(frames);
+  const hits = [];
+  const sixteenth = 15 / form.bpm;
+  const phrase = plan.phrase;
+
+  function place(sound, time, level, pan = 0, wet = 0) {
+    const start = frameAt(time);
+    for (let i = Math.max(0, -start); i < sound.length && start + i < frames; i++) {
+      const value = sound[i] * level;
+      left[start + i] += value * (1 - Math.max(0, pan));
+      right[start + i] += value * (1 + Math.min(0, pan));
+      send[start + i] += value * wet;
+    }
+  }
+  function mark(time, kind, strength, reverse = false) {
+    hits.push({ time: frameAt(time) / SAMPLE_RATE, kick: kind === 'kick', snare: kind === 'snare', hat: kind === 'hat', strength: clamp(strength, .3, 1), reverse });
+  }
+
+  for (let step = 0; step < bars * 16; step++) {
+    const bar = step >> 4, slot = step % 16;
+    const swing = step % 2 ? beat.swing * sixteenth : 0;
+    const late = step ? (rand() - .5) * .006 : 0;
+    const time = step * sixteenth + swing;
+    const reading = readingAt(plan, time / plan.duration);
+    const event = plan.events[reading.index];
+    // Edge contrast and bends in the contour decide how hard the kit is played.
+    const image = clamp(event.contrast * .8 + event.curvature + .25 * Math.min(1, Math.abs(event.slope)));
+    const arc = [.72, .86, .92, .95, 1, 1, 1, .97][bar];
+    const force = arc * (.8 + .2 * image);
+    const fill = (bar === 3 || bar === 7) && slot >= 12;
+    // A breath before the peak.
+    const pause = bar === 3 && slot >= 14;
+    if (beat.drum) {
+      const extra = bar >= 4 && image > .4 && slot === 8;
+      if (beat.drum[bar % 2].includes(slot) || extra) {
+        place(kit.drum, time + late, .5 * force, 0, .55);
+        mark(time, 'kick', force);
+      }
+      if (bar >= 2 && beat.rim.includes(slot)) { place(kit.rim, time, .12 * force, .35, .8); mark(time, 'snare', force * .6); }
+      if (fill && slot % 2 === 0 && !pause) { place(kit.tom, time, (.16 + .04 * (slot - 12)) * force, slot % 4 ? .3 : -.3, .6); mark(time, 'snare', force * .5); }
+      continue;
+    }
+    const kicks = beat.kick[(bar + (take > 2 ? 1 : 0)) % 2];
+    if ((kicks.includes(slot) || (id === 'dust' && slot === 7 && image > .62 && bar > 3)) && !pause) {
+      const strength = force * (slot ? .88 : 1) * (beat.weight ?? 1);
+      place(kit.kick, time, .62 * strength);
+      const start = frameAt(time);
+      for (let i = 0; i < frameAt(.3) && start + i < frames; i++) {
+        const age = i / SAMPLE_RATE;
+        key[start + i] = Math.max(key[start + i], Math.min(1, age / .004) * Math.exp(-10 * age));
+      }
+      mark(time, 'kick', strength);
+    }
+    if (bar && beat.snare.includes(slot) && !pause) {
+      const sound = beat.clap ? kit.clap : kit.snare;
+      if (beat.reverse) {
+        const lead = Math.min(kit.reversed.length / SAMPLE_RATE, time);
+        place(kit.reversed, time - kit.reversed.length / SAMPLE_RATE, .34 * force, 0, .3);
+        if (lead > 0) mark(time, 'snare', force, true);
+        place(kit.snare, time, .3 * force, 0, .4);
+      } else {
+        place(sound, time + (beat.clap ? 0 : .004), .47 * force * (beat.weight ?? 1), 0, .34);
+        mark(time, 'snare', force);
+      }
+    }
+    if (bar && beat.ghost.includes(slot) && !fill && rand() < .55 + .45 * image) {
+      place(kit.snare, time + late, .085 * force * (.7 + .6 * rand()), .12, .25);
+      mark(time, 'snare', .32);
+    }
+    if (fill && !pause && id !== 'pulse') {
+      const sound = (slot + take) % 2 ? kit.tom : kit.snare;
+      place(sound, time + late, (.14 + .055 * (slot - 12)) * force, (slot - 13.5) * .22, .4);
+      mark(time, 'snare', .5);
+    }
+    const busy = bar >= 4 && slot % 2 && rand() < .22 + .5 * image;
+    if ((beat.hat.includes(slot) || busy) && !pause) {
+      const accent = slot % 4 === 2 ? 1 : slot % 4 === 0 ? .72 : .48;
+      place(kit.hats[Math.floor(rand() * 3)], time + late, .19 * accent * force * (.8 + .4 * rand()), slot % 4 === 2 ? .22 : -.16, .05);
+      mark(time, 'hat', accent * force);
+    }
+    if (beat.open?.includes(slot) && bar > 1 && !pause) { place(kit.open, time, .13 * force, .18, .1); mark(time, 'hat', force); }
+  }
+  // Glue and saturate the kit as one instrument.
+  for (let i = 0; i < frames; i++) {
+    left[i] = Math.tanh(1.35 * left[i]) / 1.2;
+    right[i] = Math.tanh(1.35 * right[i]) / 1.2;
+  }
+  hits.sort((a, b) => a.time - b.time);
+  return { left, right, send, key, hits, phrase };
+}
+
+// ---- Arrangement
+
+export function arrangeCinema({ points, samples }, id, tuning, bank, take = 1) {
+  const form = forms[id];
+  const beat = 60 / form.bpm;
+  const phrase = bars * 4 * beat;
+  const music = tuning === 'dm7' ? dMinor7 : CAPTURE_MUSIC;
+  const seed = signature(samples, take);
+  const rand = random(seed);
+  const harmonies = harmony(samples, tuning, take);
+  const section = phrase / 4;
+  const chordAt = time => harmonies[Math.min(3, Math.floor(time / section + 1e-6))];
+  const voices = [];
+  let plan, source;
+
+  if (form.mood) {
+    // Stretch the contour phrase over all eight bars. Notes still land on their measured landmarks.
+    const base = (phrase + 1.55) / 1.55;
+    const { points: landmarks, phraseEnd } = instrumentPlan(samples, form.mood, base, instruments);
+    plan = scanPlan(points, false, [{ time: 0, position: 0 }, ...landmarks, { time: phraseEnd, position: 1 }]);
+    source = renderInstruments(samples, form.mood, SAMPLE_RATE, base, bank, instruments, music);
+    voices.push(...instrumentEvents(samples, form.mood, base, instruments, music)
+      .map(event => ({ ...event, frequency: midiToHz(event.note) })));
+  } else {
+    plan = scanPlan(points, false, [{ time: 0, position: 0 }, { time: phrase, position: 1 }]);
+    source = new Float32Array(0);
+  }
+  const frames = frameAt(phrase + tail);
+  plan.duration = frames / SAMPLE_RATE;
+  plan.phrase = phrase;
+  plan.lead = form.lead;
+
+  const left = new Float32Array(frames), right = new Float32Array(frames);
+  const bass = new Float32Array(frames);
+  const padLeft = new Float32Array(Math.ceil(frames / 2)), padRight = new Float32Array(padLeft.length);
+
+  for (const [i, chord] of harmonies.entries()) {
+    const start = i * section;
+    const rise = [.62, .8, 1.08, .92][i];
+    const bright = 1 + .35 * clamp(chord.height, -1, 1);
+    const attack = i || id === 'pulse' ? .7 : 1.5;
+    playPad(padLeft, padRight, chord.voicing, Math.max(0, start - (i ? .12 : 0)), section, .34 * rise * form.pad, 420 * bright, (1150 + 1500 * rise) * bright, attack, 2.4);
+    if (i === 2) playPad(padLeft, padRight, chord.voicing.slice(-2).map(note => note + 12), start, section, .17 * form.pad, 1200, 3800, 1.6, 2.6);
+    for (const note of chord.voicing) {
+      voices.push({ instrument: 'pad', note, frequency: midiToHz(note), time: frameAt(start) / SAMPLE_RATE, length: section, level: .045,
+        expression: { attack, release: 2.4, cutoff: .2 } });
+    }
+    // The bass waits for the second quarter, then follows the root.
+    if (id === 'drift') playBass(bass, chord.root, start + .02, section - .15, .13 * rise);
+    else if (i || take % 2 === 0) {
+      const pattern = id === 'pulse' ? [0, .75, 1.5, 2, 2.75, 3.5] : take === 3 ? [0, 2.5] : [0, 1.75, 2.5];
+      for (let bar = 0; bar < 2; bar++) {
+        for (const [n, position] of pattern.entries()) {
+          const next = pattern[n + 1] ?? 4;
+          const fifth = n === pattern.length - 1 && bar === 1 && chord.tones.includes((chord.root + 7) % 12);
+          playBass(bass, chord.root + (fifth ? 7 : 0), start + (bar * 4 + position) * beat, (next - position) * beat * .86, .17 * rise);
+        }
+      }
+    }
+  }
+  // Resolve into the first chord. In a loop this tail folds back into the opening.
+  const home = harmonies[0];
+  playPad(padLeft, padRight, home.voicing, phrase - .1, 1.1, .3 * form.pad, 900, 420, .5, 3.6);
+  playBass(bass, home.root, phrase, id === 'drift' ? 2 : 1.4, .12);
+
+  // A sequenced line reads the contour height at its own time and snaps to the current chord.
+  const patterns = [[0, 1, 2, 1], [0, 2, 1, 3], [2, 1, 0, 1], [0, 3, 2, 1]][take - 1];
+  const rate = id === 'pulse' ? .25 : .5;
+  const begin = id === 'pulse' ? 0 : phrase / 2;
+  const end = id === 'pulse' ? phrase : phrase * .94;
+  if (id !== 'drift') {
+    const count = Math.round((end - begin) / beat / rate);
+    for (let i = 0; i < count; i++) {
+      const time = begin + i * rate * beat;
+      const reading = readingAt(plan, time / plan.duration);
+      const event = plan.events[reading.index];
+      const chord = chordAt(time);
+      const energy = clamp(event.contrast + .7 * event.curvature + .25 * Math.min(1, Math.abs(event.slope)));
+      const raw = (id === 'pulse' ? hzToMidi(reading.frequency) : 62) + [-12, 0, 5, 12][patterns[i % 4]];
+      const note = [-1, 0, 1].flatMap(shift => chord.tones.map(tone => tone + 12 * (Math.floor(raw / 12) + shift)))
+        .reduce((best, value) => Math.abs(value - raw) < Math.abs(best - raw) ? value : best);
+      if (id === 'pulse' && i % 8 === 7 && rand() > .35 + energy) continue;
+      const progress = time / phrase;
+      const lift = id === 'pulse' ? .55 + .45 * Math.sin(Math.PI * Math.min(1, progress * 1.15)) : smooth((time - begin) / (phrase * .2)) * smooth((end - time) / (phrase * .12));
+      const level = (id === 'pulse' ? .5 : .24) * (i % 4 ? .74 : 1) * (.7 + .3 * energy) * lift;
+      const length = rate * beat * (.55 + .4 * energy);
+      pluck(left, right, note, time, length, level, 900 + 4200 * lift * (.45 + .55 * energy), i % 2 ? .5 : -.5);
+      if (id === 'pulse') {
+        voices.push({ instrument: 'synth', note, frequency: midiToHz(note), time: frameAt(time) / SAMPLE_RATE, length, level,
+          expression: { attack: .009, release: .16, cutoff: .3 } });
+      }
+    }
+    // Dotted repeats turn single notes into a moving pattern.
+    const delay = frameAt(beat * .75);
+    for (let i = delay; i < frames; i++) {
+      const l = left[i - delay], r = right[i - delay];
+      left[i] += .36 * r;
+      right[i] += .36 * l;
+    }
+  }
+
+  // The peak at half time: a rising breath, one impact and a low brass swell. Contrast sets its weight.
+  const mean = points.reduce((sum, point) => sum + point.contrast, 0) / points.length;
+  const drama = .6 + .4 * clamp(mean * 2);
+  const middle = phrase / 2;
+  const kit = drumKit(random(8917));
+  const effects = new Float32Array(frames);
+  const add = (sound, time, level) => {
+    const start = frameAt(time);
+    for (let i = 0; i < sound.length && start + i < frames; i++) effects[start + i] += sound[i] * level;
+  };
+  add(kit.impact, middle, .36 * drama);
+  add(kit.impact, phrase, .24 * drama);
+  if (id === 'drift') add(kit.impact, 0, .16 * drama);
+  const breath = frameAt(3 * beat);
+  let air = 0, floor = 0;
+  for (let i = 0; i < breath; i++) {
+    const progress = i / breath;
+    const k = 1 - Math.exp(-tau * (300 + 4200 * progress ** 2) / SAMPLE_RATE);
+    air += k * (2 * rand() - 1 - air);
+    floor += .03 * (air - floor);
+    effects[frameAt(middle) - breath + i] += .16 * drama * (air - floor) * progress ** 2.4 * Math.min(1, (breath - i) / 260);
+  }
+  const root = chordAt(middle).root;
+  playPad(padLeft, padRight, [root, root + 12, root + (chordAt(middle).tones.includes((root + 7) % 12) ? 19 : 24)], middle, 1.5 * beat, .3 * drama, 1500, 260, .05, 1.9);
+
+  // The contour must be read before the notes exist: afterwards a reading reports the sounding note.
+  plan.voices = voices;
+
+  // Shared hall. The recorded phrase, pads and effects sit in the same space.
+  const roomLeft = reduce(left), roomRight = reduce(right), voiceRoom = reduce(source), effectRoom = reduce(effects);
+  for (let i = 0; i < roomLeft.length; i++) {
+    const common = .42 * (voiceRoom[i] ?? 0) + .5 * (effectRoom[i] ?? 0);
+    roomLeft[i] = .5 * roomLeft[i] + .55 * padLeft[i] + common;
+    roomRight[i] = .5 * roomRight[i] + .55 * padRight[i] + common;
+  }
+  const [wetLeft, wetRight] = hall(roomLeft, roomRight, id === 'drift' ? 5.4 : 3.9, 4600);
+  const airLeft = new Float32Array(frames), airRight = new Float32Array(frames);
+  addHalf(airLeft, padLeft, 1); addHalf(airRight, padRight, 1);
+  addHalf(airLeft, wetLeft, form.verb); addHalf(airRight, wetRight, form.verb);
+  return { id, take, seed, form, plan, frames, source, left, right, bass, airLeft, airRight, effects, kit };
+}
+
+// ---- Mix. Changing the beat reuses the arrangement.
+
+export function renderCinema(arrangement, beat = true, pattern = 'punch') {
+  const { plan, form, id, frames, source, bass, effects, airLeft, airRight } = arrangement;
+  const kit = beat ? drums(arrangement, pattern) : null;
+  const room = kit && hall(reduce(kit.send), reduce(kit.send), id === 'drift' ? 3.2 : 1.5, 4600);
+  const left = new Float32Array(frames), right = new Float32Array(frames);
+  if (room) { addHalf(left, room[0], .8); addHalf(right, room[1], .8); }
+  const lowCut = 1 - Math.exp(-tau * 27 / SAMPLE_RATE);
+  const follow = 1 - Math.exp(-1 / (.012 * SAMPLE_RATE)), recover = 1 - Math.exp(-1 / (.19 * SAMPLE_RATE));
+  const barLength = 240 / form.bpm;
+  const arc = [.6, .7, .78, .84, 1.12, 1.1, 1.06, .94, .82];
+  let subLeft = 0, subRight = 0, power = 0;
+  for (let i = 0; i < frames; i++) {
+    // The kick opens a short window in the low end and the pads.
+    const key = kit?.key[i] ?? 0;
+    const center = form.source * (source[i] ?? 0) * (1 - .22 * key) + form.bass * bass[i] * (1 - .8 * key) + effects[i];
+    const air = 1 - .5 * key;
+    let l = left[i] + center + arrangement.left[i] * (1 - .3 * key) + airLeft[i] * air + 1.35 * (kit?.left[i] ?? 0);
+    let r = right[i] + center + arrangement.right[i] * (1 - .3 * key) + airRight[i] * air + 1.35 * (kit?.right[i] ?? 0);
+    subLeft += lowCut * (l - subLeft); l -= subLeft;
+    subRight += lowCut * (r - subRight); r -= subRight;
+    // One stereo compressor holds the layers together.
+    const level = .5 * (l * l + r * r);
+    power += (level - power) * (level > power ? follow : recover);
+    const over = 10 * Math.log10(Math.max(1e-9, power)) + 19;
+    const gain = over > 0 ? 10 ** (-over * .42 / 20) : 1;
+    // The mix itself opens toward the peak.
+    const bar = i / SAMPLE_RATE / barLength;
+    const at = Math.min(arc.length - 1, Math.floor(bar));
+    const ride = arc[at] + ((arc[at + 1] ?? arc[at]) - arc[at]) * smooth((bar - at - .8) / .2);
+    left[i] = l * gain * ride;
+    right[i] = r * gain * ride;
+  }
+  // Match the loud passages of every photograph, then round the last peaks.
+  const block = frameAt(.4);
+  const levels = [];
+  for (let start = 0; start + block <= frames; start += block) {
+    let sum = 0;
+    for (let i = start; i < start + block; i += 3) sum += left[i] ** 2 + right[i] ** 2;
+    levels.push(Math.sqrt(sum / (2 * block / 3)));
+  }
+  levels.sort((a, b) => a - b);
+  const loud = levels[Math.floor(levels.length * .85)] || 1;
+  const gain = Math.min(6, .165 / loud);
+  const limit = value => {
+    const size = Math.abs(value);
+    return size < .7 ? value : Math.sign(value) * (.7 + .26 * Math.tanh((size - .7) / .26));
+  };
+  const fade = frameAt(1.6);
+  for (let i = 0; i < frames; i++) {
+    const end = smooth((frames - 1 - i) / fade);
+    left[i] = limit(left[i] * gain) * end;
+    right[i] = limit(right[i] * gain) * end;
+  }
+  return { channels: [left, right], hits: kit?.hits ?? [], plan, boundary: plan.phrase };
+}

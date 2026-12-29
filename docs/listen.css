@@ -15,16 +15,13 @@
 #photograph:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: -4px; }
 .listen-heading { display: flex; padding-inline: 2.5vw 1.2vw; justify-content: space-between; align-items: start; gap: .75rem; pointer-events: none; }
 .print-title { text-shadow: 0 2px 12px #07090799; }
-.listen-heading h1, .dial-label, #profile legend, .print-edge {
+.dial-label, .print-edge {
   color: var(--muted); font: 520 var(--micro)/1.22 var(--font); text-transform: uppercase; letter-spacing: .19em;
 }
-.listen-heading h1 { margin: 0 0 .45rem; font-size: clamp(.74rem,1.02vw,1rem); letter-spacing: .26em; }
+
 #photo-title { color: #f0ebd6; margin: 0 0 .36rem -.05em; font-weight: 505; line-height: 1; letter-spacing: -.038em; font-size: clamp(3rem,min(4.95vw,7.36svh),5rem); }
 #photo-spec { margin: 0; color: var(--ink); font-size: clamp(.97rem,1.4vw,1.25rem); letter-spacing: .014em; font-variant-numeric: tabular-nums; }
-.print-title::after {
-  content: ''; display: block; width: clamp(38px,4.7vw,72px); height: 2px; margin-top: 1rem;
-  background: var(--live); box-shadow: 0 0 10px #e77c9f8c;
-}
+
 #choose {
   gap: .65rem; pointer-events: auto; padding: 6px 17px;
   background: #161a1575; border-color: #e4dbbd88; font-size: .88rem; letter-spacing: -.016em;
@@ -37,93 +34,18 @@
   border-radius: var(--pill); color: var(--ink); background: #101211ea; text-align: center;
 }
 
-.listen .listen-controls {
-  --pad: clamp(19px, 2.75vw, 44px);
-  --gap: clamp(12px, 1.6vw, 26px);
-  --pill: 5px;
-  --radius: 12px;
-  --control-font: clamp(.78rem, 1vw, .95rem);
-  --blur: none;
-  --glass: var(--sheet);
-  grid-row: 3;
-  width: min(100%, 91rem);
-  margin: 0 auto;
-  padding: clamp(18px, 2.4svh, 34px) var(--pad) clamp(20px, 2.75svh, 38px);
-  background:
-    linear-gradient(112deg, #71756125, #22272309 45%, #10121113 70%, #b1605221),
-    linear-gradient(#1b201cca, #101411bc);
-  border: 1px solid #e2d4b056;
-  box-shadow: inset 0 1px 0 #fef9dd20, inset 0 -1px 1px #050806a3, 0 16px 42px #05080544;
-  backdrop-filter: blur(9px) saturate(.86);
-  -webkit-backdrop-filter: blur(9px) saturate(.86);
-}
-.listen-transport, .listen-options { display: flex; align-items: center; gap: var(--gap); }
-.listen-transport { padding-bottom: clamp(16px,2.25svh,30px); border-bottom: 1px solid #e4dabe49; }
-.listen-controls button, .listen-controls .mapping select, #profile label {
-  border: 1px solid color-mix(in srgb, #ddd6b8 24%, var(--metal) 76%);
-  background: linear-gradient(161deg, #d6dab316, #d3d4b506 66%), #15191570;
-  color: var(--ink);
-  box-shadow: inset 0 1px #e3e1c413, inset 0 -1px 2px #0e100f52, 0 1px 2px #0002;
-  letter-spacing: -.014em;
-  transition: border-color .2s, color .2s, box-shadow .2s, background-color .2s;
-}
-#transport { --control-size: clamp(58px, 5.3vw, 74px); }
-#transport svg { fill: currentColor; stroke: none; height: 27px; width: 27px; }
-#repeat { --control-size: clamp(44px, 3.9vw,54px); }
-#repeat svg { width: 21px; height: 21px; }
-.listen-timing {
-  position: relative; flex: 1; min-width: 0; height: clamp(58px,8.5svh,90px);
-  margin-left: .55rem; padding-left: calc(var(--gap) * 1.6); border-left: 1px solid var(--line);
-}
-#sound-wave { display: block; width: 100%; height: calc(100% - 5px); stroke: var(--muted); fill: none; pointer-events: none; }
-#sound-wave path { stroke-width: .95; vector-effect: non-scaling-stroke; }
-#sound-wave use { stroke: var(--live); filter: drop-shadow(0 0 3px #e77c9f80); }
-#clock { font: 450 clamp(.8rem,1.2vw,1.04rem)/1.25 var(--font); letter-spacing: -.035em; font-variant-numeric: tabular-nums; white-space: pre; }
-#seek {
-  --ink: var(--live);
-  position: absolute; bottom: -16px; right: 0; height: 44px;
-  width: calc(100% - var(--gap) * 1.6); --control-thumb: 10px;
-}
-#seek::-webkit-slider-runnable-track { height: 2px; }
-#seek::-webkit-slider-thumb { box-shadow: 0 0 9px #e77c9fa3; }
-#seek::-moz-range-thumb { box-shadow: 0 0 9px #e77c9fa3; }
-
-.listen-options { padding-top: clamp(15px,2.25svh,30px); align-items: end; gap: calc(var(--gap) * 1.65); }
-#profile, .mapping { min-width: 0; }
-#profile, .mapping { display: grid; align-items: end; gap: clamp(8px,1vw,18px); }
-#profile { margin: 0; padding: 0; border: 0; flex: 1; grid-template-columns: repeat(4, minmax(0,1fr)); }
-#profile legend, .dial-label {
+.dial-label {
   display: block; margin: 0 0 9px; padding: 0; font-size: clamp(.625rem,.79vw,.72rem);
   letter-spacing: .185em; font-weight: 550; color: #d3d2c0;
 }
-#profile label {
-  display: flex; position: relative; align-items: center; justify-content: center;
-  min-height: clamp(46px,4vw,58px); gap: clamp(7px,1.1vw,18px);
-  font-weight: 460; font-size: clamp(.85rem,1.19vw,1.07rem); border-radius: var(--pill); cursor: pointer;
-}
-#profile input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
-#profile svg { width: clamp(23px,2.45vw,36px); stroke: currentColor; fill: none; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round; }
-#profile .dust svg { stroke-width: 2.8; }
-.mapping {
-  grid-template-columns: auto minmax(7.5rem, .9fr) minmax(9.1rem,1.05fr);
-  border-left: 1px solid var(--line); padding-left: calc(var(--gap) * 1.65);
-}
-.mapping:has(#beat[hidden]) { grid-template-columns: minmax(7.5rem,.9fr) minmax(9.1rem,1.05fr); }
-.mapping > div { min-width: 0; }
-.mapping > div > div { width: 100%; }
-.mapping .beat-switch:has([hidden]) { display: none; }
-#beat { min-width: 48px; }
-#beat svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 1.55; stroke-linecap: round; }
-.listen-controls .mapping select { width: 100%; padding-left: 13px; padding-right: 28px; }
-.mapping select + svg { color: var(--muted); }
-#profile label:has(:focus-visible), .listen :is(button, input, select):focus-visible {
+
+.listen :is(button, input, select):focus-visible {
   outline: 2px solid #fff9df; outline-offset: 3px;
 }
 @media (hover: hover) {
-  #profile label:hover, .listen .listen-controls button:enabled:hover,
-  .listen .mapping select:hover, #choose:hover { background-color: #444b3e8c; border-color: var(--muted); }
+  #choose:hover { background-color: #444b3e8c; border-color: var(--muted); }
 }
-.listen button:active, #profile label:active { box-shadow: inset 0 2px 6px #0007; }
+.listen button:active { box-shadow: inset 0 2px 6px #0007; }
 
 .print-edge {
   grid-row: 4; display: flex; justify-content: space-between; align-items: center; gap: 12px;
@@ -131,121 +53,66 @@
   color: #b6b8a8; font-size: .61rem; font-weight: 500; letter-spacing: .21em;
 }
 .print-edge span { display: inline-flex; align-items: center; gap: 11px; }
-#image-size::before { content: ''; width: 8px; height: 8px; border: 1px solid; }
+
 .print-edge span:last-child::after { content: ''; height: 2px; width: 23px; background: var(--signal); }
 
 @media (max-width: 980px) {
   body { --edge: clamp(16px,3.15vw,30px); }
-  .listen .listen-controls { --pad: 18px; --gap: 13px; }
-  .listen-options { gap: 16px; }
-  .mapping { padding-left: 16px; grid-template-columns: auto minmax(98px,1fr) minmax(122px,1fr); }
-  .mapping:has(#beat[hidden]) { grid-template-columns: minmax(98px,1fr) minmax(122px,1fr); }
-  .listen-controls .mapping select { font-size: .76rem; padding-left: 10px; padding-right: 24px; }
-  .mapping select + svg { right: 5px; }
-  #profile label { gap: 6px; font-size: .79rem; }
-  #profile svg { width: 21px; }
+
+  
+
 }
 @media (max-width: 820px) {
   .listen { padding-top: max(84px,10svh); }
   .listen-heading { padding-inline: 1.8vw 0; }
-  .listen-options { display: grid; gap: 13px; }
-  .mapping, .mapping:has(#beat[hidden]) { padding: 0; border: 0; grid-template-columns: auto 1fr 1.12fr; }
-  .mapping:has(#beat[hidden]) { grid-template-columns: 1fr 1.12fr; }
-  .mapping > div { display: flex; align-items: center; gap: .7rem; }
-  #profile label { min-height: 46px; gap: 9px; }
-  #profile svg { width: 26px; }
-  .mapping .dial-label { margin: 0; }
+
+  
+  
   .print-edge { font-size: .56rem; letter-spacing: .12em; }
 }
 @media (max-width: 560px) {
   .listen { padding-bottom: max(16px,env(safe-area-inset-bottom)); grid-template-rows: auto minmax(241px,1fr) auto auto; }
   .listen-heading { padding-left: 3.6vw; }
-  .listen-heading h1 { font-size: .68rem; }
+  
   #photo-title { font-size: 2.92rem; }
   #photo-spec { font-size: .86rem; }
-  .print-title::after { margin-top: .75rem; }
+  
   #choose { font-size: .78rem; padding-inline: 12px; gap: .48rem; }
   #choose svg { width: 17px; }
-  .listen .listen-controls { padding: 15px; --gap: 11px; }
-  #transport { --control-size: 50px; }
-  #transport svg { width: 22px; height: 22px; }
-  #repeat { --control-size: 44px; }
-  #repeat svg { width: 18px; height: 18px; }
-  #clock { grid-area: 2 / 1 / 3 / 3; justify-self: start; font: 500 .63rem/1.4 var(--mono); letter-spacing: -.065em; }
-  .listen-transport { display: grid; grid-template-columns: auto auto minmax(0,1fr); gap: 5px 11px; padding: 0 0 11px; }
-  .listen-timing { grid-area: 1 / 3 / 3; margin: 0; height: 63px; padding-left: 12px; }
-  #repeat { grid-column: 2; justify-self: center; }
-  #transport, #repeat { grid-row: 1; }
-  #seek { width: calc(100% - 12px); }
 
-  .listen-options { padding-top: 12px; gap: 10px; }
-  #profile, .mapping { gap: 7px; }
-  #profile legend, .dial-label { font-size: .6rem; letter-spacing: .16em; margin-bottom: 7px; }
-  #profile label { flex-direction: column; min-height: 55px; gap: 3px; font-size: .76rem; }
-  #profile svg { width: 24px; height: 19px; }
-  .mapping > div { display: block; }
-  .listen-controls .mapping select { font-size: .77rem; }
+  
+
+  
+  
+  .dial-label { font-size: .6rem; letter-spacing: .16em; margin-bottom: 7px; }
+
+  
   .print-edge { font-size: .52rem; letter-spacing: .085em; margin-top: 16px; }
   .print-edge span { gap: 6px; }
   .print-edge span:last-child::after { width: 14px; }
 }
-@media (max-width: 399px) {
-  .listen .listen-controls { padding-inline: 12px; }
-  #beat { min-width: 44px; }
-  .listen-controls .mapping select { font-size: .75rem; padding-inline: 9px 22px; }
-}
+
 @media (max-width: 369px) {
   .listen { grid-template-rows: auto minmax(212px,1fr) auto auto; }
-  #profile, .mapping { gap: 5px; }
+  
   #choose { font-size: .74rem; padding-inline: 9px; }
-  .listen-controls .mapping select { font-size: .7rem; padding-inline: 7px 17px; }
-  .mapping select + svg { right: 2px; }
+
   .print-edge span:last-child { display: none; }
 }
 @media (max-height: 760px) {
   .listen { padding-top: 72px; grid-template-rows: auto minmax(158px,1fr) auto auto; }
   .print-edge { display: none; }
-  .listen-heading h1 { font-size: .69rem; }
+  
   #photo-title { font-size: clamp(2.3rem,4vw,3.6rem); }
-  .listen .listen-controls { padding-block: 14px; }
-  .listen-transport { padding-bottom: 12px; }
-  .listen-options { padding-top: 12px; }
+
 }
 
-@media (max-width: 820px) and (min-width: 561px) {
-  .mapping .dial-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-}
 @media (max-width: 560px) and (max-height: 720px) {
-  #profile label { flex-direction: row; font-size: .73rem; gap: 4px; min-height: 44px; }
-  #profile svg { width: 17px; }
-  .listen-options { gap: 8px; }
-  .listen .listen-controls { padding-block: 11px; }
+
+  
   .listen { padding-top: 68px; padding-bottom: 10px; grid-template-rows: auto minmax(113px,1fr) auto auto; }
   #photo-spec { font-size: .78rem; }
 }
-@media (max-width: 820px) and (max-height: 570px) and (orientation: landscape) {
-  .listen-options { display: flex; gap: 12px; }
-  .mapping, .mapping:has(#beat[hidden]) { display: flex; align-items: end; }
-  .mapping .dial-label, #profile legend { position: absolute; clip-path: inset(50%); }
-  #profile label { flex-direction: row; font-size: .78rem; gap: 7px; }
-  #profile svg { width: 18px; }
-  .listen .listen-controls { padding: 11px 16px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  #profile label { transition: none; }
-}
-
-.listen-transport .level-dial { --diameter: clamp(56px, 5.5vw, 82px); }
-@media (max-width: 560px) {
-  .listen-transport { grid-template-columns: auto auto minmax(0,1fr) auto; gap: 5px 9px; }
-  .listen-transport .level-dial { grid-column: 4; grid-row: 1 / 3; --diameter: 55px; }
-  #clock { font-size: .73rem; }
-}
-@media (max-width: 369px) {
-  .listen-transport .level-dial { --diameter: 46px; }
-  .listen-transport { gap: 5px 6px; }
-}
-
 
 /* Print actions stay clear of both the transport and the scrub surface. */
 .print-actions {
@@ -281,67 +148,32 @@ body .print-actions #choose { order: 2; }
   .listen .print-actions #choose { font-size: 0; gap: 0; }
 }
 
-
 /* The heading and desk sit on the same exposure as the measured scan. */
 .listen .listen-heading { padding-inline: 2vw 0; align-items: flex-start; }
-#listen .listen-heading .source-label, .source-label, .listen-controls label.dial-label,
-.listen #profile legend, .listen .dial-label, .print-edge, #image-size {
+.source-label, .listen .dial-label, .print-edge {
   margin: 0 0 8px; color: var(--muted); font: 520 clamp(.68rem,.83vw,.81rem)/1.2 var(--mono);
   text-transform: uppercase; letter-spacing: .16em;
 }
-#listen .listen-heading .source-label { font-size: .75rem; letter-spacing: .28em; }
+
 #listen .listen-heading #photo-title {
   color: var(--ink); font-size: clamp(3.5rem,min(6.7vw,9svh),6.6rem); font-weight: 490;
   line-height: .96; letter-spacing: -.05em; text-transform: uppercase; margin: 0 0 12px -.04em;
 }
 .print-title { min-width: 0; }
-.print-title::after { display: none; }
+
 #photo-spec, #source-name { font: 520 clamp(.81rem,1.3vw,1.1rem)/1.4 var(--mono); letter-spacing: .01em; }
 #source-name {
   font-size: clamp(.71rem,.88vw,.86rem); color: #e2e4d7; opacity: .94; margin: .4rem 0 0;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: min(41vw,56ch);
 }
 #feedback { z-index: 3; }
-#listen .listen-controls {
-  position: relative; border-radius: var(--radius); max-width: 90rem;
-  --pad: clamp(18px,2.4vw,36px); --gap: clamp(14px,1.5vw,25px);
-  padding: clamp(16px,2.05svh,32px) var(--pad) clamp(13px,1.7svh,26px);
-}
-.listen-controls .level-dial { --diameter: clamp(60px,5vw,76px); }
-.listen-controls #transport svg { fill: currentColor; stroke: none; width: 26px; height: 26px; }
-#listen .listen-options { align-items: end; gap: clamp(.7rem,2.25vw,2.3rem); padding-top: 15px; }
-#listen .listen-transport { padding-bottom: 15px; }
-#listen #profile {
-  flex: 1; grid-template-columns: repeat(4,minmax(0,1fr)); gap: clamp(8px,1vw,18px);
-}
-#profile label { text-transform: uppercase; font-weight: 550; letter-spacing: .075em; font-size: clamp(.78rem,1vw,.94rem); }
-#listen .mapping { flex: 0 0 auto; padding-left: 2vw; grid-template-columns: auto minmax(110px,10vw); }
-#listen .mapping:has(#beat[hidden]) { grid-template-columns: minmax(118px,11vw); }
-#profile label, #listen .listen-controls button, .listen-controls .mapping select {
-  border-radius: var(--pill); box-shadow: var(--engraved);
-}
-#profile label, #listen .listen-controls .mapping select, #listen .listen-controls button:not(#transport) {
-  background: linear-gradient(173deg,#d7e2c70a,transparent 58%), #141914bf;
-  border: 1px solid var(--control-line); color: var(--ink);
-}
-#profile label:has(input:checked), #listen .listen-controls button[aria-pressed=true] {
-  background: var(--lit-face); border-color: var(--signal); color: #ffe8ec;
-  box-shadow: inset 0 1px 0 #f1b3c047, inset 0 0 18px #ce538526, 0 1px 2px #0005;
-}
-#profile label:has(:checked) svg, #listen .listen-controls button[aria-pressed=true] svg { color: var(--live); filter: drop-shadow(0 0 3px #d4587f55); }
-#profile label:has(:checked)::after {
-  content: ''; position: absolute; background: var(--live); height: 2px;
-  inset: auto 30% 0; box-shadow: 0 -3px 8px #c6537999;
-}
-#profile label:has(:focus-visible) { outline: 2px solid #fff9e2; outline-offset: 3px; }
-#profile label:has(:active), #listen .listen-controls button:active { transform: translateY(1px); box-shadow: inset 0 3px 6px #0008; }
+
 body .print-actions #choose, body .print-actions button { padding: 0 14px; border-radius: var(--pill); font-size: .82rem; }
 .print-actions .player-actions, .print-actions { gap: .55rem; }
 #key-info, #tuning, #view { width: 100%; }
-#listen #clock { font: 500 .9rem var(--mono); letter-spacing: -.04em; }
+
 #save-status:not(:empty) { font-size: .81rem; max-width: 100%; }
-#listen .print-edge, #listen #image-size { margin-bottom: 0; font-size: .63rem; }
-#listen .print-edge { margin-top: 16px; }
+
 #live-editor { pointer-events: auto; }
 #listen-editor .status-note:empty { display: none; }
 #advanced { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.5rem; }
@@ -360,9 +192,8 @@ body .print-actions #choose, body .print-actions button { padding: 0 14px; borde
 #listen-editor .dial-label { margin: 0; }
 #listen-editor .mood label, #listen-editor .trace-options label { font-size: var(--control-font); }
 #listen-editor :is(.mood,.listen-setting,.trace-options) select { width: 100%; }
-#listen .listen-controls .level-dial[hidden], #moment .listen-setting { display: none; }
-#listen .listen-controls .mapping select { padding-inline: 12px 28px; }
-#profile .raw svg { stroke-linecap: square; }
+#moment .listen-setting { display: none; }
+
 #character-slot { min-width: 0; }
 #photograph { pointer-events: auto; }
 #photograph::after {
@@ -372,69 +203,35 @@ body .print-actions #choose, body .print-actions button { padding: 0 14px; borde
 #photograph:has(#scan:focus) { outline-offset: 0; }
 #feedback { top: 39%; }
 #scan { touch-action: pan-y; }
-#listen .listen-controls #profile label { min-height: 48px; }
-#listen .listen-controls .mapping select { min-height: 46px; }
+
 #choose { cursor: pointer; }
-#listen .listen-controls #profile svg { width: 30px; }
+
 #listen .print-title, #listen .print-actions { text-shadow: 0 1px 5px #000b; }
-#listen .listen-controls #profile .raw svg { stroke: currentColor; }
-@media (max-width: 940px) {
-  #listen .listen-controls #profile svg { width: 22px; }
-  #profile label { gap: 6px; letter-spacing: .04em; }
-  #listen .listen-controls { --gap: 12px; }
-  #listen .mapping { padding-left: .75rem; }
-  #listen .listen-controls .mapping select { font-size: .78rem; }
-}
-@media (max-width: 820px) {
-  #listen .listen-options { display: flex; gap: 12px; }
-  #listen #profile { row-gap: 5px; }
-  #listen .mapping > div { display: grid; gap: 0; }
-  #listen .mapping :is(label,.dial-label) { margin-bottom: 8px; }
-  #listen .mapping { border-left: 1px solid var(--line); display: grid; }
-  #listen .mapping .beat-switch:has([hidden]) { display: none; }
-  #listen .listen-controls .mapping select { padding-inline: 8px 26px; }
-  #listen .listen-controls #profile label { flex-direction: column; font-size: .72rem; }
-  #listen .listen-controls #profile svg { height: 17px; width: 23px; }
-  #listen .listen-controls { --pad: 17px; }
-  .listen .listen-transport .level-dial { --diameter: 60px; }
-  #profile legend { padding-top: 0; }
-}
+
 @media (max-width: 760px) {
   #listen .print-actions #choose { font-size: .79rem; }
   #listen .print-actions .player-actions button { padding-inline: .65rem; }
 }
 @media (max-width: 650px) {
-  #listen .listen-options { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; padding-top: 11px; }
-  #listen .mapping, #listen .mapping:has(#beat[hidden]) {
-    padding: 0; border: 0; display: flex; align-items: center; gap: .55rem;
-  }
-  #listen .mapping .beat-switch { display: flex; gap: 7px; align-items: center; }
-  #listen .mapping .beat-switch:has(#beat[hidden]) { display: none; }
-  #listen .mapping :is(label,.dial-label) { margin: 0; }
-  #listen .mapping > div:last-child { display: flex; align-items: center; gap: .6rem; flex: 1; }
-  #listen .mapping > div:last-child > div { flex: 1; }
-  #listen .listen-controls { --pad: 14px; padding: 12px var(--pad) 8px; --gap: 10px; }
-  #listen .listen-controls #profile label { font-size: .69rem; letter-spacing: .015em; gap: .28rem; min-height: 53px; }
-  #listen .listen-controls #profile svg { width: 25px; height: 19px; }
+
+  
+
+  
   #listen .listen-heading { padding: 0; }
   #listen .listen-heading #photo-title { font-size: clamp(2.15rem, 10.3vw, 3.75rem); margin-block: 0 .45rem; }
-  #profile legend, .listen-controls .dial-label, #listen .listen-heading .source-label { font-size: .63rem; letter-spacing: .16em; }
+  
   #listen #photo-spec { font-size: .74rem; }
   #listen #source-name { margin-top: .2rem; font-size: .67rem; }
-  #listen .listen-heading .source-label { margin: 0 0 6px; }
-  #listen .listen-transport { padding-bottom: 10px; }
-  #listen #clock { font-size: .65rem; letter-spacing: -.075em; }
-  #listen .listen-transport .level-dial { --diameter: 49px; }
+
+  
   #listen #advanced { column-gap: 9px; }
   #listen #listen-editor #advanced { margin-top: .7rem; }
   #listen-editor .interpretation + .interpretation { padding-left: 10px; }
   #listen-editor .interpretation summary { min-height: 44px; font-size: .68rem; }
-  #listen .listen-controls #advanced summary { text-transform: none; letter-spacing: -.01em; font-size: .74rem; }
+  
   .listen .player-actions button svg { width: 16px; height: 16px; }
   #listen .print-actions #choose { padding: 0 10px; }
-  #listen .print-edge span:last-child { display: none; }
-  #listen #image-size { font-size: .57rem; }
-  #listen .print-edge { margin-top: .85rem; }
+
 }
 @media(max-width: 369px) {
   #listen .print-actions #choose { font-size: 0; gap: 0; }
@@ -481,7 +278,7 @@ body .print-actions #choose, body .print-actions button { padding: 0 14px; borde
 }
 .standby span {
   width: .5rem; height: .5rem; background: var(--live); border-radius: 50%;
-  box-shadow: inset 0 1px #ffefce77, 0 0 8px #db5e8491;
+  box-shadow: inset 0 1px #ffefce77, 0 0 8px #db6f5e91;
 }
 #capture .hero-copy #capture-title {
   color: #eeece0; font-size: clamp(4.5rem,min(7.7vw,12svh),9.2rem); font-weight: 480;
@@ -489,10 +286,7 @@ body .print-actions #choose, body .print-actions button { padding: 0 14px; borde
 }
 #capture #capture-title span { color: var(--live); }
 #capture .hero-support { color: var(--ink); margin: 0; font-size: clamp(.95rem,1.35vw,1.28rem); line-height: 1.45; letter-spacing: -.017em; }
-#capture .standby-controls {
-  grid-row: 3; display: flex; align-items: center; justify-self: center; width: min(100%,38rem);
-  margin: 0; padding: 16px; border-radius: 10px;
-}
+
 #capture .standby-controls .actions { display: flex; flex-wrap: nowrap; gap: .9rem; width: 100%; }
 #capture .standby-controls button {
   flex: 1; min-height: 57px; padding-inline: clamp(14px, 1.7vw, 27px); gap: .7rem;
@@ -518,13 +312,7 @@ body #capture .standby-controls button.import-action:hover { background-color: #
 #onboarding-dialog button[value=example] { border-radius: 0; border-bottom: 1px solid #e0dbc070; }
 #onboarding-dialog button:hover { color: #fff; text-decoration: underline; }
 #onboarding-dialog button[value=skip] { color: var(--muted); }
-#photograph::before, #capture::before {
-  content: ''; position: absolute; inset: calc(var(--nav-height) + 10px) 2.2vw auto; height: 22px;
-  --mark: #f0e9ce75; z-index: 1; pointer-events: none;
-  background: linear-gradient(var(--mark) 0 0) left top,linear-gradient(var(--mark) 0 0) left top,
-    linear-gradient(var(--mark) 0 0) right top,linear-gradient(var(--mark) 0 0) right top;
-  background-size: 22px 1px,1px 22px,22px 1px,1px 22px; background-repeat: no-repeat;
-}
+
 @media (max-width: 740px) {
   #capture .brand-photo .hero-image { object-position: 68% 50%; }
   #capture .brand-photo::after {
@@ -537,7 +325,7 @@ body #capture .standby-controls button.import-action:hover { background-color: #
   #capture .hero-copy #capture-title { max-width: 8ch; }
   #capture .hero-support { max-width: 32ch; font-size: clamp(.93rem,3.9vw,1.13rem); }
   #capture .hero-copy .standby { margin-bottom: .93rem; }
-  #capture .standby-controls { padding: 10px; }
+  
   #capture .standby-controls .actions { gap: .5rem; }
   body #capture .standby-controls button { font-size: .83rem; min-height: 51px; padding: 0 .5rem; gap: .46rem; }
   #capture .standby-controls button svg { width: 18px; height: 18px; }
@@ -560,3 +348,284 @@ body #capture .standby-controls button.import-action:hover { background-color: #
   #capture .hero-copy .standby { margin-bottom: .7rem; }
   #capture .print-edge { margin-top: 15px; }
 }
+
+/* Open instrument. The photograph is the surface: no holder behind the controls.
+   Signal pink marks only what is sounding, selected or being measured. */
+.listen { overflow: clip; grid-template-rows: auto minmax(clamp(193px,34svh,460px),1fr) auto; }
+.listen-controls { position: relative; grid-row: 3; width: 100%; color: var(--ink); }
+.listen-controls::before {
+  content: ''; position: absolute; z-index: -1; inset: -3rem calc(-1 * var(--edge)) -5rem; pointer-events: none;
+  background: linear-gradient(transparent, #101410a6 9rem, #101410e0 15rem);
+}
+
+/* Notes, waveform and playhead share one edge-to-edge time axis. The waveform is the scrubber. */
+.timeline { position: relative; height: clamp(56px,10svh,104px); margin-inline: calc(-1 * var(--edge)); }
+#sound-wave { display: block; width: 100%; height: 100%; fill: none; stroke: var(--ink); pointer-events: none; }
+#sound-wave path { stroke-width: 1; vector-effect: non-scaling-stroke; }
+#sound-wave use { stroke: var(--live); }
+body #listen .timeline #seek {
+  --grip: 44px;
+  position: absolute; top: 0; left: calc(var(--grip) / -2); width: calc(100% + var(--grip)); height: 100%; cursor: ew-resize;
+}
+body #listen .timeline #seek::-webkit-slider-runnable-track { height: 100%; background: none; }
+body #listen .timeline #seek::-moz-range-track { height: 100%; background: none; }
+body #listen .timeline #seek::-moz-range-progress { background: none; }
+body #listen .timeline #seek::-webkit-slider-thumb {
+  width: var(--grip); height: 100%; margin: 0; border-radius: 0; box-shadow: none; transform: none;
+  background: linear-gradient(90deg, transparent 21px, var(--live) 21px 23px, transparent 23px);
+}
+body #listen .timeline #seek::-moz-range-thumb {
+  width: var(--grip); height: 100%; border-radius: 0; box-shadow: none; transform: none;
+  background: linear-gradient(90deg, transparent 21px, var(--live) 21px 23px, transparent 23px);
+}
+body #listen .timeline:has(:focus-visible) { outline: 2px solid #fff9d8; outline-offset: -2px; }
+body #listen .timeline #seek:focus-visible { outline: none; box-shadow: none; }
+
+.desk { display: flex; align-items: center; gap: clamp(16px,2.6vw,44px); padding-top: clamp(10px,1.8svh,20px); }
+.desk-transport { display: flex; align-items: center; gap: 10px; }
+#clock { font: 500 .82rem/1 var(--mono); letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: pre; color: var(--ink); }
+
+/* Play is the one solid key. It turns into a lit signal while the photograph sounds. */
+body #listen .desk #transport, body #moment .transport #play {
+  --control-size: clamp(56px,4.6vw,66px);
+  flex: none; border-radius: 50%; border: 1px solid var(--ink); color: var(--recess); background: var(--ink);
+  box-shadow: inset 0 -3px 5px #6d6a5a59, 0 2px 6px #0007;
+}
+body #listen .desk #transport:disabled, body #moment .transport #play:disabled { opacity: .45; }
+body #listen .desk #transport svg { width: 24px; height: 24px; fill: currentColor; stroke: none; filter: none; }
+body #moment .transport #play svg { filter: none; }
+body #listen .desk #transport.running, body #moment .transport #play[data-playing=true] {
+  color: var(--ink); border-color: var(--live); background: #35202a;
+  box-shadow: inset 0 2px 6px #0009, 0 0 14px #f4573f40;
+}
+body #listen .desk #transport:active { transform: translateY(1px); }
+
+/* Secondary controls carry no box. State is a change of ink, not another container. */
+body #listen .desk :is(#repeat,#beat,#take), body #moment .transport #loop,
+body #listen .print-actions button, body #moment :is(.player-actions button,.import-action,#correct) {
+  background: none; border-color: transparent; box-shadow: none; backdrop-filter: none; color: var(--ink);
+}
+body #listen .desk :is(#repeat,#beat,#take) { color: var(--muted); }
+body #listen .desk :is(#repeat,#beat,#take)[aria-pressed=true], body #moment .transport #loop[aria-pressed=true] {
+  color: var(--live); background: none; border-color: transparent; box-shadow: none;
+}
+body #listen .desk #repeat svg { width: 20px; height: 20px; }
+body #listen .desk :is(#beat,#take) { gap: 8px; padding-inline: 8px; font-size: .86rem; }
+#beat svg, #take svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linecap: round; }
+@media (hover: hover) {
+  body #listen .desk :is(#repeat,#beat,#take):enabled:hover, body #listen .print-actions button:enabled:hover,
+  body #moment :is(.player-actions button,.import-action,#correct,#loop):enabled:hover {
+    color: #fff; background: #e5e3d514; box-shadow: none;
+  }
+}
+body #listen .print-actions button { padding-inline: 10px; font-size: .86rem; text-shadow: 0 1px 5px #000b; }
+.print-actions, .print-actions .player-actions { gap: .15rem; }
+
+/* The profiles on one engraved rule. */
+#listen #profile {
+  position: relative; display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); flex: 1; min-width: 0;
+  margin: 0; padding: 0; border: 0;
+}
+#profile legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#listen #profile label {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px;
+  border: 0; border-bottom: 1px solid #b7bfaa66; background: none; box-shadow: none;
+  color: var(--muted); font-size: .92rem; font-weight: 500; letter-spacing: -.01em; cursor: pointer;
+}
+#listen #profile label:hover { color: #fff; box-shadow: none; border-color: #b7bfaa66; }
+#listen #profile label:has(:checked) { color: var(--ink); }
+#listen #profile label:has(:checked) svg { color: var(--live); }
+#listen #profile label::after {
+  content: ''; position: absolute; left: 50%; bottom: -1px; width: 1px; height: 6px; background: #b7bfaa99;
+}
+#listen #profile label:has(:checked)::after { left: 0; width: 100%; height: 2px; background: var(--live); }
+#listen #profile label:has(:focus-visible) { outline: 2px solid #fff9d8; outline-offset: -2px; }
+#profile input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+#profile svg { flex: none; width: 28px; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round; }
+#profile .dust svg { stroke-width: 2.8; }
+#profile .raw svg { stroke-linecap: square; }
+
+.tuning-controls { display: flex; align-items: center; gap: 10px; }
+body #listen .listen-controls select, body #moment .player-panel select {
+  border: 0; border-bottom: 1px solid #b7bfaa66; border-radius: 0; background: none; box-shadow: none; padding-left: 4px;
+}
+
+.desk .level-dial { --diameter: clamp(58px,4.6vw,68px); }
+
+/* Print title. */
+#listen .listen-heading { padding: 0; }
+#listen .listen-heading #photo-title { text-transform: none; margin-bottom: 10px; }
+
+@media (max-width: 1000px) {
+  .desk { flex-wrap: wrap; gap: 8px 14px; }
+  .desk-transport { flex: 1; }
+  .desk .level-dial { order: 1; --diameter: 54px; }
+  
+  #listen #profile { order: 2; flex: 1 0 100%; }
+  .tuning-controls { order: 3; flex: 1 0 100%; justify-content: space-between; }
+  .tuning-controls > div { width: 10rem; }
+}
+@media (max-width: 560px) {
+  #listen #profile label { flex-direction: column; gap: 3px; min-height: 56px; font-size: .8rem; }
+  #profile svg { width: 25px; height: 18px; }
+  body #listen .print-actions button { font-size: .8rem; }
+  body #listen .desk #transport { --control-size: 54px; }
+}
+@media (max-height: 760px) {
+  .listen { grid-template-rows: auto minmax(130px,1fr) auto; }
+  #listen .listen-heading #photo-title { font-size: clamp(2.2rem,8svh,3.6rem); }
+}
+
+/* Standby: headline and first action share one left edge. */
+#capture .standby-controls { grid-row: 3; justify-self: start; width: min(100%,34rem); margin-left: 2.45vw; }
+#capture .print-edge { border: 0; }
+#capture .brand-photo .hero-image { filter: saturate(.4) sepia(.14) contrast(1.08) brightness(1.02); }
+#capture .brand-photo::after {
+  background: var(--print), linear-gradient(#0b100db3, #171f1766 20%, transparent 44%, transparent 58%, #0a100d8f 84%, #0c120fd9),
+    radial-gradient(ellipse at 2% 28%, #090f0c80, transparent 62%);
+}
+@media (max-width: 740px) { #capture .standby-controls { width: 100%; margin-left: 0; } }
+
+/* Earlier moments keep their player, on the same open surface. */
+body #moment .player-panel {
+  background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+  padding-inline: 0; margin-top: 0;
+}
+#moment .player-panel .transport { border: 0; padding: 0; }
+#moment .player-panel .interpretation { border: 0; margin: 0; }
+
+/* Collection is a contact sheet: photographs with captions, no cards. */
+#collection, #capture { scroll-margin-top: 100vh; }
+#correct svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round; }
+body #listen #correct { background: none; border-color: transparent; box-shadow: none; }
+body #collection .collection-card {
+  background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0;
+}
+body #collection .collection-card:is(:hover,:focus-visible) { box-shadow: none; }
+body #collection .collection-card img { border: 0; border-radius: 2px; aspect-ratio: 3 / 2; }
+#collection .collection-card :is(strong,span) { padding-inline: 0; }
+body #collection #empty { background: none; border: 0; box-shadow: none; backdrop-filter: none; padding: 0; }
+body:has(#collection:not([hidden])) .masthead { background: none; border: 0; }
+body #collection .collection-card { background-image: none; background-color: transparent; border-radius: 2px; overflow: visible; }
+body #collection .collection-card:hover { border-color: transparent; }
+body #collection .collection-card:hover strong { text-decoration: underline; text-underline-offset: .25em; }
+body #listen .print-actions #save[data-saved=true] { background: none; border-color: transparent; box-shadow: none; color: var(--live); }
+
+/* film.js burns in highlights behind the title and controls, so no scrim or holder is needed. */
+#photograph::after, .listen-controls::before { display: none; }
+body:has(#listen:not([hidden])) .masthead { background: none; }
+body #listen .listen-controls select { backdrop-filter: none; }
+body #listen .print-actions #save[data-saved=true] { background: none; border-color: transparent; box-shadow: none; color: var(--live); }
+#listen .print-title, #listen .print-actions { text-shadow: 0 1px 4px #17171773; }
+#listen-notes .status-note { border: 0; background: none; padding: .6rem 0 0; margin: 0; }
+
+/* Projected light. Red is the only lit colour and bleeds sideways, as on worn glass. */
+#listen .listen-heading #photo-title {
+  color: var(--live); text-transform: uppercase; font-weight: 640; letter-spacing: .015em; margin: 0;
+  font-size: clamp(2.7rem,min(5.4vw,8svh),5rem); text-shadow: -7px 0 12px #f4573f59, 9px 0 18px #f4573f47;
+}
+#sound-wave use { filter: drop-shadow(0 0 4px #f4573f99); }
+#listen #profile label:has(:checked)::after { box-shadow: -8px 0 12px #f4573f80, 8px 0 12px #f4573f80; }
+body .masthead nav a[aria-current]::after { height: 2px; background: var(--live); box-shadow: 0 0 9px #f4573f80; }
+#capture .brand-photo .hero-image { filter: grayscale(1) sepia(.5) hue-rotate(-22deg) saturate(.75) contrast(1.12) brightness(.72); }
+#capture .brand-photo::after {
+  background: var(--print), radial-gradient(ellipse at 0 40%, #f4573f14, transparent 46%),
+    linear-gradient(#140d0bb3, #1a100d4d 26%, transparent 48%, #140d0bb0 88%, #100b0ae6);
+}
+body #capture .standby-controls .import-action { background: var(--live); border-color: var(--live); color: #1a0d0a; }
+body #capture .standby-controls button.import-action:hover { background-color: #ff765f; }
+body:has(#collection:not([hidden])) { background: linear-gradient(#1a1210d9,#120d0cf2 72%),url('./assets/mist-lake.jpg') center / cover fixed; }
+.hero-image, #collection .collection-card img { transition: filter .2s; }
+body #listen .desk #transport.running, body #moment .transport #play[data-playing=true] { background: #35160f; }
+body #listen .desk #beat[aria-pressed=true] { color: var(--ink); }
+body #listen .desk #beat[aria-pressed=true] svg { color: var(--live); }
+body #collection .collection-card, body #collection .collection-card:hover { background: none; border-color: transparent; }
+
+/* Mechanical keys: a lit upper edge, visible travel and a lamp. A latched key stays down. */
+#listen {
+  --key: linear-gradient(#4a3d36b8, #211916c7 52%, #17110fd1);
+  --key-up: inset 0 1px #fff3e647, inset 0 -2px 3px #0007, 0 3px 0 #0b0807, 0 6px 9px #0008;
+  --key-down: inset 0 3px 7px #000b, inset 0 -1px #fff3e61a, 0 1px 0 #0b0807;
+}
+body #listen .desk :is(#repeat,#beat,#take), #listen #profile label, #listen #profile label:hover {
+  position: relative; border: 1px solid #0b0807; border-radius: 4px; background: var(--key); box-shadow: var(--key-up); color: var(--ink);
+  transition: transform .07s, box-shadow .07s, background-color .15s;
+}
+#listen #profile { gap: 7px; }
+#listen #profile label { min-height: 54px; padding-bottom: 5px; }
+body #listen .desk #repeat { width: 46px; height: 46px; padding-bottom: 5px; }
+body #listen .desk :is(#beat,#take) { min-height: 46px; padding: 0 14px 5px; }
+body #listen .desk :is(#repeat,#beat,#take)[aria-pressed=true], #listen #profile label:has(:checked),
+body #listen .desk :is(#repeat,#beat,#take):enabled:active, #listen #profile label:active {
+  transform: translateY(3px); box-shadow: var(--key-down);
+  background: radial-gradient(ellipse at 50% 115%, #f4573f47, transparent 68%), linear-gradient(#17100eeb, #251a16e0);
+  border-color: #0b0807; color: var(--ink);
+}
+body #listen .desk #repeat[aria-pressed=true] svg { color: var(--live); }
+/* The lamp */
+body #listen .desk :is(#repeat,#beat,#take)::after, #listen #profile label::after, #listen #profile label:has(:checked)::after {
+  content: ''; display: block; position: absolute; left: 50%; bottom: 5px; width: 18px; height: 3px; margin-left: -9px;
+  border-radius: 1px; background: #57231a; box-shadow: inset 0 1px 1px #0009;
+}
+body #listen .desk #repeat::after { width: 12px; margin-left: -6px; }
+body #listen .desk :is(#repeat,#beat,#take)[aria-pressed=true]::after, #listen #profile label:has(:checked)::after {
+  background: #ff7a61; box-shadow: 0 0 8px var(--live), -7px 0 10px #f4573f80, 7px 0 10px #f4573f80;
+}
+@media (hover: hover) {
+  body #listen .desk :is(#repeat,#beat,#take):enabled:hover, #listen #profile label:hover { background-color: #6b594f66; }
+  #listen #profile label:has(:checked):hover, body #listen .desk :is(#repeat,#beat,#take)[aria-pressed=true]:hover { box-shadow: var(--key-down); }
+}
+
+/* Play: a domed key in a machined collar. Running, it is pressed in and lit from behind. */
+body #listen .desk #transport, body #moment .transport #play {
+  margin: 5px; border: 1px solid #0b0807; background: radial-gradient(circle at 50% 18%, #fffaf2, #ded2c4 55%, #a99a8b);
+  box-shadow: inset 0 1px 1px #fff, inset 0 -4px 6px #5b4a4180, 0 0 0 4px #1a1311, 0 0 0 5px #fff3e640, 0 7px 10px 3px #0009;
+  transition: transform .07s, box-shadow .12s, background .12s;
+}
+body #listen .desk #transport.running, body #moment .transport #play[data-playing=true], body #listen .desk #transport:enabled:active {
+  color: #ffe9df; transform: none; background: radial-gradient(circle at 50% 62%, #a33523, #4a1a11 62%, #260e09);
+  box-shadow: inset 0 4px 9px #000b, inset 0 0 12px #f4573f73, 0 0 0 4px #1a1311, 0 0 0 5px #f4573fb3, 0 0 20px 4px #f4573f40;
+}
+
+/* Key selector: a slot milled into the same surface. */
+body #listen .listen-controls select {
+  border: 1px solid #0b0807; border-radius: 4px; background: #120d0bb8; padding-left: 12px; height: 46px;
+  box-shadow: inset 0 3px 6px #000a, 0 1px #fff3e62e;
+}
+
+/* The two capture keys share the same travel. */
+#capture .standby-controls .actions { filter: drop-shadow(0 4px 0 #0b0807) drop-shadow(0 6px 8px #0007); }
+body #capture .standby-controls button { box-shadow: inset 0 1px #fff3e659, inset 0 -3px 5px #0005; transition: transform .07s, box-shadow .07s; }
+body #capture .standby-controls button:enabled:active { transform: translateY(3px); box-shadow: inset 0 4px 8px #0008; }
+
+.desk .level-dial { --diameter: clamp(74px,5.6vw,86px) !important; }
+@media (max-width: 1000px) {
+  .desk { row-gap: 14px; }
+  .desk .level-dial { --diameter: 74px !important; }
+}
+@media (max-width: 560px) {
+  #listen #profile label { min-height: 62px; }
+  .moment-stage .transport .level-dial { --diameter: 62px; }
+}
+@media (max-width: 369px) { .desk .level-dial { --diameter: 64px !important; } }
+@media (prefers-reduced-motion: reduce) {
+  body #listen .desk button, #listen #profile label, body #capture .standby-controls button { transition: none; }
+}
+/* The first-run example must stay reachable on short phones. */
+@media (max-height: 760px) { #capture .print-edge { display: flex; margin-top: 14px; } }
+@media (max-width: 369px) {
+  .desk { column-gap: 6px; }
+  .desk-transport { min-width: 0; gap: 5px; }
+  .desk .level-dial { --diameter: 60px !important; }
+  #listen .desk #clock { font-size: .68rem; letter-spacing: -.06em; }
+}
+#collection#collection .collection-card { background: none; box-shadow: none; }
+
+/* The same aged print runs behind standby. The plain image stays as the fallback. */
+#standby-film { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* Take is a momentary key: it springs back and has no lamp. */
+body #listen .desk #take { padding-bottom: 4px; min-width: 96px; }
+body #listen .desk #take::after { display: none; }
+@media (max-width: 1000px) { .tuning-controls { justify-content: flex-start; } .tuning-controls > div { flex: 1; width: auto; min-width: 0; } }
+@media (max-width: 369px) { body #listen .desk #take { min-width: 0; padding-inline: 9px; } body #listen .desk #beat { padding-inline: 9px; } }

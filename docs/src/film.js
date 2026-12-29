@@ -2,28 +2,18 @@ import { SAMPLE_RATE } from './engine.js';
 import { voiceEnvelope, voiceLevel, voiceMotion } from './profiles.js';
 
 // Calibrate only the print. The decoded photo and its geometric measurements stay outside this layer.
+const print = { saturation: .05, wear: .11, leak: .3, scan: .012, halation: .05, signal: '#f4573f' };
+// Each mood is exposed on its own dark stock: burnt red, plum and moss. The signal keeps one colour.
 const stocks = {
-  dust: {
-    shadow: [.056, .073, .059], white: [.954, .943, .855], saturation: .064,
-    wear: .075, leak: .012, scan: .004, halation: .032, signal: '#e77c9f'
-  },
-  pulse: {
-    shadow: [.056, .073, .059], white: [.954, .943, .855], saturation: .064,
-    wear: .075, leak: .012, scan: .004, halation: .032, signal: '#e77c9f'
-  },
-  drift: {
-    shadow: [.056, .073, .059], white: [.954, .943, .855], saturation: .064,
-    wear: .075, leak: .012, scan: .004, halation: .032, signal: '#e77c9f'
-  },
-  raw: {
-    shadow: [0, 0, 0], white: [1, 1, 1], saturation: 0,
-    wear: 0, leak: 0, scan: 0, halation: 0, signal: '#e77c9f'
-  }
+  dust: { ...print, shadow: [.074, .050, .044], white: [.80, .69, .61] },
+  pulse: { ...print, shadow: [.068, .044, .064], white: [.77, .66, .71] },
+  drift: { ...print, shadow: [.046, .060, .046], white: [.71, .75, .61] },
+  raw: { ...print, shadow: [.066, .062, .060], white: [.76, .74, .71], saturation: 0, wear: 0, leak: 0, scan: 0, halation: 0 }
 };
 
 export function opticalProfile(id, visual) {
   const print = id === 'raw' ? {} : { grain: visual.grain * .30, bloom: visual.bloom * .35,
-    glow: visual.glow * .5, split: (visual.split ?? 0) * .32, contrast: 1 + (visual.contrast - 1) * .82 };
+    glow: visual.glow * .5, split: (visual.split ?? 0) * .32, contrast: 1 + (visual.contrast - 1) * .8 };
   return { ...visual, ...stocks[id], ...print };
 }
 
@@ -105,11 +95,29 @@ uniform vec3 shadows;
 uniform vec3 highlights;
 uniform vec4 emulsion;
 uniform float retention;
+uniform vec2 zones;
+uniform float age;
 float grey(vec2 uv) { return dot(texture(photo, uv).rgb, vec3(.2126, .7152, .0722)); }
 float noise(vec2 xy) {
   vec3 p = fract(vec3(xy.xyx) * .1031);
   p += dot(p, p.yzx + 33.33);
   return fract((p.x + p.y) * p.z);
+}
+float field(vec2 p) {
+  vec2 c = floor(p), f = fract(p);
+  f = f * f * (3. - 2. * f);
+  return mix(mix(noise(c), noise(c + vec2(1., 0.)), f.x), mix(noise(c + vec2(0., 1.)), noise(c + 1.), f.x), f.y);
+}
+// Specks sit in a coarse grid. A seed that changes with the frame makes them flash; a fixed seed leaves them stuck.
+float specks(vec2 point, float cell, float seed, float amount) {
+  vec2 zone = floor(point / cell) + seed * vec2(17., 31.);
+  if (noise(zone + 5.) > amount) return 0.;
+  vec2 at = (floor(point / cell) + .15 + .7 * vec2(noise(zone + 11.), noise(zone + 23.))) * cell;
+  vec2 d = point - at;
+  float turn = noise(zone + 41.) * 3.14;
+  d = vec2(cos(turn) * d.x + sin(turn) * d.y, (cos(turn) * d.y - sin(turn) * d.x) * (1. + 1.8 * noise(zone + 53.)));
+  float radius = .45 + 1.25 * pow(noise(zone + 67.), 3.);
+  return (1. - smoothstep(radius * .55, radius + .5, length(d))) * (.45 + .55 * noise(zone + 71.));
 }
 void main() {
   vec2 point = screen * size;
@@ -124,6 +132,11 @@ void main() {
   if (impulse.z != .0) {
     offset += impulse.z * (.34 + .66 * near) * vec2(sin(point.y * .009 + screen.x * 3.), cos(point.x * .006 + screen.y * 4.))
       * smoothstep(0., 85., radius);
+  }
+  if (emulsion.x > 0.) {
+    // Gate weave and one slow rolling band, both around a pixel, so the contour stays on its edge.
+    float band = (screen.y - fract(age * .031) * 1.3 + .15) * 15.;
+    offset.x += .55 * sin(point.y * .011 + age * 1.1) + 1.7 * exp(-band * band) * sin(point.y * .21 + age * 5.);
   }
   vec2 uv = (point + offset - crop.xy) / crop.zw;
   // Project the unexposed margin under the dark header without shifting any analyzed columns.
@@ -142,33 +155,64 @@ void main() {
   value += light.x * (.06 + .94 * near) * luma;
   vec3 tone = mix(shadows, highlights, clamp(value, 0., 1.)) + retention * (original - luma);
   if (printSettings.y > .0) {
-    // The emulsion is stationary. Only a measured hat can raise its density.
-    vec2 cell = floor(point);
-    float grain = noise(floor(gl_FragCoord.xy)) + noise(floor(point * .76)) - 1.;
-    float fleck = smoothstep(.991, 1., noise(cell + 17.)) * noise(floor(cell * .09));
-    float hair = step(.995, noise(vec2(cell.x, 71.))) * smoothstep(.74, 1., noise(vec2(cell.x, floor(cell.y / 78.))));
-    tone += grain * printSettings.y + emulsion.x * (.22 * fleck + .085 * hair);
-    tone += emulsion.z * (noise(vec2(0., cell.y)) - .5);
+    float step12 = floor(age * 12. + .5);
+    vec2 shift = mod(step12, 61.) * vec2(37., 17.);
+    float grain = noise(floor(gl_FragCoord.xy) + shift) + noise(floor(point * .76) + shift.yx) - 1.;
+    tone += grain * printSettings.y;
+    tone += emulsion.z * (noise(vec2(0., floor(point.y))) - .5);
     // Warm diffusion around highlights and a finite exposure at the edge of the negative.
     tone += emulsion.w * vec3(1., .48, .26) * haze * max(0., .84 - luma);
-    float edgeLight = exp(-9. * (1. - screen.x)) * (.68 + .32 * noise(floor(cell * .12)));
-    tone += emulsion.y * vec3(1., .34, .27) * edgeLight;
-    // Sparse static emulsion clumps and short fine scratches. No autonomous animation clock.
-    vec2 grid = vec2(10., 14.);
-    vec2 zone = floor(point / grid);
-    float density = noise(zone + 91.);
-    if (density > .965) {
-      vec2 distancePx = mod(point, grid) - grid * .5;
-      float dust = 1. - smoothstep(.18, .38 + .93 * noise(zone), length(distancePx));
-      tone += dust * emulsion.x * (.13 + .24 * density);
-    }
+    float edgeLight = (exp(-7. * screen.x) + .45 * exp(-9. * (1. - screen.x)) * screen.y) * (.68 + .32 * field(point * .017));
+    tone += emulsion.y * vec3(1., .24, .16) * edgeLight * (.92 + .08 * sin(age * .6));
+    // A narrow amber fog on the far edge.
+    tone += emulsion.y * .42 * vec3(1., .62, .2) * exp(-22. * (1. - screen.x)) * (.55 + .45 * field(vec2(3., screen.y * 2.4 + age * .05)));
   }
   if (light.y > .0) {
     vec2 edge = vec2(light.y / crop.z, 0.);
     tone.rb += .33 * (vec2(grey(uv - edge), grey(uv + edge)) - luma);
   }
+  if (emulsion.x > 0.) {
+    // Faded blacks and slow uneven colour, as in an old print or tube.
+    tone = mix(tone, vec3(.27, .225, .19), .1);
+    float stain = field(screen * vec2(2.6, 2.) + age * .02) - .5;
+    tone += stain * vec3(.05, .024, -.022);
+    tone *= 1. + .022 * (noise(vec2(floor(age * 12. + .5), 7.)) - .5);
+  }
   vec2 vignette = (screen - .5) * vec2(1.34, 1.);
-  tone *= 1. - .35 * smoothstep(.27, .88, length(vignette));
+  tone *= 1. - .46 * smoothstep(.26, .92, length(vignette));
+  // Burn in highlights behind the title and the controls. Dark photographs pass almost unchanged.
+  float quiet = 0.;
+  if (zones.x > 0.) {
+    float heading = 1. - smoothstep(zones.x, zones.x + size.y * .24, point.y);
+    float desk = smoothstep(zones.y - size.y * .14, zones.y + 90., point.y);
+    float title = heading * (1. - smoothstep(.34, .8, screen.x));
+    // Divide by luminance so the warm print keeps its hue.
+    tone /= 1. + max(1.15 * heading + 1.7 * title, 2.7 * desk) * dot(tone, vec3(.2126, .7152, .0722));
+    quiet = max(heading, desk);
+  }
+  if (emulsion.x > 0.) {
+    float frame = floor(age * 12. + .5);
+    float dirt = .75 * specks(point, 74., 1., .2) + specks(point + 31., 120., 2. + mod(frame, 97.), .05)
+      + .8 * specks(point + 13., 150., 101. + mod(floor(age * 2.5), 89.), .1);
+    // Two fine vertical scratches wander and break up along the film.
+    for (float i = 0.; i < 2.; i++) {
+      float cut = floor(age * .35 + i * .5);
+      float column = size.x * noise(vec2(cut, 13. + i * 7.)) + 1.5 * sin(point.y * .006 + age * 2.);
+      float gap = smoothstep(.45, .7, field(vec2(cut * 3. + i * 9., point.y * .009)));
+      dirt += .3 * gap * (1. - smoothstep(.2, .9, abs(point.x - column)));
+    }
+    // Occasionally a curved fibre lies on the glass.
+    vec2 patch_ = vec2(430.);
+    vec2 zone = floor(point / patch_) + floor(age * .4) * vec2(5., 9.);
+    if (noise(zone + 83.) > .8) {
+      vec2 d = mod(point, patch_) - patch_ * (.35 + .3 * vec2(noise(zone + 2.), noise(zone + 3.)));
+      float radius = 26. + 42. * noise(zone + 4.);
+      float arc = atan(d.y, d.x) - 6.28 * (noise(zone + 6.) - .5);
+      float open = smoothstep(.1, .3, cos(arc) - .35);
+      dirt += .38 * open * (1. - smoothstep(.2, 1., abs(length(d) - radius)));
+    }
+    tone += dirt * emulsion.x * 3.3 * (1. - .7 * quiet) * vec3(1., .94, .86);
+  }
   // A stationary full-width exposure can have a wide matte on a reduced-motion portrait screen.
   tone = mix(tone, shadows, smoothstep(0., 72., margin));
   color = vec4(tone, 1.);
@@ -194,9 +238,10 @@ function prepareFilm(gl) {
   const size = uniform('size'), crop = uniform('crop'), focus = uniform('focus');
   const print = uniform('printSettings'), impulse = uniform('impulse'), light = uniform('light');
   const shadows = uniform('shadows'), highlights = uniform('highlights');
-  const emulsion = uniform('emulsion'), retention = uniform('retention');
+  const emulsion = uniform('emulsion'), retention = uniform('retention'), burn = uniform('zones'), clock = uniform('age');
   let uploaded, stock;
-  return (photo, box, style, fx) => {
+  return (photo, box, style, fx, time) => {
+    gl.uniform1f(clock, time);
     if (uploaded !== photo) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, photo);
       uploaded = photo;
@@ -212,6 +257,7 @@ function prepareFilm(gl) {
     gl.uniform2f(size, box.width, box.height);
     gl.uniform4f(crop, box.left, box.top, box.w, box.h);
     gl.uniform2f(focus, box.x, box.y);
+    gl.uniform2f(burn, box.flatten ? 0 : box.headingBottom, box.panelTop);
     gl.uniform3f(print, style.contrast, style.grain + .32 * fx.hat * (style.hat ?? 0), style.bloom);
     gl.uniform3f(impulse, fx.kick * (style.kick ?? 0) * .52, fx.snare * (style.snare ?? 0) * .56,
       fx.drift * (style.drift ?? 0) * .63);
@@ -220,21 +266,39 @@ function prepareFilm(gl) {
   };
 }
 
+// Twelve exposures a second, like a worn projector. Reduced motion holds one of them.
+const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+const exposure = () => calm?.matches ? 4 : Math.floor(performance.now() * .012) / 12 % 3600;
+
 export function createFilm(canvas, redraw) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false });
   let previous;
   let render = gl && prepareFilm(gl);
   canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); render = null; redraw(); });
   canvas.addEventListener('webglcontextrestored', () => { previous = null; render = prepareFilm(gl); redraw(); });
+  let last, shown, running = false;
+  function expose() {
+    shown = exposure();
+    render(...last, shown);
+  }
+  // Only the photograph is redrawn between playback frames, and only while it is on screen.
+  function age() {
+    running = Boolean(render && last && canvas.isConnected && canvas.offsetParent && last[2].wear && !calm?.matches);
+    if (!running) return;
+    if (exposure() !== shown) expose();
+    requestAnimationFrame(age);
+  }
   return (ctx, photo, box, style, fx) => {
     const { left, top, w, h } = box;
     // A quiescent print can stay in its compositor layer while the measurement cursor moves.
     const still = !(fx.kick || fx.snare || fx.hat || fx.pulse || fx.drift || fx.swell);
     const cached = still && previous?.photo === photo && previous.style === style &&
-      previous.left === left && previous.top === top && previous.w === w && previous.h === h;
-    previous = still ? { photo, style, left, top, w, h } : null;
+      previous.left === left && previous.top === top && previous.w === w && previous.h === h &&
+      previous.headingBottom === box.headingBottom && previous.panelTop === box.panelTop;
+    previous = still ? { photo, style, left, top, w, h, headingBottom: box.headingBottom, panelTop: box.panelTop } : null;
     canvas.style.display = render ? 'block' : 'none';
     if (!render) {
+      if (!ctx) return;
       // Keep the readable photo and synchronized trace even with hardware acceleration disabled.
       ctx.save();
       ctx.fillStyle = '#101211';
@@ -250,16 +314,39 @@ export function createFilm(canvas, redraw) {
       ctx.globalCompositeOperation = 'screen';
       ctx.fillStyle = tint(style.shadow);
       ctx.fillRect(0, 0, box.width, box.height);
+      ctx.globalCompositeOperation = 'source-over';
+      if (!box.flatten) {
+        const shade = ctx.createLinearGradient(0, 0, 0, box.height);
+        const at = y => Math.max(0, Math.min(1, y / box.height));
+        shade.addColorStop(0, '#171717b8');
+        shade.addColorStop(at(box.headingBottom), '#171717b8');
+        shade.addColorStop(at(box.headingBottom + 110), '#17171700');
+        shade.addColorStop(Math.max(at(box.headingBottom + 110), at(box.panelTop - 40)), '#17171700');
+        shade.addColorStop(Math.max(at(box.headingBottom + 110), at(box.panelTop + 70)), '#171717b8');
+        shade.addColorStop(1, '#171717b8');
+        ctx.fillStyle = shade;
+        ctx.fillRect(0, 0, box.width, box.height);
+      }
       ctx.restore();
       return;
     }
-    const scale = Math.min(devicePixelRatio, 2, Math.sqrt(2400000 / (box.width * box.height)));
+    const scale = Math.min(devicePixelRatio, 2, Math.sqrt(1800000 / (box.width * box.height)));
     const width = Math.round(box.width * scale), height = Math.round(box.height * scale);
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
-    } else if (cached && !box.flatten) return;
-    render(photo, box, style, fx);
-    if (box.flatten) ctx.drawImage(canvas, 0, 0, box.width, box.height);
+    } else if (cached && !box.flatten) {
+      last = [photo, box, style, fx];
+      if (!running) age();
+      return;
+    }
+    if (box.flatten) {
+      render(photo, box, style, fx, Math.floor((box.time ?? 0) * 12) / 12);
+      ctx.drawImage(canvas, 0, 0, box.width, box.height);
+      return;
+    }
+    last = [photo, box, style, fx];
+    expose();
+    if (!running) age();
   };
 }

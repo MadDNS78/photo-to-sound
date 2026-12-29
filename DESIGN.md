@@ -1,5 +1,17 @@
 # SoundScape / Lakeform
 
+## Projected instrument
+
+Dark, minimal and worn, with the mood of projected light on old film. The photograph is the surface: controls sit directly on it without panels. Red `#F4573F` is the only lit colour. It marks what is sounding, selected or measured, the profile title and the import key, and bleeds sideways like phosphor. Everything else is warm off-white ink.
+
+Each profile has its own film stock: Dust is burnt red, Pulse is plum, Drift is moss. Grain, dust, fine scratches, faded blacks, a vignette, slight weave and a red light leak belong to the print. They are generated in `film.js`, run at twelve exposures a second and stay barely noticeable. The weave stays around one or two pixels so the measured contour remains on its edge. Text and keys lie above the print and never carry the texture. Reduced motion holds a single exposure. Standby uses the same print. `film.js` burns in highlights behind the title and controls, so bright photographs stay readable. These treatments are presentation-only and never reach the analysis or the saved source.
+
+The controls are the one place for hardware. Profiles, Loop and Beat are mechanical keys: a latched key stays down and its lamp lights. Play is a domed key in a collar, lit from behind while running. The knob has a knurled rim, a brushed cap with fixed light and a segmented lamp ring that shows its travel. Save, Share and Import stay flat, so the instrument remains the focus.
+
+Notes, rhythm ticks, waveform and playhead share one time axis, and the waveform is the scrubber. The unplayed contour is ink and the played contour is red. Show only frequency and note at the measured point. Avoid decorative readouts, fake data, frames and extra HUD graphics.
+
+This section takes precedence over the sections below. Dialogs and the Signal Lab keep a panel surface.
+
 ## Art direction
 
 Minimal Scandinavian editorial design. Use neutral black, white and grays across the interface. Photography carries all color. Explore uses the full-bleed misty lake photograph. The supplied 22-line waveform is decorative and shares the photo’s crop. Its center is anchored to the waterline in the source image. Wider screens place the editorial copy to the left over a localized contrast gradient. Portrait layouts keep the wave inside the photo and place the copy and glass actions below it as the reflection fades into the dark canvas. Moment overlays, collection thumbnails and Signal Lab plots use their actual source data.

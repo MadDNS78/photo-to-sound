@@ -5,6 +5,7 @@ import { imageBlob, visual, analyze, decode, FULL_REGION } from './pictures.js';
 import { extract } from './engine.js';
 import { measure, readingAt, duration as dustBars, grooves } from './scan.js';
 import { profiles, arrangeProfile, renderProfile } from './profiles.js';
+import { TAKES, arrangeCinema, renderCinema } from './cinema.js';
 import { createFilm, measureOutput, opticalProfile } from './film.js';
 import { plot, drawEnvelope } from './scan-view.js';
 
@@ -17,14 +18,17 @@ const selectedProfile = () => profile.querySelector('input:checked').value;
 const heard = get('heard-region');
 const tuning = get('tuning');
 const beat = get('beat');
-const view = get('view');
+const takeKey = get('take');
 const feedback = get('feedback');
 const photoSeek = get('scan-seek');
 const loop = get('repeat');
 const stage = get('listen');
 const controls = document.querySelector('.listen-controls');
-const crop = get('region-form');
 let region = FULL_REGION;
+// Saved moments keep the view they were stored with.
+let view = 'cursor';
+// Engine 1 is the first Listen renderer. Its saved moments keep it.
+let engine = 2, take = 1;
 const envelope = get('sound-envelope');
 const clock = seconds => '00:' + String(Math.floor(seconds)).padStart(2, '0');
 let picture, points, plan, sound, playing = false, fraction = 0, importId = 0;
@@ -60,10 +64,7 @@ function printRegion(photo, [left, top, right, bottom]) {
 
 function draw() {
   if (stage.hidden || !picture?.raster || !frame) return;
-  frame.overlay = crop.hidden && get('overlay').checked;
-  const print = crop.hidden ? picture.raster : (picture.fullPrint ??= printRegion(picture.photo, FULL_REGION));
-  imageBox = plot(canvas, film, print, sound, fraction, view.value === 'scroll' && crop.hidden, frame, motion.matches || !crop.hidden);
-  if (!crop.hidden && imageBox && selection) drawSelection(selection);
+  imageBox = plot(canvas, film, picture.raster, sound, fraction, view === 'scroll', frame, motion.matches);
 }
 
 function showPosition(position) {
@@ -120,8 +121,8 @@ function play() {
 function preparePlayback() {
   const id = selectedProfile();
   // Respect the last bar even when a room return continues beyond it.
-  const boundary = id === 'dust' && sound.hits.length ? dustBars :
-    id === 'pulse' ? plan.timeline.at(-1).time : undefined;
+  const boundary = sound.boundary ?? (id === 'dust' && sound.hits.length ? dustBars :
+    id === 'pulse' ? plan.timeline.at(-1).time : undefined);
   sound.playback = playbackBuffer(sound.channels, pressed(loop), boundary);
   sound.energy = measureOutput(sound.playback.channels);
   drawEnvelope(envelope, sound.playback.channels);
@@ -131,13 +132,17 @@ async function prepare() {
   const id = selectedProfile();
   const preset = profiles[id];
   const selection = ++selectionId;
-  beat.hidden = id !== 'dust';
+  const cinematic = engine === 2 && id !== 'raw';
+  beat.hidden = !cinematic && id !== 'dust';
+  takeKey.hidden = !cinematic;
+  takeKey.querySelector('span').textContent = 'Take ' + take;
   dial.closest('.level-dial').hidden = id === 'raw';
   if (id === 'raw') player.setEffect(null, 0);
   else configureDial(dialMode(id));
   if (!points?.length) return;
   const previous = sound?.playback.duration;
-  const liveBeat = playing && composition?.id === 'dust' && id === 'dust' && composition.tuning === tuning.value;
+  const reusable = composition?.id === id && composition.tuning === tuning.value && (!cinematic || composition.take === take);
+  const liveBeat = playing && reusable && (cinematic || id === 'dust');
   pendingPlay ||= playing;
   if (!liveBeat) player.pause(fraction);
   transport.disabled = seek.disabled = photoSeek.disabled = true;
@@ -150,13 +155,21 @@ async function prepare() {
   try {
     const bank = await banks.get(id);
     if (selection !== selectionId) return;
-    if (composition?.id !== id || composition.tuning !== tuning.value) {
+    if (!reusable) {
       const geometry = { points, samples: picture.geometry.samples };
-      composition = arrangeProfile(geometry, id, tuning.value, bank);
+      if (cinematic) {
+        feedback.hidden = false;
+        feedback.textContent = 'Composing…';
+        // Let the message appear before the arrangement occupies the thread.
+        await new Promise(resolve => setTimeout(resolve, 30));
+        if (selection !== selectionId) return;
+      }
+      composition = cinematic ? arrangeCinema(geometry, id, tuning.value, bank, take)
+        : arrangeProfile(geometry, id, tuning.value, bank);
       composition.id = id;
       composition.tuning = tuning.value;
     }
-    sound = renderProfile(composition, id, pressed(beat), groove);
+    sound = cinematic ? renderCinema(composition, pressed(beat), groove) : renderProfile(composition, id, pressed(beat), groove);
     sound.visual = opticalProfile(id, preset.visual);
     plan = sound.plan;
   } catch (error) {
@@ -176,13 +189,8 @@ async function prepare() {
   }
   transport.disabled = seek.disabled = photoSeek.disabled = false;
   feedback.hidden = true;
-  const bpm = preset.bpm && (id !== 'dust' || pressed(beat)) ? preset.bpm + ' BPM' : '';
-  const key = id === 'raw' && tuning.selectedIndex === 0 ? '' : tuning.selectedOptions[0].text;
-  get('photo-spec').textContent = [bpm, key].filter(Boolean).join(' / ');
   document.body.dataset.profile = id;
   get('photo-title').textContent = preset.label;
-  get('profile-mood').textContent = preset.label;
-  get('mood').value = '';
   plan.highest = Math.min(...plan.events.map(point => point.y));
   plan.center = plan.events.reduce((sum, point) => sum + point.y, 0) / plan.events.length;
   if (plan.voices) {
@@ -216,21 +224,28 @@ export async function openPhoto(source, record = null) {
   if (!record?.listen) {
     profile.querySelector('input[value=dust]').checked = true;
     groove = 'punch';
+    engine = 2;
+    take = 1;
     beat.setAttribute('aria-pressed', 'true');
     loop.setAttribute('aria-pressed', 'false');
-    view.selectedIndex = tuning.selectedIndex = 0;
+    view = 'cursor';
+    tuning.selectedIndex = 0;
     configureDial(dialMode('dust'), patterns.indexOf(groove));
   }
   if (record?.listen) {
     const settings = record.listen;
     profile.querySelector('input[value="' + settings.id + '"]').checked = true;
     tuning.value = settings.tuning;
-    view.value = settings.view;
+    view = settings.view;
+    engine = settings.engine ?? 1;
+    take = settings.take ?? 1;
     groove = settings.groove;
     beat.setAttribute('aria-pressed', String(settings.beat));
     loop.setAttribute('aria-pressed', String(settings.loop));
     if (settings.id !== 'raw') configureDial(dialMode(settings.id), settings.dial);
   }
+  // Raw is retired from the selector. Moments saved with it still reopen as they were.
+  profile.querySelector('.raw').hidden = record?.listen?.id !== 'raw';
   syncActions();
   envelope.replaceChildren();
   player.stop();
@@ -239,10 +254,6 @@ export async function openPhoto(source, record = null) {
   feedback.hidden = false;
   feedback.textContent = 'Analyzing photo…';
   get('photo-title').textContent = '';
-  get('photo-spec').textContent = '';
-  get('source-name').textContent = '';
-  get('source-name').textContent = '';
-  get('image-size').textContent = '';
   try {
     if (source instanceof Blob && source.size > 30 * 1024 * 1024) throw new Error('Choose a photo under 30 MB.');
     const file = source;
@@ -253,16 +264,13 @@ export async function openPhoto(source, record = null) {
     picture.originalImage = file;
     picture.title = record?.title ?? (file.name?.replace(/\.[^.]+$/, '').slice(0, 80).trim() || 'SoundScape');
     const { photo } = picture;
-    get('source-name').textContent = file.name || picture.title;
-    get('source-name').title = get('source-name').textContent;
-    get('image-size').textContent = 'Optical input / ' + photo.naturalWidth + ' × ' + photo.naturalHeight;
     picture.raster = printRegion(photo, region);
     draw();
     points = analyze(photo, region, image => {
       picture.geometry = record?.geometry ?? extract(image);
       return measure(image, picture.geometry);
     });
-    if (!points.length) throw new Error('No continuous edge found. Try a tighter crop or another photo.');
+    if (!points.length) throw new Error('No continuous edge found. Try a photo with a clearer edge.');
     await prepare();
   } catch (error) {
     if (ticket !== importId) return;
@@ -296,7 +304,11 @@ beat.onclick = () => {
   beat.setAttribute('aria-pressed', String(!pressed(beat)));
   prepare();
 };
-view.onchange = () => { draw(); syncActions(); };
+
+takeKey.onclick = () => {
+  take = take % TAKES + 1;
+  void prepare();
+};
 
 function seekTo(position) {
   if (!plan) return;
@@ -322,7 +334,7 @@ photoSeek.onpointerdown = event => {
   const initial = (imageBox.active.x - plan.first) / plan.span;
   const { left, w } = imageBox;
   const bounds = canvas.getBoundingClientRect();
-  const fixed = view.value === 'scroll' && !motion.matches;
+  const fixed = view === 'scroll' && !motion.matches;
   function move(pointer) {
     const position = fixed ? initial + (start - pointer.clientX) / (w * plan.span)
       : ((pointer.clientX - bounds.left - left) / w - plan.first) / plan.span;
@@ -348,50 +360,16 @@ const layout = new ResizeObserver(measureFrame);
 for (const part of [canvas, controls, heading]) layout.observe(part);
 measureFrame();
 
-export function editSource() {
-  if (!picture?.photo) return null;
-  return { title: picture.title, originalImage: picture.originalImage, geometry: picture.geometry,
-    region, photo: picture.photo, record: savedMoment };
-}
-
-export async function changeRegion(next, geometry) {
-  const measured = analyze(picture.photo, next, image => measure(image, geometry));
-  if (!measured.length) throw new Error('Choose a region with a continuous contour.');
-  picture.raster = printRegion(picture.photo, next);
-  region = next;
-  picture.geometry = geometry;
-  points = measured;
-  composition = undefined;
-  player.stop();
-  await prepare();
-}
-
-let selection;
-export function previewRegion(bounds) {
-  selection = bounds;
-  draw();
-}
-
-function drawSelection(selection) {
-  const { left, top, w, h } = imageBox;
-  const [x, y, right, bottom] = selection;
-  const ctx = canvas.getContext('2d');
-  ctx.save();
-  ctx.strokeStyle = '#e5e3d5';
-  ctx.lineWidth = 1.5;
-  ctx.shadowBlur = 4;
-  ctx.shadowColor = '#101410';
-  ctx.strokeRect(left + x * w, top + y * h, (right - x) * w, (bottom - y) * h);
-  ctx.restore();
-}
+export const currentGeometry = () => picture?.geometry;
 
 function settings() {
   const id = selectedProfile();
   const pattern = id === 'dust' && pressed(beat) ? grooves[groove].label : '';
+  const cinematic = engine === 2 && id !== 'raw';
   return {
-    id, label: [profiles[id].label, pattern, tuning.selectedOptions[0].text].filter(Boolean).join(' · '),
+    id, label: [profiles[id].label, cinematic && 'Take ' + take, pattern, tuning.selectedOptions[0].text].filter(Boolean).join(' · '),
     tuning: tuning.value, groove, beat: pressed(beat), dial: id === 'raw' ? 0 : dial.valueAsNumber,
-    loop: pressed(loop), view: view.value
+    loop: pressed(loop), view, ...(engine === 2 && { engine, take })
   };
 }
 
@@ -460,7 +438,6 @@ export async function renameListen(event) {
     if (savedMoment?.id !== renamed.id) return;
     savedMoment = renamed;
     picture.title = title;
-    if (!picture.originalImage.name) get('source-name').textContent = title;
     manage.close();
     saveStatus.textContent = 'Moment renamed';
   } catch {
@@ -492,7 +469,7 @@ function videoFrames() {
   const bounds = { output: true, panelTop: frame.height, headingBottom: 0 };
   videoFilm ??= createFilm(document.createElement('canvas'), () => {});
   return { frame, draw: position => plot(frame, videoFilm, picture.raster, sound, position,
-    view.value === 'scroll', bounds, motion.matches) };
+    view === 'scroll', bounds, motion.matches) };
 }
 
 export const shareSource = {

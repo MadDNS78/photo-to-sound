@@ -3,10 +3,12 @@ import { wireDial } from './controls.js';
 import { loadInstruments } from './instruments.js';
 import { ENGINE_VERSION, SUPPORTED_ENGINE_VERSIONS, SAMPLE_RATE, contourTimeline, durationFor, positionAt, render } from './engine.js';
 import { renderOutput, createPlayer, playbackBuffer, remapPosition } from './audio.js';
-import { CAPTURE_MUSIC, MOOD_PRESETS, ROOTS, SCALES, hasPitch, musicSettings, sameMusic, scaleNotes } from './music.js';
+import { CAPTURE_MUSIC, MOOD_PRESETS, ROOTS, SCALES, hasPitch, musicSettings, sameMusic } from './music.js';
 import { FULL_REGION, analyze, decode, drawTrace, drawTracePlayback, imageBlob, projectPoint, visual } from './pictures.js';
 import { deleteMoment, getMoment, listMoments, putMoment } from './storage.js';
 import { wireShare } from './share.js';
+import { createFilm, opticalProfile } from './film.js';
+import { profiles } from './profiles.js';
 
 const referenceMoment = {
   id: 'reference-warm',
@@ -55,13 +57,8 @@ const playbackCanvas = get('trace-playback');
 const playbackContext = playbackCanvas.getContext('2d');
 const stage = document.querySelector('.moment-stage');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const regionForm = get('region-form');
 const progress = get('progress');
 const loop = get('loop');
-const interpretation = get('interpretation');
-const musicPanel = get('musical-interpretation');
-const musicInputs = ['enabled', 'root', 'scale', 'low', 'high'].map(field => get('music-' + field));
-const regionFields = [...regionForm.querySelectorAll('input')];
 let current, draft, picture, pcm, playback;
 let analysisTicket = 0, routeTicket = 0;
 let collectionUrls = [];
@@ -96,24 +93,6 @@ function renderVersion(moment) {
   return sameInterpretation(moment) || legacyMood ? moment.record.engineVersion : ENGINE_VERSION;
 }
 
-function syncMusicControls() {
-  const { enabled, root, scale, low, high } = current.music;
-  const supported = hasPitch(current.mapping);
-  const [toggle, rootField, scaleField, lowField, highField] = musicInputs;
-  toggle.checked = enabled && supported;
-  toggle.disabled = !supported || get('mood').disabled;
-  get('music-note').hidden = supported;
-  get('music-settings').hidden = !toggle.checked;
-  rootField.value = root;
-  scaleField.value = scale;
-  lowField.value = low;
-  highField.value = high;
-  get('music-notes').textContent = scaleNotes(current.music).map(note => {
-    const names = ROOTS[note].split(' / ');
-    return names[root === 5 || [1, 3, 8, 10].includes(root) ? names.length - 1 : 0];
-  }).join(' · ');
-}
-
 const player = createPlayer((fraction, state) => {
   audioState = state;
   const duration = playback?.duration ?? 0;
@@ -146,13 +125,11 @@ const configureSpace = wireDial(player, null, null, () => {
 function syncControls() {
   const hasAudio = Boolean(pcm);
   get('play').disabled = loop.disabled = progress.disabled = !hasAudio;
-  get('mood').disabled = !current.geometry.samples?.some(value => value !== 0);
   const saved = isSaved(current);
   get('save').disabled = saving || !hasAudio || saved;
   const saveLabel = saved ? 'Saved' : current.record ? 'Save remix' : 'Save';
   const editable = saved && !publicMoments.has(current.record.id);
   get('rename-form').hidden = get('delete').hidden = !editable;
-  syncMusicControls();
   get('save').setAttribute('aria-label', saveLabel);
   get('save-label').textContent = saveLabel;
   get('save').title = saveLabel;
@@ -163,9 +140,6 @@ function syncControls() {
 function prepareSound() {
   resumeAfterSeek = undefined;
   player.stop();
-  const suggestion = activeMood(current.geometry.suggested);
-  get('suggested').textContent = 'Suggested · ' + MOOD_PRESETS[suggestion];
-  get('suggested').hidden = current.mood === suggestion;
   const samples = current.geometry.samples;
   const version = renderVersion(current);
   const hasContour = samples?.some(value => value !== 0);
@@ -252,30 +226,7 @@ function drawPhotoWave() {
   drawWavePaths(profile, projected, bins, Math.min(canvas.width * .032, canvas.height * .09));
 }
 
-function drawContourProfile(visible) {
-  const profile = get('contour-wave');
-  profile.replaceChildren();
-  const points = current.geometry.segment;
-  profile.toggleAttribute('hidden', !visible || points.length < 2);
-  if (profile.hidden) return;
-  const ys = points.map(point => point[1]);
-  const low = Math.min(...ys), high = Math.max(...ys);
-  const range = Math.max(.015, high - low);
-  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path.setAttribute('d', points.map((point, i) => (i ? 'L' : 'M') + (640 * i / (points.length - 1)) + ' ' +
-    (15 + 98 * (point[1] - low) / range)).join(' '));
-  profile.append(path);
-}
-
-function regionValues() {
-  return regionFields.map(field => Number(field.value) / 100);
-}
-
 function drawOverlay() {
-  if (!get('listen').hidden) {
-    listen.previewRegion(regionForm.hidden ? null : regionValues());
-    return;
-  }
   if (!current || !picture || !photoElement.clientWidth) return;
   const ratio = Math.min(window.devicePixelRatio || 1, 2000 / photoElement.clientWidth);
   canvas.width = Math.round(photoElement.clientWidth * ratio);
@@ -286,13 +237,9 @@ function drawOverlay() {
   const scale = Math.min(canvas.width / picture.photo.naturalWidth, canvas.height / picture.photo.naturalHeight);
   const w = picture.photo.naturalWidth * scale, h = picture.photo.naturalHeight * scale;
   stage.style.setProperty('--photo-visible-height', h / ratio + 'px');
-  const preview = regionForm.hidden ? null : regionValues();
-  const geometry = get('overlay').checked ? current.geometry : { points: [], segment: [] };
+  const { geometry } = current;
   const box = [(canvas.width - w) / 2, canvas.height - h, w, h];
-  canvas.setAttribute('aria-hidden', String(!get('overlay').checked && !preview));
-  canvas.setAttribute('aria-label', preview ? 'Analysis region over the source photo' : 'Extracted contour over the source photo');
-  drawTrace(ctx, box, geometry, current.region, preview);
-  drawContourProfile(get('overlay').checked);
+  drawTrace(ctx, box, geometry, current.region, null);
   projected = geometry.segment.map(point => projectPoint(point, box, current.region));
   drawPhotoWave();
   markerRadius = Math.max(3, 4.5 * ratio);
@@ -325,30 +272,16 @@ new ResizeObserver(drawOverlay).observe(photoElement);
 reducedMotion.addEventListener('change', drawPlayback);
 
 function updateConfidence(geometry = current.geometry) {
-  const text = !geometry.samples ? 'No continuous contour found. Adjust the region to isolate a visible edge.'
-    : !geometry.samples.some(value => value !== 0) ? 'The extracted contour is nearly flat. Try a region with more variation.'
-      : geometry.confidence < 0.65 ? 'The contour has gaps. Playback uses the highlighted segment. Adjust the region to isolate a clearer edge.' : '';
+  const text = !geometry.samples ? 'No continuous contour found. Try a photo with a clearer edge.'
+    : !geometry.samples.some(value => value !== 0) ? 'The extracted contour is nearly flat. Try a photo with more variation.'
+      : geometry.confidence < 0.65 ? 'The contour has gaps. Playback uses the highlighted segment.' : '';
   get('confidence').textContent = text;
   get('confidence').hidden = !text;
-}
-
-function syncMoodSelector() {
-  const selector = get('mood');
-  selector.querySelector('[data-original-mood]')?.remove();
-  if (current.record && (current.record.mood === 'Raw' || !Object.hasOwn(MOOD_PRESETS, current.record.mood))) {
-    const original = new Option(current.record.mood, current.record.mood);
-    original.dataset.originalMood = '';
-    selector.add(original);
-  }
-  selector.value = current.mood;
 }
 
 function displayCurrent() {
   get('moment-name').textContent = current.title;
   get('title').value = current.title;
-  syncMoodSelector();
-  regionForm.hidden = true;
-  get('correct').setAttribute('aria-expanded', 'false');
   prepareSound();
   updateConfidence();
   drawOverlay();
@@ -376,10 +309,7 @@ async function showMoment(moment, ticket) {
   stage.style.setProperty('--moment-photo', 'url("' + decoded.url + '")');
   stage.style.setProperty('--photo-ratio', picture.photo.naturalWidth + ' / ' + picture.photo.naturalHeight);
   photoElement.src = picture.url;
-  get('overlay').checked = true;
   loop.setAttribute('aria-pressed', 'false');
-  interpretation.open = false;
-  musicPanel.open = false;
   displayCurrent();
   get('moment-title').focus();
 }
@@ -426,29 +356,15 @@ async function showCollection(ticket) {
 }
 
 const listenStage = get('listen');
-const editor = get('advanced');
 const fields = get('edit-fields');
 const momentActions = document.querySelector('.player-actions');
 
 function positionControls(listening) {
   get(listening ? 'print-moment-actions' : 'original-actions').append(momentActions);
-  get(listening ? 'listen-editor' : 'original-editor').append(editor);
   (listening ? get('manage-fields') : get('moment').querySelector('.moment-details')).append(fields);
-  interpretation.open = musicPanel.open = false;
-  regionForm.hidden = true;
-  get('overlay').checked = true;
-  get('music-settings').hidden = get('music-note').hidden = listening;
-  get('profile-mood').hidden = !listening;
   get('delete').hidden = get('rename-form').hidden = true;
   document.querySelector('.moment-details').prepend(get('confidence'));
-  if (listening) get('listen-editor').prepend(get('confidence'));
-  musicInputs[0].closest('label').hidden = listening;
-  if (listening) {
-    get('mood').querySelector('[data-original-mood]')?.remove();
-    get('mood').disabled = false;
-    get('mood').value = '';
-    get('suggested').hidden = true;
-  }
+  if (listening) get('listen-notes').append(get('confidence'));
 }
 
 async function startListen(moment) {
@@ -458,8 +374,8 @@ async function startListen(moment) {
   await listen.openPhoto(moment.originalImage, moment);
   if (!listenStage.hidden) {
     get('photo-title').focus({ preventScroll: true });
-    const data = listen.editSource();
-    if (data?.geometry) updateConfidence(data.geometry);
+    const geometry = listen.currentGeometry();
+    if (geometry) updateConfidence(geometry);
   }
 }
 
@@ -556,94 +472,6 @@ for (const input of [get('import'), get('camera')]) {
     if (file) void importPhoto(file);
   };
 }
-get('overlay').onchange = drawOverlay;
-interpretation.ontoggle = () => {
-  if (interpretation.open || regionForm.hidden) return;
-  regionForm.hidden = true;
-  get('correct').setAttribute('aria-expanded', 'false');
-  drawOverlay();
-};
-function setRegionFields(region) {
-  regionFields[0].max = regionFields[1].max = 90;
-  regionFields[2].min = regionFields[3].min = 10;
-  regionFields.forEach((field, i) => { field.value = Math.round(region[i] * 100); });
-  updateRegionBounds();
-}
-
-get('correct').onclick = () => {
-  const source = listenStage.hidden ? current : listen.editSource();
-  if (!source) return;
-  regionForm.hidden = !regionForm.hidden;
-  get('correct').setAttribute('aria-expanded', String(!regionForm.hidden));
-  setRegionFields(source.region);
-  drawOverlay();
-  if (!regionForm.hidden) regionFields[0].focus();
-};
-get('correct').setAttribute('aria-controls', 'region-form');
-get('cancel-region').onclick = () => {
-  regionForm.hidden = true;
-  get('correct').setAttribute('aria-expanded', 'false');
-  drawOverlay();
-  get('correct').focus();
-};
-get('reset-region').onclick = () => {
-  setRegionFields(FULL_REGION);
-  drawOverlay();
-};
-function updateRegionBounds() {
-  regionFields[0].max = Number(regionFields[2].value) - 10;
-  regionFields[1].max = Number(regionFields[3].value) - 10;
-  regionFields[2].min = Number(regionFields[0].value) + 10;
-  regionFields[3].min = Number(regionFields[1].value) + 10;
-}
-regionForm.oninput = () => {
-  updateRegionBounds();
-  drawOverlay();
-};
-
-regionForm.onsubmit = async event => {
-  event.preventDefault();
-  const region = regionValues();
-  if (region[2] <= region[0] || region[3] <= region[1]) { message('Choose a valid analysis region.'); return; }
-  const ticket = ++analysisTicket;
-  const original = current;
-  if (!listenStage.hidden) {
-    const source = listen.editSource();
-    if (!source) return;
-    try {
-      const geometry = analyze(source.photo, region);
-      regionForm.hidden = true;
-      get('correct').setAttribute('aria-expanded', 'false');
-      await listen.changeRegion(region, geometry);
-      if (ticket !== analysisTicket) return;
-      updateConfidence(geometry);
-      if (draft?.originalImage === source.originalImage) Object.assign(draft, { region, geometry });
-      get('correct').focus();
-    } catch (error) {
-      message(error.message || 'Choose a different region.');
-    }
-    return;
-  }
-  player.stop();
-  message('Analyzing region…');
-  await new Promise(resolve => setTimeout(resolve, 0));
-  if (ticket !== analysisTicket || current !== original) return;
-  try {
-    const geometry = analyze(picture.photo, region);
-    const mood = activeMood(current.mood === current.geometry.suggested ? geometry.suggested : current.mood);
-    const revised = { ...current, geometry, region, mood, record: undefined };
-    draft = revised;
-    if (location.hash === '#draft') {
-      current = draft;
-      displayCurrent();
-      message();
-      get('correct').focus();
-    } else location.hash = 'draft';
-  } catch (error) {
-    message(error.message || 'The region could not be analyzed.');
-  }
-};
-
 const repeatOn = () => loop.getAttribute('aria-pressed') === 'true';
 const isPlaying = () => audioState === 'playing' || audioState === 'loading';
 
@@ -678,45 +506,6 @@ progress.onchange = () => {
   if (resume && pcm && position < 1) void player.play(playback.channels, repeatOn(), position);
   else player.pause(position);
 };
-function refreshInterpretation() {
-  const restart = isPlaying();
-  prepareSound();
-  if (restart && pcm) void player.play(playback.channels, repeatOn());
-}
-
-get('mood').onchange = async () => {
-  if (!listenStage.hidden) {
-    const opened = listen.editSource();
-    if (!opened) return;
-    listen.leaveListen();
-    listenStage.hidden = true;
-    positionControls(false);
-    draft = { ...opened, mood: get('mood').value, mapping: 'frequency', music: musicSettings(CAPTURE_MUSIC) };
-    delete draft.photo;
-    delete draft.record;
-    history.replaceState(null, '', '#draft');
-    await showMoment(draft, routeTicket);
-    musicPanel.open = true;
-    get('mood').focus();
-    return;
-  }
-  current.mood = get('mood').value;
-  refreshInterpretation();
-};
-
-for (const input of musicInputs) {
-  input.onchange = () => {
-    const [toggle, rootField, scaleField, lowField, highField] = musicInputs;
-    let low = Number(lowField.value);
-    let high = Number(highField.value);
-    if (input === lowField) high = Math.max(low, high);
-    if (input === highField) low = Math.min(low, high);
-    current.music = musicSettings({
-      enabled: toggle.checked, root: Number(rootField.value), scale: scaleField.value, low, high
-    });
-    refreshInterpretation();
-  };
-}
 window.addEventListener('pagehide', player.stop);
 window.addEventListener('hashchange', route);
 
@@ -743,7 +532,6 @@ get('save').onclick = async () => {
     if (routeTicket !== ticket || current !== opened) return;
     if (current.mood === mood && sameMusic(current.music, music) && (current.space ?? 0) === space) {
       current.record = record;
-      syncMoodSelector();
       history.replaceState(null, '', '#moment/' + record.id);
     }
     message(original ? 'Remix saved to your collection.' : 'Saved to your collection.');
@@ -809,9 +597,11 @@ wireShare(() => !listenStage.hidden ? listen.shareSource : {
 const lake = document.querySelector('.hero-image');
 const trace = get('standby-trace');
 let shoreline;
+const standbyFilm = createFilm(get('standby-film'), exposeStandby);
+const standbyStock = opticalProfile('dust', profiles.dust.visual);
 function exposeStandby() {
   const width = trace.clientWidth, height = trace.clientHeight;
-  if (!width || !height || !lake.naturalWidth) return;
+  if (!width || !height || !lake.complete || !lake.naturalWidth) return;
   const scale = Math.min(2, devicePixelRatio);
   trace.width = Math.round(width * scale);
   trace.height = Math.round(height * scale);
@@ -821,6 +611,8 @@ function exposeStandby() {
   const w = lake.naturalWidth * crop, h = lake.naturalHeight * crop;
   const left = (width - w) * (width <= 740 ? .68 : .5);
   const top = (height - h) * .5;
+  standbyFilm(null, lake, { width, height, left, top, w, h, x: 0, y: 0, headingBottom: 0, panelTop: height }, standbyStock,
+    { kick: 0, snare: 0, hat: 0, pulse: 0, drift: 0, swell: 0 });
   shoreline ??= analyze(lake, FULL_REGION).segment;
   const ridge = shoreline.map(([x, y]) => [left + x * w, top + y * h]);
   if (ridge.length < 2) return;
@@ -841,7 +633,7 @@ function exposeStandby() {
     ridgePath.lineTo(px,py);
     if (i <= cursor) exposed.lineTo(px,py);
   });
-  const phosphor = '#e77c9f';
+  const phosphor = '#f4573f';
   stroke(ridgePath, '#111511b5', 3.2);
   stroke(ridgePath, '#f4ead8ca', 1.15);
   stroke(exposed, phosphor, 1.65, 4);
@@ -867,17 +659,17 @@ function exposeStandby() {
     previous = px;
   }
   const beam = ctx.createLinearGradient(0,0,0,height);
-  beam.addColorStop(0,'#e77c9f00');
-  beam.addColorStop(.28,'#e77c9f66');
+  beam.addColorStop(0,'#f4573f00');
+  beam.addColorStop(.28,'#f4573f66');
   beam.addColorStop(.57,phosphor);
-  beam.addColorStop(.94,'#e77c9f00');
+  beam.addColorStop(.94,'#f4573f00');
   const rule = new Path2D();
   rule.moveTo(x,0);
   rule.lineTo(x,height);
   stroke(rule,beam,1,4);
   const ring = new Path2D();
   ring.arc(x,y,r,0,2*Math.PI);
-  ctx.fillStyle = '#b7416621';
+  ctx.fillStyle = '#f4573f21';
   ctx.fill(ring);
   stroke(ring,phosphor,1.5,7);
   const hair = new Path2D();
@@ -904,11 +696,29 @@ function dismissGuide() {
   }
 }
 
+// The first listen uses the same player and Dust defaults as an imported photograph.
+async function openExample() {
+  const ticket = ++analysisTicket;
+  message('Loading example…');
+  try {
+    const { originalImage, geometry } = await loadReferenceMoment(composedWarmMoment);
+    if (ticket !== analysisTicket) return;
+    draft = {
+      profileDraft: true, title: 'Example', originalImage, geometry, region: FULL_REGION,
+      mapping: 'frequency', mood: activeMood(geometry.suggested), music: musicSettings(CAPTURE_MUSIC)
+    };
+    if (location.hash === '#draft') await route();
+    else location.hash = 'draft';
+  } catch (error) {
+    if (ticket === analysisTicket) message(error.message || 'The example could not load.');
+  }
+}
+
 onboardingDialog.onclick = event => {
   const button = event.target.closest('button');
   if (!button) return;
   dismissGuide();
-  if (button.value === 'example') location.hash = 'moment/' + composedWarmMoment.id;
+  if (button.value === 'example') void openExample();
   else get('capture-title').focus();
 };
 

@@ -4,8 +4,7 @@ import createCache from '@emotion/cache';
 import createEmotionServer from '@emotion/server/create-instance';
 import { renderToString } from 'react-dom/server';
 import { GlobalStyles, ThemeProvider } from '@mui/material';
-import { MOOD_PRESETS, OCTAVES, ROOTS, SCALES } from '../src/music.js';
-import { InstrumentButton, GlassButton, GlassIconButton, GlassInput, GlassSelect, GlassSurface, PlaybackProgress, PlaybackSlider, RegionSlider, theme, variables } from './theme.js';
+import { InstrumentButton, GlassButton, GlassIconButton, GlassInput, GlassSelect, GlassSurface, PlaybackProgress, PlaybackSlider, theme, variables } from './theme.js';
 
 function CameraIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>;
@@ -34,7 +33,7 @@ function ProfileKeys() {
   return <fieldset id="profile">
     <legend>Profile</legend>
     {Object.entries(signals).map(([id, path]) =>
-      <label key={id} className={id}>
+      <label key={id} className={id} hidden={id === 'raw'}>
         <input type="radio" name="mood" value={id} defaultChecked={id === 'dust'} />
         <svg aria-hidden="true" viewBox="0 0 32 24"><path d={path} /></svg>
         <span>{id[0].toUpperCase() + id.slice(1)}</span>
@@ -110,10 +109,7 @@ function Listen() {
       </figure>
       <div className="listen-heading">
         <div className="print-title">
-          <p className="source-label">Listen</p>
           <h1 id="photo-title" tabIndex="-1">Dust</h1>
-          <p id="photo-spec" />
-          <p id="source-name" />
         </div>
         <div className="print-actions">
           <GlassButton type="button" id="choose" aria-label="Import a photo" title="Import a photo"><PhotoIcon />Import a photo</GlassButton>
@@ -123,49 +119,43 @@ function Listen() {
 
       </div>
       <p id="feedback" role="status">Analyzing photo…</p>
-      <GlassSurface className="listen-controls">
-        <div className="listen-transport">
-          <GlassIconButton id="transport" type="button" aria-label="Play" variant="contained">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path id="transport-icon" d="M7 4L20 12 7 20Z" /></svg>
-          </GlassIconButton>
-          <GlassIconButton id="repeat" type="button" aria-label="Loop" aria-pressed="false" title="Loop · play seamlessly">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15m-14 16-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3" /></svg>
-          </GlassIconButton>
-          <div className="listen-timing">
-            <svg id="sound-wave" viewBox="0 0 640 128" preserveAspectRatio="none" role="img" aria-label="Audio amplitude">
-              <defs>
-                <clipPath id="heard"><rect id="heard-region" width="0" height="128" /></clipPath>
-              </defs>
-              <g id="sound-envelope" />
-              <use href="#sound-envelope" clipPath="url(#heard)" />
-            </svg>
-            <PlaybackSlider id="seek" type="range" min="0" max="1" step=".001" defaultValue="0" aria-label="Playback position" disabled />
+      <div className="listen-controls">
+        <div className="timeline">
+          <svg id="sound-wave" viewBox="0 0 640 128" preserveAspectRatio="none" role="img" aria-label="Audio amplitude">
+            <defs>
+              <clipPath id="heard"><rect id="heard-region" width="0" height="128" /></clipPath>
+            </defs>
+            <g id="sound-envelope" />
+            <use href="#sound-envelope" clipPath="url(#heard)" />
+          </svg>
+          <PlaybackSlider id="seek" type="range" min="0" max="1" step=".001" defaultValue="0" aria-label="Playback position" disabled />
+        </div>
+        <div className="desk">
+          <div className="desk-transport">
+            <GlassIconButton id="transport" type="button" aria-label="Play" variant="contained">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path id="transport-icon" d="M7 4L20 12 7 20Z" /></svg>
+            </GlassIconButton>
+            <GlassIconButton id="repeat" type="button" aria-label="Loop" aria-pressed="false" title="Loop · play seamlessly">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15m-14 16-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3" /></svg>
+            </GlassIconButton>
+            <output id="clock">00:00 / 00:00</output>
           </div>
-          <output id="clock">00:00 / 00:00</output>
+          <ProfileKeys />
+          <div className="tuning-controls">
+            <GlassButton type="button" id="beat" aria-pressed="true" title="Beat">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 8v4m4-8v12m4-10v8m4-12v16m4-10v4" /></svg>Beat
+            </GlassButton>
+            <GlassButton type="button" id="take" title="Next interpretation of this photograph">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7a7 7 0 0 1 12 1m0-4v4h-4M16 13a7 7 0 0 1-12-1m0 4v-4h4" /></svg><span>Take 1</span>
+            </GlassButton>
+            <GlassSelect id="tuning" label="Key">
+              <option value="minor">A minor</option><option value="dm7">D minor 7</option>
+            </GlassSelect>
+          </div>
           <ToneDial id="listen-dial" />
         </div>
-        <div className="listen-options">
-          <ProfileKeys />
-          <div className="mapping">
-            <div className="beat-switch">
-              <span className="dial-label">Beat</span>
-              <GlassButton type="button" id="beat" aria-pressed="true" aria-label="Beat" title="Beat">
-                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 8v4m4-8v12m4-10v8m4-12v16m4-10v4" /></svg>
-              </GlassButton>
-            </div>
-            <div><label className="dial-label" htmlFor="tuning">Key</label>
-              <GlassSelect id="tuning" label="Pitch mapping">
-                <option value="minor">A minor</option><option value="dm7">D minor 7</option>
-              </GlassSelect>
-            </div>
-          </div>
-        </div>
-        <div id="listen-editor" />
-      </GlassSurface>
-      <footer className="print-edge">
-        <span id="image-size" />
-        <span>Explore. Listen. Create.</span>
-      </footer>
+        <div id="listen-notes" />
+      </div>
     </section>;
 }
 
@@ -187,6 +177,7 @@ function App() {
       <figure className="brand-photo">
         <div className="hero-landscape">
           <img className="hero-image" src="./assets/mist-lake.jpg" alt="" width="1137" height="631" fetchPriority="high" />
+          <canvas id="standby-film" aria-hidden="true" />
           <canvas id="standby-trace" aria-hidden="true" />
         </div>
       </figure>
@@ -195,12 +186,12 @@ function App() {
         <h1 id="capture-title" tabIndex="-1">Find the unheard<span>.</span></h1>
         <p className="hero-support">Turn your visual moments into audible experiences.</p>
       </div>
-      <GlassSurface className="standby-controls">
+      <div className="standby-controls">
         <div className="actions">
           <InstrumentButton type="button" variant="contained" className="import-action" data-pick="import"><PhotoIcon />Import a photo</InstrumentButton>
           <InstrumentButton type="button" data-pick="camera"><CameraIcon />Use camera</InstrumentButton>
         </div>
-      </GlassSurface>
+      </div>
       <footer className="print-edge">
         <span>Explore. Listen. Create.</span>
         <div id="onboarding-dialog" hidden>
@@ -230,7 +221,7 @@ function App() {
           <canvas id="trace" role="img" aria-label="Extracted contour over the source photo"></canvas>
           <canvas id="trace-playback" aria-hidden="true"></canvas>
         </div>
-        <GlassSurface className="player-panel">
+        <div className="player-panel">
           <div className="transport">
             <GlassIconButton id="play" type="button" variant="contained" aria-label="Play" title="Play">
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -257,67 +248,7 @@ function App() {
           <div className="player-options">
             <div id="original-actions"><MomentActions /></div>
           </div>
-          <div id="original-editor">
-          <div id="advanced">
-          <details id="interpretation" className="interpretation">
-            <summary>Image interpretation</summary>
-            <div id="profile-view" className="listen-setting">
-            <div><label className="dial-label" htmlFor="view">Playhead</label>
-              <GlassSelect id="view" label="Playhead">
-                <option value="cursor">Moving cursor</option><option value="scroll">Moving photo</option>
-              </GlassSelect>
-            </div>
-            </div>
-            <div className="trace-options">
-              <label><input id="overlay" type="checkbox" defaultChecked /> Extracted contour</label>
-              <svg id="contour-wave" viewBox="0 0 640 128" preserveAspectRatio="none" role="img" aria-label="Extracted contour profile" hidden></svg>
-              <GlassButton id="correct" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>Adjust Region</GlassButton>
-            </div>
-            <form id="region-form" hidden>
-              <fieldset>
-                <legend>Analysis region</legend>
-                <p>Move the four edges to isolate a shape, then analyze the region.</p>
-                <div className="region-controls">
-                  <label>Left <RegionSlider name="left" type="range" min="0" max="90" defaultValue="0" /></label>
-                  <label>Top <RegionSlider name="top" type="range" min="0" max="90" defaultValue="0" /></label>
-                  <label>Right <RegionSlider name="right" type="range" min="10" max="100" defaultValue="100" /></label>
-                  <label>Bottom <RegionSlider name="bottom" type="range" min="10" max="100" defaultValue="100" /></label>
-                </div>
-                <div className="actions"><GlassButton type="submit" variant="contained">Analyze region</GlassButton><GlassButton type="button" id="reset-region">Use full photo</GlassButton><GlassButton type="button" id="cancel-region">Cancel</GlassButton></div>
-              </fieldset>
-            </form>
-          </details>
-          <details id="musical-interpretation" className="interpretation">
-            <summary>Musical interpretation</summary>
-            <div className="mood">
-              <label htmlFor="mood">Mood</label>
-              <GlassSelect id="mood" label="Mood">
-                <option id="profile-mood" value="" disabled hidden>Dust</option>
-                {Object.entries(MOOD_PRESETS).filter(([id]) => id !== 'Raw').map(([mood, label]) => <option key={mood} value={mood}>{label}</option>)}
-              </GlassSelect>
-              <p id="suggested" hidden></p>
-            </div>
-            <label><input id="music-enabled" type="checkbox" aria-describedby="music-note" /> Quantize pitch</label>
-            <p id="music-note" hidden>Quantization is available for pitch-based interpretations.</p>
-            <div id="music-settings" className="music-settings" hidden>
-              <label>Root note <GlassSelect id="music-root" label="Root note">{ROOTS.map((name, root) =>
-                <option key={root} value={root}>{name}</option>
-              )}</GlassSelect></label>
-              <label>Scale <GlassSelect id="music-scale" label="Scale">{Object.entries(SCALES).map(([scale, { label }]) =>
-                <option key={scale} value={scale}>{label}</option>
-              )}</GlassSelect></label>
-              <label>Lowest octave <GlassSelect id="music-low" label="Lowest octave">{OCTAVES.map(octave =>
-                <option key={octave}>{octave}</option>
-              )}</GlassSelect></label>
-              <label>Highest octave <GlassSelect id="music-high" label="Highest octave">{OCTAVES.map(octave =>
-                <option key={octave}>{octave}</option>
-              )}</GlassSelect></label>
-              <p><span className="micro">Scale notes</span> <span id="music-notes"></span></p>
-            </div>
-          </details>
-          </div>
-          </div>
-        </GlassSurface>
+        </div>
       </div>
       <div className="moment-details">
         <p id="confidence" className="status-note" role="status" hidden></p>
@@ -328,7 +259,7 @@ function App() {
       <h1 id="collection-title" tabIndex="-1">Your collection</h1>
       <p>Your saved moments stay in this browser. Export the ones you want to keep.</p>
       <ul id="moments" className="collection-grid"></ul>
-      <GlassSurface id="empty" hidden><p>Add your own moments to this collection.</p><GlassButton variant="contained" href="#capture">Listen</GlassButton></GlassSurface>
+      <div id="empty" hidden><p>Add your own moments to this collection.</p><GlassButton variant="contained" href="#capture">Listen</GlassButton></div>
     </section>
     <input id="import" type="file" accept="image/*" hidden />
     <input id="camera" type="file" accept="image/*" capture="environment" hidden />

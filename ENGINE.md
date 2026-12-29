@@ -129,3 +129,12 @@ Raw gives stronger contour gestures firmer plucks and lighter gestures a softer 
 ## Engine 17 composed Warm
 
 Quantized Warm keeps the contour melody and its onscreen timing. Quieter repeated notes and broken-chord piano answers in longer gaps give the melody more space. A restrained clarinet and two bowed bass entries support the phrase as it returns to the selected root. The approved example uses A natural minor. Earlier saved moments keep their own engine.
+
+
+## Listen engine 2: cinematic arc and takes
+
+Dust, Pulse and Drift now build eight bars with an opening, a build, a peak at half time and a release (24, 20 and 26.7 seconds, plus 5.2 seconds of decay). The contour still drives the piece. Its measured landmarks place the sampled notes, the average height of each quarter of the picture chooses between two chords, and contrast, bends and slope set drum velocity, extra strokes and the weight of the peak. Pulse and the second half of Dust read the contour height for a sequenced line that snaps to the current chord. Everything stays in the selected key.
+
+New layers are synthesized in `cinema.js`: detuned saw pads, a sub bass with audible upper partials, a rising breath with an impact, low brass and a shared stereo hall. The drum kit has ghost strokes, fills, open hats and its own room. The kick briefly lowers bass and pads. Beat now works in all three profiles. A stereo compressor, level matching and a soft limiter finish the mix.
+
+Take cycles through four interpretations of the same photograph. Take and contour seed the chord progression, sequence pattern, ghosts and fills, so a render is reproducible. New moments store `engine: 2` and `take`. Moments without an engine use the first Listen renderer unchanged.

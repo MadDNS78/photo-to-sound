@@ -98,17 +98,7 @@ body:has(#capture:not([hidden])) .masthead {
   background: linear-gradient(180deg, transparent 62%, #10101069 84%, var(--canvas));
   pointer-events: none;
 }
-.hero-wave {
-  position: absolute;
-  top: calc(100% * var(--reflection-row) / var(--photo-height));
-  left: calc(var(--crop-x) + var(--wave-shift));
-  width: min(62cqw, 66rem);
-  height: auto;
-  transform: translate(-50%, -50%);
-  opacity: .46;
-  filter: drop-shadow(0 1px 3px #10101042);
-  pointer-events: none;
-}
+
 .hero-copy {
   position: relative;
   isolation: isolate;
@@ -131,13 +121,7 @@ body:has(#capture:not([hidden])) .masthead {
   text-wrap: balance;
   overflow-wrap: normal;
 }
-.hero-experience {
-  margin-bottom: clamp(.85rem, 2.2vw, 1.65rem);
-  color: #e0e0e0;
-  font-size: .73rem;
-  letter-spacing: .19em;
-  text-transform: uppercase;
-}
+
 .hero-support { color: #e8e8e8; margin: 0; font-size: clamp(.875rem, 1.35vw, 1rem); text-wrap: pretty; }
 .hero-copy .actions { margin-top: clamp(1rem, 2vw, 1.65rem); gap: .55rem; }
 .hero-copy .actions [data-pick="camera"]:not(:hover) { border-color: #ffffff60; background-color: #ffffff0d; }
@@ -308,7 +292,7 @@ canvas { max-width: 100%; }
   .brand-photo::after {
     background: linear-gradient(180deg, transparent 66%, #10101084 82%, var(--canvas));
   }
-  .hero-wave { width: min(96cqw, 37rem); }
+  
   .hero-copy {
     width: auto;
     max-width: 33rem;
@@ -422,10 +406,7 @@ button.import-action {
 /* Analog Romanticism — the same dark anodized surface on all instruments. */
 body {
 
-
-
-
-  --shine: inset 0 0 13px #c6537921, 0 0 8px #c6537924;
+  --shine: inset 0 0 13px #f4573f21, 0 0 8px #f4573f24;
   --etch: inset 0 1px #fff3d414, inset 0 -2px 3px #06070654, 0 2px 4px #0003;
   --brushed: repeating-linear-gradient(3deg, #f8eaca03 0 1px, #05080505 1px 3px);
   --print: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='164' height='164'%3E%3Cfilter id='w'%3E%3CfeTurbulence baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23w)' opacity='.047' d='M0 0h164v164H0z'/%3E%3C/svg%3E");
@@ -479,15 +460,15 @@ body:has(#listen:not([hidden]), #capture:not([hidden]), #moment:not([hidden])) .
     linear-gradient(180deg, transparent 62%, #1012117a 86%, var(--canvas));
 }
 .hero-image, .collection-card img { filter: saturate(.74) sepia(.13) contrast(1.05); }
-.hero-wave { filter: drop-shadow(0 0 8px #fff5cd4a); }
+
 .hero-copy h1, .moment-heading h1, #collection-title, .lab h1 { color: #f0ebd6; font-weight: 505; }
 .hero-copy h1::after, #collection-title::after, .moment-heading h1::after, .lab h1::after {
   content: ''; display: block; width: clamp(32px,4vw,70px); height: 2px;
   margin-top: .3em; background: var(--signal); box-shadow: var(--shine);
 }
-.hero-copy .hero-experience { color: var(--muted); font-weight: 500; letter-spacing: .14em; }
+
 #collection { padding-bottom: 3rem; }
-#collection :is(.collection-card,#empty), .lab-panel, .moment-stage .player-panel, body dialog[open] {
+.lab-panel, body dialog[open] {
   border: 1px solid #d5c9a754;
   background: var(--print), var(--brushed), linear-gradient(112deg, #41473ba8, #151914aa 68%, #6f44382e), #171b18ba;
   box-shadow: inset 0 1px #fff8cc22, inset 0 -2px 1px #0004, 0 9px 28px #0003;
@@ -517,7 +498,7 @@ body dialog[open] { background-color: #181d19f7; }
 .transport #play { --control-size: clamp(50px,5vw,68px); }
 .player-panel .player-options { border-top: 1px solid var(--line); padding-top: 1rem; }
 .player-panel .interpretation summary { letter-spacing: .14em; color: var(--muted); }
-.interpretation[open] summary::after { color: var(--live); filter: drop-shadow(0 0 4px #e77c9f80); }
+.interpretation[open] summary::after { color: var(--live); filter: drop-shadow(0 0 4px #f4573f80); }
 body :is(.collection-card, .hero-copy button, dialog button, .player-panel button, .mapping select, #profile label, .lab-panel button) {
   transition: background-color .16s, color .16s, transform .14s, box-shadow .22s, border-color .16s;
 }
@@ -530,29 +511,29 @@ body :is(button, select, summary, a, #profile label):focus-visible {
 }
 body .transport #play, body .transport #loop[aria-pressed=true],
 body .listen-controls #repeat[aria-pressed=true], button[data-saved=true] {
-  color: #fff2d6; border-color: #fb739c;
-  background: radial-gradient(ellipse at 60% 0, #f0709840, #a23b6229 58%), #261b20ae;
-  box-shadow: inset 0 0 15px #e77c9f2d, var(--shine);
+  color: #fff2d6; border-color: #fb8573;
+  background: radial-gradient(ellipse at 60% 0, #f0817040, #a2493b29 58%), #261b20ae;
+  box-shadow: inset 0 0 15px #f4573f2d, var(--shine);
 }
 .transport #play { border-radius: 50%; }
 body .transport #loop { border: 1px solid var(--control-line); border-radius: 10px; }
 .transport #play[data-playing=true], #transport.running {
-  background: radial-gradient(ellipse at 66% 4%, #ff98b83f, #a5365941 62%), #3e1a25bd;
-  box-shadow: inset 0 0 16px #f3448554, 0 0 9px #e77c9f91, 0 0 34px #e77c9f73;
+  background: radial-gradient(ellipse at 66% 4%, #ffa6983f, #a5453641 62%), #3e1f1abd;
+  box-shadow: inset 0 0 16px #f35b4454, 0 0 9px #f4573f91, 0 0 34px #f4573f73;
 }
 body button:is(#repeat,#loop).at-end {
-  color: #ff97b9; border-color: #ec759e; box-shadow: inset 0 0 13px #c6537933, var(--shine);
+  color: #ffa597; border-color: #ec8575; box-shadow: inset 0 0 13px #f4573f33, var(--shine);
 }
 body :is(#play, #transport) svg, body :is(#repeat, #loop)[aria-pressed=true] svg {
-  filter: drop-shadow(0 0 5px #e77c9f78);
+  filter: drop-shadow(0 0 5px #f4573f78);
 }
 #progress { --ink: var(--live); --control-thumb: 12px; }
-#progress::-webkit-slider-thumb { box-shadow: 0 0 11px #e77c9fa3; }
-#progress::-moz-range-thumb { box-shadow: 0 0 11px #e77c9fa3; }
+#progress::-webkit-slider-thumb { box-shadow: 0 0 11px #f4573fa3; }
+#progress::-moz-range-thumb { box-shadow: 0 0 11px #f4573fa3; }
 #audio-wave, #sound-wave { stroke: var(--ink); }
-#audio-wave use, #sound-wave use { stroke: var(--live); filter: drop-shadow(0 0 2px #e77c9f8f); }
+#audio-wave use, #sound-wave use { stroke: var(--live); filter: drop-shadow(0 0 2px #f4573f8f); }
 #rendered-amplitude path { stroke: inherit; }
-#photo-wave use { stroke: var(--live); filter: drop-shadow(0 0 3px #e77c9f76); }
+#photo-wave use { stroke: var(--live); filter: drop-shadow(0 0 3px #f4573f76); }
 #photo-wave #contour-amplitude path { stroke: inherit; }
 #photo-wave { stroke: var(--ink); }
 .lab-panel canvas { background: #0d120f; border-color: var(--line); }
@@ -585,7 +566,7 @@ body :is(#play, #transport) svg, body :is(#repeat, #loop)[aria-pressed=true] svg
   position: absolute; inset: 20%; border-radius: 50%;
   transform: rotate(calc(var(--sweep) - 135deg));
   background: radial-gradient(circle at 55% 40%, #343632 8%, #191c18 65%, #0c0f0d 76%);
-  box-shadow: inset 0 1px 1px #fff3, 0 2px 5px #000a, 0 0 7px #e77c9f50;
+  box-shadow: inset 0 1px 1px #fff3, 0 2px 5px #000a, 0 0 7px #f4573f50;
 }
 .dial-face::before {
   content: ''; position: absolute; left: calc(50% - 1px); top: 5%; height: 27%; width: 2px;
@@ -601,8 +582,8 @@ body :is(#play, #transport) svg, body :is(#repeat, #loop)[aria-pressed=true] svg
   text-transform: none; letter-spacing: -.032em;
 }
 .level-dial:is(.turning,:focus-within,:hover) .level-readout {
-  color: #ff9cb8;
-  text-shadow: 0 0 7px #e77c9f77;
+  color: #ffa99c;
+  text-shadow: 0 0 7px #f4573f77;
 }
 
 .level-dial:is(.turning,:focus-within,:hover):has([aria-label=Phase], [aria-label=Space])::after {
@@ -614,17 +595,17 @@ body :is(#play, #transport) svg, body :is(#repeat, #loop)[aria-pressed=true] svg
 }
 .level-dial:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 4px; }
 .level-dial:is(.turning,:focus-within,:hover) { border-color: var(--ink); box-shadow: var(--shine); }
-.level-dial.turning .dial-face { box-shadow: inset 0 2px 5px #0007, 0 0 11px #e77c9f77; }
+.level-dial.turning .dial-face { box-shadow: inset 0 2px 5px #0007, 0 0 11px #f4573f77; }
 
 @media (hover: hover) {
   body :is(.collection-card,button,a.MuiButton-root,.mapping select,#profile label):not(:disabled):hover {
-    border-color: #e6a3b4;
-    box-shadow: inset 0 0 10px #fff2d20f, 0 0 13px #e75a8833;
+    border-color: #e6aca3;
+    box-shadow: inset 0 0 10px #fff2d20f, 0 0 13px #e76d5a33;
   }
 }
 body :is(button, .collection-card, #profile label):not(:disabled):active {
   transform: translateY(1px);
-  box-shadow: inset 0 2px 7px #06070799, 0 0 12px #fb659748;
+  box-shadow: inset 0 2px 7px #06070799, 0 0 12px #fb796548;
 }
 @media (max-width: 520px) {
   .level-dial { --diameter: 48px; }
@@ -641,20 +622,18 @@ body :is(#transport,.transport #play)::after {
   content: ''; pointer-events: none; position: absolute;
   width: 42%; height: 118%; left: 79%; bottom: 60%; opacity: .36;
   transform-origin: 50% 100%; transform: rotate(31deg);
-  background: radial-gradient(ellipse at 42% 76%, #ff9aaf9c 0, #e77c9f54 22%, transparent 64%);
+  background: radial-gradient(ellipse at 42% 76%, #ffa79a9c 0, #f4573f54 22%, transparent 64%);
   filter: blur(3px); transition: opacity .27s, transform .28s;
 }
 body :is(#transport.running,.transport #play[data-playing=true],#transport:hover,.transport #play:hover)::after {
   opacity: .92; transform: rotate(27deg) scale(1.13);
 }
 body .transport #play[data-playing=true], body #transport.running {
-  border-color: #ff87ac;
-  box-shadow: inset 0 0 20px #e77c9f47, 0 0 10px #e77c9f92, 0 0 35px #e77c9f67, 0 0 56px #c653792b;
+  border-color: #ff9787;
+  box-shadow: inset 0 0 20px #f4573f47, 0 0 10px #f4573f92, 0 0 35px #f4573f67, 0 0 56px #f4573f2b;
 }
-.listen-controls .level-dial:has(input[aria-label=Groove]) {
-  --diameter: clamp(62px,5.9vw,86px);
-}
-.level-dial.turning .level-readout { color: #ff91b7; }
+
+.level-dial.turning .level-readout { color: #ffa091; }
 .moment-heading #moment-title { margin: 0; font-size: clamp(1.9rem,3.8vw,3.6rem); font-weight: 500; }
 .moment-heading #moment-title::after { display: none; }
 .moment-heading > div::after {
@@ -677,11 +656,11 @@ body .player-panel :is(button,input,select):focus-visible, .collection-grid :foc
   outline: 2px solid #fff4da; outline-offset: 3px;
 }
 @media (max-width: 430px) {
-  .listen-controls .level-dial:has(input[aria-label=Groove]) { --diameter: 54px; }
+  
   .moment-heading #moment-title { font-size: 1.65rem; }
 }
 @media (max-width: 369px) {
-  .listen-controls .level-dial:has(input[aria-label=Groove]) { --diameter: 48px; }
+  
   .level-dial .level-readout { font-size: 9px; }
 }
 
@@ -690,12 +669,12 @@ body :is(.player-panel, .lab-panel, dialog, .hero-copy, .moment-heading) :is(but
   transition: color .14s, background-color .18s, border-color .16s, transform .085s, box-shadow .155s;
 }
 body :is(.player-panel, .lab-panel, dialog, .listen-controls) :is(select:not(:disabled):focus, summary:focus-visible) {
-  border-color: #fd8baa;
+  border-color: #fd9a8b;
   box-shadow: inset 0 2px 6px #0007, 0 0 0 1px #fff3cc47, var(--shine);
 }
 body :is(.mapping, .mood, .interpretation, .lab-panel) :is(select, summary):active {
   transform: translateY(1px);
-  box-shadow: inset 0 3px 6px #07090799, 0 0 10px #e77c9f42;
+  box-shadow: inset 0 3px 6px #07090799, 0 0 10px #f4573f42;
 }
 body :is(.player-panel,.lab-panel) summary {
   border-radius: 6px; margin-inline: -5px; padding-inline: 5px;
@@ -703,7 +682,7 @@ body :is(.player-panel,.lab-panel) summary {
 body .interpretation[open] > summary { color: #eee8cf; text-shadow: 0 0 7px #f4e3bf33; }
 body .interpretation summary:hover { background-color: #e6d9ba0b; }
 body .player-panel :is(button[aria-expanded=true],button[aria-pressed=true]) {
-  box-shadow: inset 0 2px 6px #100f0ce0, inset 0 0 14px #c6537933, var(--shine);
+  box-shadow: inset 0 2px 6px #100f0ce0, inset 0 0 14px #f4573f33, var(--shine);
 }
 body :is(#loop,#repeat).at-end::after {
   content: ''; position: absolute; width: 6px; height: 6px; border-radius: 50%; inset: 5px 5px auto auto;
@@ -713,10 +692,10 @@ body .moment-heading button:active, body .player-panel button:enabled:active, bo
   box-shadow: inset 0 3px 7px #100f0cbf, 0 1px 1px #ffffff10; transform: translateY(1px) scale(.988);
 }
 body :is(#seek,#progress):is(:hover,:active):enabled::-webkit-slider-thumb {
-  box-shadow: 0 0 0 4px #e77c9f22, 0 0 16px #e77c9fe6;
+  box-shadow: 0 0 0 4px #f4573f22, 0 0 16px #f4573fe6;
 }
 body :is(#seek,#progress):is(:hover,:active):enabled::-moz-range-thumb {
-  box-shadow: 0 0 0 4px #e77c9f22, 0 0 16px #e77c9fe6;
+  box-shadow: 0 0 0 4px #f4573f22, 0 0 16px #f4573fe6;
 }
 body :is(#seek,#progress):enabled:active::-webkit-slider-thumb { transform: scale(1.16); }
 body :is(#seek,#progress):enabled:active::-moz-range-thumb { transform: scale(1.16); }
@@ -729,15 +708,14 @@ body .transport .level-dial .level-readout { text-transform: none; letter-spacin
   .level-dial .dial-face, #transport::after, .transport #play::after { transition: none; }
 }
 
-
 /* The optical print and the same engraved controls continue through Explore and Collection. */
 body { --mono: ui-monospace, 'SFMono-Regular', Consolas, monospace; }
 .masthead nav a[aria-current] { box-shadow: 0 5px 9px -7px #fff3da; }
 #capture .hero-copy h1, #collection-title { letter-spacing: -.052em; line-height: 1.03; }
-.hero-copy .hero-experience, .moment-heading h1, .collection-card span {
+.moment-heading h1, .collection-card span {
   font: 520 .7rem/1.45 var(--font); text-transform: uppercase; letter-spacing: .19em;
 }
-#capture .hero-wave { opacity: .78; }
+
 #capture .brand-photo::after {
   background: var(--print), linear-gradient(93deg,#12211955 10%,#2f291c0d 72%,#cc624c21),
     linear-gradient(180deg,#0e181531,transparent 58%,#10121191 93%, var(--canvas));
@@ -754,11 +732,11 @@ body .print-actions button svg {
   stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round;
 }
 body :is(.print-actions button[data-saved=true], dialog button[type=submit][value=example],.hero-copy .import-action:enabled) {
-  background: radial-gradient(ellipse at 70% 0, #ff73a430, transparent 78%), #2819209c;
-  color: #fff3db; border-color: #fd86a8; box-shadow: inset 0 0 15px #e77c9f2d, var(--shine);
+  background: radial-gradient(ellipse at 70% 0, #ff867330, transparent 78%), #2819209c;
+  color: #fff3db; border-color: #fd9686; box-shadow: inset 0 0 15px #f4573f2d, var(--shine);
 }
 body .print-actions button:enabled:hover, body .hero-copy button:enabled:hover {
-  border-color: #ff9fbb; box-shadow: inset 0 1px 7px #fff3ce22, var(--shine); background-color: #2e2328c9;
+  border-color: #ffac9f; box-shadow: inset 0 1px 7px #fff3ce22, var(--shine); background-color: #2e2328c9;
 }
 body .print-actions button:active { transform: translateY(1px); box-shadow: inset 0 3px 8px #000b; }
 
@@ -802,7 +780,7 @@ body:has(#collection:not([hidden])) {
 .collection-card strong { padding: .6rem 1.1rem 0; font-size: 1.17rem; letter-spacing: -.026em; }
 .collection-card span { padding-inline: 1.1rem; color: var(--muted); font: 500 .68rem/1.6 var(--mono); letter-spacing: .065em; }
 #collection .collection-card:is(:hover,:focus-visible) {
-  border-color: #ed99aa; box-shadow: var(--etch), var(--shine);
+  border-color: #eda499; box-shadow: var(--etch), var(--shine);
 }
 #collection .collection-card:is(:hover,:focus-visible) img { filter: saturate(.88) contrast(1.06); }
 #collection #empty { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: 1rem; }
@@ -814,7 +792,7 @@ body dialog::backdrop { background: #0c100ec9; }
 #share-dialog .actions { display: grid; grid-template-columns: 1fr; gap: 9px; }
 #share-dialog #export-ready { grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); }
 #share-dialog #export-status:not(:empty) { font: .78rem/1.45 var(--mono); overflow-wrap: anywhere; margin: .85rem 0; }
-#share-dialog #download, #share-dialog #native-share { border-color: #ee789f; box-shadow: var(--shine); }
+#share-dialog #download, #share-dialog #native-share { border-color: #ee8878; box-shadow: var(--shine); }
 body dialog form[method=dialog] { margin-top: 1rem; }
 #manage-dialog .actions { flex-wrap: nowrap; margin: .4rem 0 1rem; }
 #manage-dialog input { flex: 1; width: 0; }
@@ -837,7 +815,7 @@ body .moment-heading button[data-pick] { background-color: #121713b3; }
 body .player-panel .player-actions button { min-height: 44px; }
 #collection .collection-card strong { overflow-wrap: anywhere; }
 #moment .moment-heading .import-action { flex-shrink: 0; white-space: nowrap; }
-#export-ready #native-share { border-color: #ee789f; box-shadow: var(--shine); }
+#export-ready #native-share { border-color: #ee8878; box-shadow: var(--shine); }
 #share-dialog .actions button { white-space: normal; }
 #manage-dialog input { min-width: 4rem; }
 #manage-dialog label { display: block; margin-bottom: .35rem; }
@@ -870,7 +848,7 @@ body {
   --phosphor: #a4ad9b;
   --optical-glass: #222723;
   --etched: inset 0 1px #fff3d414, inset 0 -2px 3px #06070654;
-  --shine: inset 0 0 13px #c6537921, 0 0 8px #c6537924;
+  --shine: inset 0 0 13px #f4573f21, 0 0 8px #f4573f24;
   --mono: 'SFMono-Regular',Consolas,'Liberation Mono',monospace;
   --sheet: linear-gradient(138deg,#3b433ade,#1b201cde 61%,#252923df),#151915;
   --nav-height: clamp(68px,8.8svh,92px);
@@ -904,7 +882,7 @@ body .listen .print-actions button, body .moment-heading .import-action, body .h
   border-radius: var(--pill);
   box-shadow: var(--engraved);
 }
-body :is(.player-panel, .listen-controls,.lab-panel, .collection-card, .standby-controls, dialog[open]) {
+body :is(.lab-panel, dialog[open]) {
   --pill: 5px; --radius: 12px; --glass: #171d19cc;
   --control-line: #b7bfaa89; --line: #c5cabb44;
   color: var(--ink);
@@ -912,10 +890,6 @@ body :is(.player-panel, .listen-controls,.lab-panel, .collection-card, .standby-
   border: 1px solid #989f8c99; border-radius: var(--radius);
   box-shadow: inset 0 1px #eeeacf24, inset 0 -2px #04080566,0 13px 36px #060a0737;
   backdrop-filter: blur(10px) saturate(.72); -webkit-backdrop-filter: blur(10px) saturate(.72);
-}
-body .listen .listen-controls, body #moment .player-panel {
-  background: var(--print), linear-gradient(112deg,#40463b7c,#151a17a6 56%,#28292391),#151a17bd;
-  border-radius: 12px; box-shadow: inset 0 1px #eeeacf26,inset 0 -2px #04080566,0 13px 36px #060a0742;
 }
 body :is(.player-panel, .listen-controls, .lab-panel, dialog) :is(button:enabled, select, input[type=text]) {
   background-image: linear-gradient(173deg,#fffad80d,transparent 58%);
@@ -934,22 +908,22 @@ body :is(button,.MuiButton-root,select,input[type=text],a,summary):focus-visible
 }
 body :is(#transport,.transport #play, .transport #loop[aria-pressed=true],
   .listen-controls #repeat[aria-pressed=true], button[data-saved=true]:enabled) {
-  color: #ffece7; border: 1px solid #d97394;
-  background: var(--lit-face); box-shadow: inset 0 0 13px #dc789424, var(--engraved);
+  color: #ffece7; border: 1px solid #d98173;
+  background: var(--lit-face); box-shadow: inset 0 0 13px #dc857824, var(--engraved);
 }
 body #listen #transport, body #moment .transport #play {
-  color: var(--ink); border-radius: 50%; border-color: #d48599aa;
-  background: radial-gradient(ellipse at 63% 0,#ee84a322,transparent 67%),#312428ed;
+  color: var(--ink); border-radius: 50%; border-color: #d49085aa;
+  background: radial-gradient(ellipse at 63% 0,#ee928422,transparent 67%),#312428ed;
   box-shadow: inset 0 1px #fcf3df38, inset 0 -3px 4px #160e0e6e, 0 2px 4px #0005;
 }
 body #listen #transport.running,body #moment .transport #play[data-playing=true] {
   color: #fff3ea; border-color: var(--live);
-  background: radial-gradient(circle at 54% 26%,#824554,#41222e 78%);
-  box-shadow: inset 0 0 16px #f189a63d, 0 0 14px #c6537940;
+  background: radial-gradient(circle at 54% 26%,#824d45,#412622 78%);
+  box-shadow: inset 0 0 16px #f197893d, 0 0 14px #f4573f40;
 }
 :is(#transport,.transport #play)::after { display: none; }
 body #moment .transport #loop { border-radius: var(--pill); border-color: var(--control-line); }
-#listen #sound-wave use, #played-audio, #moment #audio-wave use { filter: drop-shadow(0 0 2px #e77c9f55); }
+#listen #sound-wave use, #played-audio, #moment #audio-wave use { filter: drop-shadow(0 0 2px #f4573f55); }
 #moment #audio-wave use { stroke: var(--live); }
 .moment-stage .player-panel .mood { grid-template-columns: minmax(0,1fr); gap: .3rem; }
 #moment .player-panel .mood select { width: 100%; }
@@ -959,7 +933,7 @@ body #moment .transport #loop { border-radius: var(--pill); border-color: var(--
 body .level-dial { background: radial-gradient(circle,#131713 57%,#32372f 62%,#111611 67%); border-color: #88887994; }
 body .level-dial .dial-face { box-shadow: inset 0 1px 1px #e6e3cf54, inset 0 -1px 2px #050805c9, 0 2px 5px #000b; }
 .level-dial input[type=range] { position: absolute; inset: 0; z-index: 1; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: grab; touch-action: none; }
-body #listen .MuiButton-root[aria-pressed=true] { border-color: #c65379; color: var(--ink); }
+body #listen .MuiButton-root[aria-pressed=true] { border-color: #f4573f; color: var(--ink); }
 body :is(dialog, #collection .collection-card, #collection #empty) { border-radius: 10px; }
 body dialog[open] { background-color: #171b18f7; border-color: #777e70; }
 body #moment .moment-heading .import-action,body .print-actions button {
@@ -991,3 +965,40 @@ body:has(#collection:not([hidden])) .masthead { background: #10151080; border-bo
 body #collection #collection-title { font-weight: 480; text-transform: none; letter-spacing: -.045em; }
 #collection .collection-card span { font-variant-numeric: tabular-nums; }
 #collection > p { font-size: .92rem; color: var(--muted); }
+
+/* Knurled knob in a recessed well. A segmented lamp ring shows the travel. Light on the cap stays put while it turns. */
+body .level-dial {
+  --diameter: clamp(72px,5.4vw,84px);
+  border: 0; background: radial-gradient(circle at 50% 28%, #2e2420, #0d0908 72%);
+  box-shadow: inset 0 3px 7px #000d, inset 0 -1px 1px #f1e9e01f, 0 1px #f1e9e02e;
+}
+body .level-dial::before, body .level-dial::after {
+  inset: 4%; mask-composite: intersect;
+  background: repeating-conic-gradient(from 225deg, #f1e9e033 0 5.5deg, transparent 5.5deg 10deg);
+  mask-image: radial-gradient(closest-side, transparent 83%, #000 85%), conic-gradient(from 225deg, #000 266deg, transparent 0);
+}
+body .level-dial::after {
+  background: repeating-conic-gradient(from 225deg, var(--live) 0 5.5deg, transparent 5.5deg 10deg);
+  mask-image: radial-gradient(closest-side, transparent 83%, #000 85%), conic-gradient(from 225deg, #000 var(--sweep), transparent 0);
+}
+body .level-dial .dial-face {
+  inset: 18%; background: repeating-conic-gradient(#0b0807 0 5deg, #5b4a41 6deg 8deg, #0b0807 9deg 10deg);
+  box-shadow: 0 4px 7px #000c, 0 0 0 1px #0b0807;
+}
+.dial-face::after {
+  content: ''; position: absolute; inset: 11%; border-radius: 50%;
+  transform: rotate(calc(135deg - var(--sweep)));
+  background: radial-gradient(circle at 50% 0, #fff3e62e, transparent 62%),
+    conic-gradient(from 20deg, #2a211d, #64534a 11%, #2b221e 24%, #1d1613 42%, #55463e 58%, #261d19 72%, #1b1412 88%, #2a211d);
+  box-shadow: inset 0 1px 1px #fff3e659, inset 0 -2px 3px #000b;
+}
+body .level-dial .dial-face::before {
+  z-index: 1; left: calc(50% - 1.5px); top: 13%; width: 3px; height: 27%; border-radius: 1px;
+  background: #ff8a72; box-shadow: 0 0 6px var(--live), 0 0 0 1px #0b0807;
+}
+body .level-dial .level-readout {
+  bottom: -5px; padding: 2px 4px; font-size: .66rem; letter-spacing: .02em; color: var(--ink);
+  text-shadow: 0 0 3px #0b0807, 0 0 3px #0b0807;
+}
+body .level-dial:is(.turning,:focus-within,:hover) { border: 0; box-shadow: inset 0 3px 7px #000d, inset 0 -1px 1px #f1e9e01f, 0 1px #f1e9e059; }
+body .level-dial.turning::after { filter: brightness(1.25) drop-shadow(0 0 3px var(--live)); }
