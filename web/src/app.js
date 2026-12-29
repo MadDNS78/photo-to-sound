@@ -18,20 +18,33 @@ const referenceMoment = {
 };
 referenceMoment.duration = durationFor(referenceMoment.mood, referenceMoment.mapping, referenceMoment.engineVersion);
 
-async function loadReferenceMoment() {
+const composedWarmMoment = {
+  ...referenceMoment,
+  id: 'reference-warm-composed',
+  title: 'Warm · A Minor',
+  engineVersion: 17,
+  music: CAPTURE_MUSIC
+};
+const publicMoments = new Map([
+  [referenceMoment.id, referenceMoment],
+  [composedWarmMoment.id, composedWarmMoment]
+]);
+
+async function loadReferenceMoment(moment) {
   const [photo, contour] = await Promise.all([
     fetch('./assets/reference-warm.png'),
     fetch('./assets/reference-warm-contour.json')
   ]);
   if (!photo.ok || !contour.ok) throw new Error('The reference could not load. Try again when online.');
   const [originalImage, geometry] = await Promise.all([photo.blob(), contour.json()]);
-  return { ...referenceMoment, originalImage, geometry };
+  return { ...moment, originalImage, geometry };
 }
 
 let instrumentBank;
 const instrumentBankReady = loadInstruments().then(bank => { instrumentBank = bank; }).catch(() => {});
 
 const get = id => document.getElementById(id);
+const onboardingDialog = get('onboarding-dialog');
 const shareDialog = get('share-dialog');
 const deleteDialog = get('delete-dialog');
 const photoElement = get('photo');
@@ -124,7 +137,7 @@ function syncControls() {
   const saved = isSaved(current);
   get('save').disabled = saving || !hasAudio || saved;
   const saveLabel = saved ? 'Saved' : current.record ? 'Save remix' : 'Save';
-  const editable = saved && current.record.id !== referenceMoment.id;
+  const editable = saved && !publicMoments.has(current.record.id);
   get('rename-form').hidden = get('delete').hidden = !editable;
   syncMusicControls();
   get('save').setAttribute('aria-label', saveLabel);
@@ -394,6 +407,7 @@ async function route() {
   ++analysisTicket;
   resumeAfterSeek = undefined;
   player.stop();
+  if (onboardingDialog.open) onboardingDialog.close();
   if (shareDialog.open) shareDialog.close();
   if (deleteDialog.open) deleteDialog.close();
   releasePhoto();
@@ -415,7 +429,8 @@ async function route() {
     else if (hash === 'draft' && draft) await showMoment(draft, ticket);
     else if (hash.startsWith('moment/')) {
       const id = hash.slice(7);
-      const record = await (id === referenceMoment.id ? loadReferenceMoment() : getMoment(id));
+      const published = publicMoments.get(id);
+      const record = await (published ? loadReferenceMoment(published) : getMoment(id));
       if (ticket !== routeTicket) return;
       if (!record) throw new Error('This moment is no longer in your collection.');
       if (!SUPPORTED_ENGINE_VERSIONS.includes(record.engineVersion)) throw new Error('This moment was saved with a different audio engine version.');
@@ -631,7 +646,7 @@ get('save').onclick = async () => {
 get('rename-form').onsubmit = async event => {
   event.preventDefault();
   const opened = current;
-  if (!opened?.record || opened.record.id === referenceMoment.id) return;
+  if (!opened?.record || publicMoments.has(opened.record.id)) return;
   const title = get('title').value.trim();
   if (!title) { message('Enter a title for this moment.'); return; }
   const record = { ...opened.record, title };
@@ -654,7 +669,7 @@ get('rename-form').onsubmit = async event => {
 get('delete').onclick = () => { deleteDialog.returnValue = ''; deleteDialog.showModal(); };
 deleteDialog.onclose = async () => {
   const opened = current;
-  if (deleteDialog.returnValue !== 'delete' || !opened?.record || opened.record.id === referenceMoment.id) return;
+  if (deleteDialog.returnValue !== 'delete' || !opened?.record || publicMoments.has(opened.record.id)) return;
   try {
     await deleteMoment(opened.record.id);
     if (current === opened) {
@@ -744,7 +759,26 @@ get('download').onclick = () => {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 };
 
-void route();
+const onboardingKey = 'soundscape:onboarding-seen';
+onboardingDialog.onclose = () => {
+  try {
+    localStorage.setItem(onboardingKey, '1');
+  } catch {
+    // Browsers with blocked storage can only dismiss this visit's guide.
+  }
+  if (onboardingDialog.returnValue === 'example') location.hash = 'moment/' + composedWarmMoment.id;
+  else if (!get('capture').hidden) get('capture-title').focus();
+};
+
+void route().then(() => {
+  if (location.hash && location.hash !== '#capture') return;
+  try {
+    if (localStorage.getItem(onboardingKey)) return;
+  } catch {
+    // Offer the guide even when storage is disabled.
+  }
+  onboardingDialog.showModal();
+});
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {
     if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') console.info('Offline cache unavailable.');

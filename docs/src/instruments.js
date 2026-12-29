@@ -1,5 +1,5 @@
 import { mixPianoSpace, renderOrchestra } from './orchestra.js';
-import { MOOD_PRESETS, makeQuantizer, midiToHz } from './music.js';
+import { MOOD_PRESETS, makeQuantizer, midiToHz, scaleNotes } from './music.js';
 
 // Expanded banks list the recorded pitch, measured tuning and dynamic layer for each take.
 const recordings = {
@@ -540,6 +540,72 @@ function shapeRawTouches(events) {
   }
 }
 
+function arrangeWarm(events, music, quantize) {
+  const lead = events.filter(event => event.instrument === 'piano');
+  if (lead.length < 2) return events;
+  const end = lead.at(-1);
+  const floor = 12 * (music.low + 1);
+  const pitches = scaleNotes(music);
+  const notes = Array.from({ length: 12 * (music.high - music.low + 1) }, (_, index) => floor + index)
+    .filter(note => pitches.includes(note % 12));
+  const tonic = floor + music.root;
+  const fifth = quantize(tonic - 5 >= floor ? tonic - 5 : tonic + 7);
+  const bass = events.find(event => event.instrument === 'bowedBass');
+  const arrangement = [];
+
+  function pianoAnswer(event, note, time, length, level) {
+    return {
+      ...event, note, time, length, level,
+      expression: { ...event.expression, attack: .032, release: .42, cutoff: 2300 },
+      performance: { ...event.performance, velocity: .41 }
+    };
+  }
+
+  for (const [index, event] of lead.entries()) {
+    const next = lead[index + 1];
+    const position = event.time / end.time;
+    const movement = Math.sin(Math.PI * position);
+    const degree = notes.indexOf(event.note);
+    const gap = (next?.time ?? event.time + 1.6) - event.time;
+    const repeated = next?.note === event.note && gap < .6;
+    const level = event.level * (repeated ? .53 : .77 + .29 * movement);
+    arrangement.push({ ...event, level });
+
+    // Keep the contour melody intact and place piano answers in its longer gaps.
+    if (index === 0) {
+      arrangement.push(pianoAnswer(event, quantize(tonic + 12), event.time + .18, 1.30, level * .40));
+    } else if (next && position < .84 && gap > .53 && (movement > .45 || Math.abs(next.note - event.note) >= 3)) {
+      const below = notes[Math.max(0, degree - (index % 2 === 0 ? 2 : 4))];
+      arrangement.push(pianoAnswer(event, below, event.time + Math.min(.33, gap * .31), Math.min(1.3, gap * .74), level * .48));
+      if (gap > 1 && movement > .62) {
+        const second = notes[Math.max(0, degree - 2)];
+        const answer = second === below ? notes[Math.max(0, degree - 4)] : second;
+        arrangement.push(pianoAnswer(event, answer, event.time + Math.min(.72, gap * .54), .88, level * .32));
+      }
+    } else if (index === lead.length - 1) {
+      const endingNote = quantize(tonic + 12);
+      const openFifth = quantize(endingNote + 7);
+      arrangement.push(pianoAnswer(event, endingNote === event.note ? tonic : endingNote, event.time + .07, 1.60, .075));
+      arrangement.push(pianoAnswer(event, openFifth, event.time + .24, 1.45, .052));
+    }
+  }
+
+  for (const event of events) {
+    if (event.instrument !== 'clarinet' || event.time < .65 || event.time > end.time - .68) continue;
+    arrangement.push({
+      ...event, length: Math.min(event.length, 1.22), level: event.level * .61,
+      expression: { ...event.expression, release: .32 }
+    });
+  }
+
+  if (bass && lead.length > 2) {
+    const middle = lead[Math.floor(lead.length / 2)];
+    arrangement.push({ ...bass, note: fifth, time: middle.time - .025, length: 1.55, level: bass.level * .70 });
+    arrangement.push({ ...bass, note: tonic, time: end.time - .028, length: 1.66, level: bass.level * .68 });
+  }
+  return arrangement.sort((a, b) => a.time - b.time);
+}
+
 export function instrumentEvents(samples, mood, baseDuration, version, music) {
   const { lead, reply, register } = arrangements[mood];
   const { points, phraseEnd } = instrumentPlan(samples, mood, baseDuration, version);
@@ -548,6 +614,7 @@ export function instrumentEvents(samples, mood, baseDuration, version, music) {
     const events = performedEvents(points, phraseEnd, mood, quantize, version);
     const phrase = version >= 11 ? connectPerformance(events, samples, points, phraseEnd) : events;
     if (version >= 14 && Object.hasOwn(MOOD_PRESETS, mood)) balanceWoodwinds(phrase, mood);
+    if (version >= 17 && mood === 'Warmth' && music) return arrangeWarm(phrase, music, quantize);
     if (version >= 16 && mood === 'Drift') {
       const swells = driftSwells(phrase, music);
       return [...phrase, ...swells];

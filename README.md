@@ -33,17 +33,21 @@ Commit the source changes and the updated `docs/` folder together. GitHub Pages 
 
 ## Listening comparisons
 
-Generate paired Engine 15 and Engine 16 exports. Both versions use A natural minor at octaves 2–5 for the comparison.
+Generate paired Engine 16 and Engine 17 exports. Both versions use A natural minor at octaves 2–5 for the comparison.
 
 ```sh
 node web/scripts/audition.mjs /tmp/soundscape-auditions
 ```
 
-Compare Drift and Raw against Engine 15 at a fixed listening volume to hear the flute and cello swells in Drift and the stronger differences between plucks in Raw. Compare all three on the same contour to hear how their instruments, dynamics and space differ. Try the free-pitch Warmth export to hear how the quantizer affects the phrase. Import different photos and keep the same mood to hear how their contours change timing and pitch. The script can also take a JSON file of named arrays of normalized contour samples as its second argument.
+Compare Warm against Engine 16 on the same image to hear the piano answers between contour notes. Compare all three on the same contour to hear how their instruments, dynamics and space differ. Try the free-pitch Warmth export to hear how the quantizer affects the phrase. Import different photos and keep the same mood to hear how their contours change timing and pitch. The script can also take a JSON file of named arrays of normalized contour samples as its second argument.
+
+Open the [composed Warm example](https://maddns78.github.io/photo-to-sound/#moment/reference-warm-composed) directly or use Open example on the first visit to Explore. Skip goes straight to photo import. Collection keeps the original A Lydian reference.
 
 ## MVP validation
 
-- All 22 tests pass, including scale and register constraints for every root, legacy playback, measured sample pitch, WAV encoding and gain.
+- Engine 17 passed the mobile-width Chrome check at 390 px for Skip, dismissal after reload, the example, the original Collection entry, identical visible contours, moving playback and WAV preparation. Both the A natural minor comparison WAV and the original A Lydian WAV matched the approved files byte for byte. Physical phone listening remains open.
+
+- All 23 tests pass, including scale and register constraints for every root, legacy playback, measured sample pitch, WAV encoding and gain.
 - In the in-app browser, verified import, playback, looping, keyboard focus, region controls, save and reopen of originals and remixes, WAV download, PNG and video preparation, and offline playback of a saved remix. The 320, 390 and desktop layouts fit their viewport. A saved Engine 7 moment exported the identical WAV after toggling musical interpretation on and off in the MVP.
 - Eight usable photo and geometry fixtures produced eight distinct Warmth audio renders. The very low contrast fixture correctly yielded no usable contour. The engine retained all 18 Engine 7 reference hashes. On the synthetic sine, triangle and step batch, the active-window RMS range across the four refined moods narrowed from 6.6 dB to 3.8 dB. This measures signal level.
 - Chrome screenshots were reviewed at 375 × 812, 390 × 844, 768 × 1024, and 1440 × 900. The decorative waveform follows the photo’s reflection line at each size, and both capture actions fit the first view with 44 px tap targets. Import opens the player with Musical interpretation expanded. Enter toggled the section and the scale selector appeared after enabling quantization.

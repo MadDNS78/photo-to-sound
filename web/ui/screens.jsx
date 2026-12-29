@@ -161,6 +161,14 @@ function App() {
     <input id="import" type="file" accept="image/*" hidden />
     <input id="camera" type="file" accept="image/*" capture="environment" hidden />
   </main>
+  <GlassSurface as="dialog" id="onboarding-dialog" aria-labelledby="onboarding-title" aria-describedby="onboarding-description">
+    <h2 id="onboarding-title">From photo to sound.</h2>
+    <p id="onboarding-description">Import a photo and press Play to hear its outline. Try Drift, Warm or Raw to change the sound.</p>
+    <form method="dialog" className="actions">
+      <GlassButton type="submit" variant="contained" value="example">Open example</GlassButton>
+      <GlassButton type="submit" value="skip" autoFocus>Skip</GlassButton>
+    </form>
+  </GlassSurface>
   <GlassSurface as="dialog" id="share-dialog" aria-labelledby="share-title">
     <h2 id="share-title">Share moment</h2>
     <p id="share-note"></p>
