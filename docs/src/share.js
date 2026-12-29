@@ -4,7 +4,8 @@ import { recordVideo, videoType } from './video.js';
 
 const get = id => document.getElementById(id);
 
-export function wireShare({ player, title, audio, photo, video }) {
+export function wireShare(activeSource) {
+  let player, title, audio, photo, video;
   const shareDialog = get('share-dialog');
   let exportFile, exportTicket = 0, recording;
 
@@ -13,6 +14,7 @@ export function wireShare({ player, title, audio, photo, video }) {
   }
 
   get('share').onclick = () => {
+    ({ player, title, audio, photo, video } = activeSource());
     player.stop();
     get('export-video').hidden = !videoType();
     get('share-note').textContent = videoType()

@@ -5,7 +5,11 @@ import createEmotionServer from '@emotion/server/create-instance';
 import { renderToString } from 'react-dom/server';
 import { GlobalStyles, ThemeProvider } from '@mui/material';
 import { MOOD_PRESETS, OCTAVES, ROOTS, SCALES } from '../src/music.js';
-import { GlassButton, GlassIconButton, GlassInput, GlassSelect, GlassSurface, PlaybackProgress, PlaybackSlider, RegionSlider, theme, variables } from './theme.js';
+import { InstrumentButton, GlassButton, GlassIconButton, GlassInput, GlassSelect, GlassSurface, PlaybackProgress, PlaybackSlider, RegionSlider, theme, variables } from './theme.js';
+
+function CameraIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>;
+}
 
 function PhotoIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 4-4 5 5M15 8h.1"/></svg>;
@@ -15,11 +19,12 @@ const signals = {
   dust: 'M2 12h.2M6 9h.2M6 15h.2M11 6h.2M11 12h.2M11 18h.2M16 3h.2M16 9h.2M16 15h.2M16 21h.2M21 6h.2M21 12h.2M21 18h.2M26 9h.2M26 15h.2M30 12h.2',
   pulse: 'M2 9v6m5-9v12m5-16v20m5-15v10m5-13v16m5-11v6',
   drift: 'M1 12C6 -1 12 0 16 12S26 25 31 12',
+  raw: 'M1 17h4V9h5v5h5V5h5v13h5v-7h6',
 };
 
-function ToneDial() {
+function ToneDial({ id = 'character' }) {
   return <label className="level-dial">
-    <input id="character" type="range" min="0" max="100" step="1" defaultValue="0" aria-label="Space" />
+    <input id={id} type="range" min="0" max="100" step="1" defaultValue="0" aria-label="Space" />
     <span className="dial-face" aria-hidden="true" />
     <span className="level-readout" aria-hidden="true">Space</span>
   </label>;
@@ -81,26 +86,23 @@ function EditMoment() {
   </Fragment>;
 }
 
-function Masthead({ listen = false }) {
+function Masthead() {
   return <header className="masthead">
-    <a className="wordmark" href={listen ? "./" : "#capture"}>
+    <a className="wordmark" href="#capture">
       <svg viewBox="0 0 34 24" width="34" height="24" aria-hidden="true">
         <path d="M2 11v2m5-5v8m5-12v16m5-19v22m5-17v12m5-9v6m5-4v2"/>
       </svg>
       SoundScape.
     </a>
     <nav aria-label="Main">
-      <a id="nav-capture" href={listen ? "./#capture" : "#capture"}>Explore</a>
-      <a href="./listen.html" aria-current={listen ? "page" : undefined}>Listen</a>
-      <a id="nav-collection" href={listen ? "./#collection" : "#collection"}>Collection</a>
+      <a id="nav-listen" href="#capture">Listen</a>
+      <a id="nav-collection" href="#collection">Collection</a>
     </nav>
   </header>;
 }
 
 function Listen() {
-  return <Fragment>
-    <Masthead listen />
-    <main className="listen">
+  return <section id="listen" className="listen" aria-labelledby="photo-title" hidden>
       <figure id="photograph">
         <canvas id="emulsion" aria-hidden="true" />
         <canvas id="scan" role="img" aria-label="Photograph with the measured contour, current note and scheduled rhythm" />
@@ -108,16 +110,17 @@ function Listen() {
       </figure>
       <div className="listen-heading">
         <div className="print-title">
-          <h1>Listen</h1>
-          <p id="photo-title">Dust</p>
+          <p className="source-label">Listen</p>
+          <h1 id="photo-title" tabIndex="-1">Dust</h1>
           <p id="photo-spec" />
+          <p id="source-name" />
         </div>
         <div className="print-actions">
           <GlassButton type="button" id="choose" aria-label="Import a photo" title="Import a photo"><PhotoIcon />Import a photo</GlassButton>
-          <MomentActions />
+          <div id="print-moment-actions" />
           <span id="save-status" role="status" />
         </div>
-        <input id="choose-file" type="file" accept="image/*" hidden />
+
       </div>
       <p id="feedback" role="status">Analyzing photo…</p>
       <GlassSurface className="listen-controls">
@@ -139,7 +142,7 @@ function Listen() {
             <PlaybackSlider id="seek" type="range" min="0" max="1" step=".001" defaultValue="0" aria-label="Playback position" disabled />
           </div>
           <output id="clock">00:00 / 00:00</output>
-          <ToneDial />
+          <ToneDial id="listen-dial" />
         </div>
         <div className="listen-options">
           <ProfileKeys />
@@ -155,50 +158,56 @@ function Listen() {
                 <option value="minor">A minor</option><option value="dm7">D minor 7</option>
               </GlassSelect>
             </div>
-            <div><label className="dial-label" htmlFor="view">Playhead</label>
-              <GlassSelect id="view" label="Playhead">
-                <option value="cursor">Moving cursor</option><option value="scroll">Moving photo</option>
-              </GlassSelect>
-            </div>
           </div>
         </div>
+        <div id="listen-editor" />
       </GlassSurface>
       <footer className="print-edge">
         <span id="image-size" />
-        <span>Explore · Listen · Create</span>
+        <span>Explore. Listen. Create.</span>
       </footer>
-    </main>
-    <ShareDialog />
-    <GlassSurface as="dialog" id="manage-dialog" aria-labelledby="manage-title">
+    </section>;
+}
+
+function ManagementDialog() {
+  return <GlassSurface as="dialog" id="manage-dialog" aria-labelledby="manage-title">
       <h2 id="manage-title">Saved moment</h2>
-      <EditMoment />
+      <div id="manage-fields" />
       <form method="dialog"><GlassButton type="submit">Close</GlassButton></form>
-    </GlassSurface>
-    <DeleteDialog />
-  </Fragment>;
+    </GlassSurface>;
 }
 
 function App() {
   return <Fragment>
   <Masthead />
   <main>
+    <Listen />
     <p id="notice" className="status-note" role="status" hidden></p>
     <section id="capture" aria-labelledby="capture-title">
       <figure className="brand-photo">
         <div className="hero-landscape">
           <img className="hero-image" src="./assets/mist-lake.jpg" alt="" width="1137" height="631" fetchPriority="high" />
-          <img className="hero-wave" src="./assets/hero-wave.svg" alt="" width="340" height="90" />
+          <canvas id="standby-trace" aria-hidden="true" />
         </div>
       </figure>
       <div className="hero-copy">
-        <p className="hero-experience">Explore. Listen. Create.</p>
-        <h1 id="capture-title" tabIndex="-1">Find the unheard.</h1>
+        <p className="source-label standby"><span aria-hidden="true" />Standby</p>
+        <h1 id="capture-title" tabIndex="-1">Find the unheard<span>.</span></h1>
         <p className="hero-support">Turn your visual moments into audible experiences.</p>
-        <div className="actions">
-          <GlassButton type="button" className="import-action" data-pick="import"><PhotoIcon />Import a photo</GlassButton>
-          <GlassButton type="button" data-pick="camera">Use camera</GlassButton>
-        </div>
       </div>
+      <GlassSurface className="standby-controls">
+        <div className="actions">
+          <InstrumentButton type="button" variant="contained" className="import-action" data-pick="import"><PhotoIcon />Import a photo</InstrumentButton>
+          <InstrumentButton type="button" data-pick="camera"><CameraIcon />Use camera</InstrumentButton>
+        </div>
+      </GlassSurface>
+      <footer className="print-edge">
+        <span>Explore. Listen. Create.</span>
+        <div id="onboarding-dialog" hidden>
+          <GlassButton type="button" value="example">Open example</GlassButton>
+          <GlassButton type="button" value="skip" aria-label="Skip introduction">Skip</GlassButton>
+        </div>
+      </footer>
     </section>
     <section id="moment" aria-labelledby="moment-title" hidden>
       <div className="moment-stage">
@@ -246,17 +255,19 @@ function App() {
           </div>
           <p id="audio-status" className="status-note" role="status" hidden></p>
           <div className="player-options">
-            <div className="mood">
-              <label htmlFor="mood">Mood</label>
-              <GlassSelect id="mood" label="Mood">
-                {Object.entries(MOOD_PRESETS).filter(([id]) => id !== 'Raw').map(([mood, label]) => <option key={mood} value={mood}>{label}</option>)}
-              </GlassSelect>
-              <p id="suggested" hidden></p>
-            </div>
-            <MomentActions />
+            <div id="original-actions"><MomentActions /></div>
           </div>
+          <div id="original-editor">
+          <div id="advanced">
           <details id="interpretation" className="interpretation">
             <summary>Image interpretation</summary>
+            <div id="profile-view" className="listen-setting">
+            <div><label className="dial-label" htmlFor="view">Playhead</label>
+              <GlassSelect id="view" label="Playhead">
+                <option value="cursor">Moving cursor</option><option value="scroll">Moving photo</option>
+              </GlassSelect>
+            </div>
+            </div>
             <div className="trace-options">
               <label><input id="overlay" type="checkbox" defaultChecked /> Extracted contour</label>
               <svg id="contour-wave" viewBox="0 0 640 128" preserveAspectRatio="none" role="img" aria-label="Extracted contour profile" hidden></svg>
@@ -276,8 +287,16 @@ function App() {
               </fieldset>
             </form>
           </details>
-          <details id="musical-interpretation" className="interpretation" open>
+          <details id="musical-interpretation" className="interpretation">
             <summary>Musical interpretation</summary>
+            <div className="mood">
+              <label htmlFor="mood">Mood</label>
+              <GlassSelect id="mood" label="Mood">
+                <option id="profile-mood" value="" disabled hidden>Dust</option>
+                {Object.entries(MOOD_PRESETS).filter(([id]) => id !== 'Raw').map(([mood, label]) => <option key={mood} value={mood}>{label}</option>)}
+              </GlassSelect>
+              <p id="suggested" hidden></p>
+            </div>
             <label><input id="music-enabled" type="checkbox" aria-describedby="music-note" /> Quantize pitch</label>
             <p id="music-note" hidden>Quantization is available for pitch-based interpretations.</p>
             <div id="music-settings" className="music-settings" hidden>
@@ -296,30 +315,25 @@ function App() {
               <p><span className="micro">Scale notes</span> <span id="music-notes"></span></p>
             </div>
           </details>
+          </div>
+          </div>
         </GlassSurface>
       </div>
       <div className="moment-details">
         <p id="confidence" className="status-note" role="status" hidden></p>
-        <EditMoment />
+        <div id="edit-fields"><EditMoment /></div>
       </div>
     </section>
     <section id="collection" aria-labelledby="collection-title" hidden>
       <h1 id="collection-title" tabIndex="-1">Your collection</h1>
       <p>Your saved moments stay in this browser. Export the ones you want to keep.</p>
       <ul id="moments" className="collection-grid"></ul>
-      <GlassSurface id="empty" hidden><p>Add your own moments to this collection.</p><GlassButton variant="contained" href="#capture">Explore</GlassButton></GlassSurface>
+      <GlassSurface id="empty" hidden><p>Add your own moments to this collection.</p><GlassButton variant="contained" href="#capture">Listen</GlassButton></GlassSurface>
     </section>
     <input id="import" type="file" accept="image/*" hidden />
     <input id="camera" type="file" accept="image/*" capture="environment" hidden />
   </main>
-  <GlassSurface as="dialog" id="onboarding-dialog" aria-labelledby="onboarding-title" aria-describedby="onboarding-description">
-    <h2 id="onboarding-title">From photo to sound.</h2>
-    <p id="onboarding-description">Import a photo and press Play to hear its outline. Open Listen to try Dust, Pulse and Drift.</p>
-    <form method="dialog" className="actions">
-      <GlassButton type="submit" variant="contained" value="example">Open example</GlassButton>
-      <GlassButton type="submit" value="skip" autoFocus>Skip</GlassButton>
-    </form>
-  </GlassSurface>
+  <ManagementDialog />
   <ShareDialog />
   <DeleteDialog />
   </Fragment>;
@@ -348,7 +362,7 @@ export function renderScreen(name) {
     <CacheProvider value={cache}>
       <ThemeProvider theme={theme}>
         <GlobalStyles styles={{ ':root': variables }} />
-        {name === 'listen.html' ? <Listen /> : name === 'lab.html' ? <Lab /> : <App />}
+        {name === 'lab.html' ? <Lab /> : <App />}
       </ThemeProvider>
     </CacheProvider>
   );

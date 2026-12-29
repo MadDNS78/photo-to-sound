@@ -1,5 +1,4 @@
-import { wireShare } from './share.js';
-import { getMoment, putMoment, deleteMoment } from './storage.js';
+import { putMoment, deleteMoment } from './storage.js';
 import { wireDial } from './controls.js';
 import { renderOutput, createPlayer, playbackBuffer, remapPosition } from './audio.js';
 import { imageBlob, visual, analyze, decode, FULL_REGION } from './pictures.js';
@@ -22,7 +21,10 @@ const view = get('view');
 const feedback = get('feedback');
 const photoSeek = get('scan-seek');
 const loop = get('repeat');
+const stage = get('listen');
 const controls = document.querySelector('.listen-controls');
+const crop = get('region-form');
+let region = FULL_REGION;
 const envelope = get('sound-envelope');
 const clock = seconds => '00:' + String(Math.floor(seconds)).padStart(2, '0');
 let picture, points, plan, sound, playing = false, fraction = 0, importId = 0;
@@ -43,9 +45,25 @@ function measureFrame() {
   draw();
 }
 
+// Measurement coordinates are local to the selected part of the photograph.
+function printRegion(photo, [left, top, right, bottom]) {
+  const width = (right - left) * photo.naturalWidth;
+  const height = (bottom - top) * photo.naturalHeight;
+  const scale = Math.min(1, 2400 / Math.max(width, height));
+  const raster = document.createElement('canvas');
+  raster.width = Math.max(1, Math.round(width * scale));
+  raster.height = Math.max(1, Math.round(height * scale));
+  raster.getContext('2d').drawImage(photo, left * photo.naturalWidth, top * photo.naturalHeight,
+    width, height, 0, 0, raster.width, raster.height);
+  return raster;
+}
+
 function draw() {
-  if (!picture?.raster || !frame) return;
-  imageBox = plot(canvas, film, picture.raster, sound, fraction, view.value === 'scroll', frame, motion.matches);
+  if (stage.hidden || !picture?.raster || !frame) return;
+  frame.overlay = crop.hidden && get('overlay').checked;
+  const print = crop.hidden ? picture.raster : (picture.fullPrint ??= printRegion(picture.photo, FULL_REGION));
+  imageBox = plot(canvas, film, print, sound, fraction, view.value === 'scroll' && crop.hidden, frame, motion.matches || !crop.hidden);
+  if (!crop.hidden && imageBox && selection) drawSelection(selection);
 }
 
 function showPosition(position) {
@@ -66,6 +84,7 @@ function showPosition(position) {
 
 const player = createPlayer((position, state) => {
   playing = state === 'playing' || state === 'loading';
+  get('listen').dataset.state = state;
   const action = playing ? 'Pause' : 'Play';
   if (transport.getAttribute('aria-label') !== action) {
     transport.setAttribute('aria-label', action);
@@ -84,13 +103,13 @@ const patterns = Object.keys(grooves);
 let groove = 'punch';
 let savedMoment, saving = false;
 const saveStatus = get('save-status');
-const dial = get('character');
-const dialMode = id => id === 'dust' ? 'Groove' : id === 'pulse' ? 'Phase' : 'Space';
+const dial = get('listen-dial');
+const dialMode = id => id === 'raw' ? null : id === 'dust' ? 'Groove' : id === 'pulse' ? 'Phase' : 'Space';
 const configureDial = wireDial(player, Object.values(grooves), value => {
   groove = patterns[value];
   if (!pressed(beat)) beat.setAttribute('aria-pressed', 'true');
   void prepare();
-}, syncActions);
+}, syncActions, dial);
 
 function play() {
   if (!sound?.playback) return;
@@ -113,7 +132,9 @@ async function prepare() {
   const preset = profiles[id];
   const selection = ++selectionId;
   beat.hidden = id !== 'dust';
-  configureDial(dialMode(id));
+  dial.closest('.level-dial').hidden = id === 'raw';
+  if (id === 'raw') player.setEffect(null, 0);
+  else configureDial(dialMode(id));
   if (!points?.length) return;
   const previous = sound?.playback.duration;
   const liveBeat = playing && composition?.id === 'dust' && id === 'dust' && composition.tuning === tuning.value;
@@ -156,9 +177,12 @@ async function prepare() {
   transport.disabled = seek.disabled = photoSeek.disabled = false;
   feedback.hidden = true;
   const bpm = preset.bpm && (id !== 'dust' || pressed(beat)) ? preset.bpm + ' BPM' : '';
-  get('photo-title').textContent = preset.label;
-  get('photo-spec').textContent = [bpm, tuning.selectedOptions[0].text].filter(Boolean).join(' / ');
+  const key = id === 'raw' && tuning.selectedIndex === 0 ? '' : tuning.selectedOptions[0].text;
+  get('photo-spec').textContent = [bpm, key].filter(Boolean).join(' / ');
   document.body.dataset.profile = id;
+  get('photo-title').textContent = preset.label;
+  get('profile-mood').textContent = preset.label;
+  get('mood').value = '';
   plan.highest = Math.min(...plan.events.map(point => point.y));
   plan.center = plan.events.reduce((sum, point) => sum + point.y, 0) / plan.events.length;
   if (plan.voices) {
@@ -181,13 +205,23 @@ async function prepare() {
   pendingPlay = false;
 }
 
-async function openPhoto(source, record = null) {
+export async function openPhoto(source, record = null) {
   const ticket = ++importId;
-  savedMoment = record;
+  savedMoment = record?.listen ? record : null;
+  region = record?.region ?? FULL_REGION;
   selectionId++;
   pendingPlay = false;
   plan = sound = points = composition = undefined;
-  if (record) {
+  saveStatus.textContent = '';
+  if (!record?.listen) {
+    profile.querySelector('input[value=dust]').checked = true;
+    groove = 'punch';
+    beat.setAttribute('aria-pressed', 'true');
+    loop.setAttribute('aria-pressed', 'false');
+    view.selectedIndex = tuning.selectedIndex = 0;
+    configureDial(dialMode('dust'), patterns.indexOf(groove));
+  }
+  if (record?.listen) {
     const settings = record.listen;
     profile.querySelector('input[value="' + settings.id + '"]').checked = true;
     tuning.value = settings.tuning;
@@ -195,7 +229,7 @@ async function openPhoto(source, record = null) {
     groove = settings.groove;
     beat.setAttribute('aria-pressed', String(settings.beat));
     loop.setAttribute('aria-pressed', String(settings.loop));
-    configureDial(dialMode(settings.id), settings.dial);
+    if (settings.id !== 'raw') configureDial(dialMode(settings.id), settings.dial);
   }
   syncActions();
   envelope.replaceChildren();
@@ -206,14 +240,12 @@ async function openPhoto(source, record = null) {
   feedback.textContent = 'Analyzing photo…';
   get('photo-title').textContent = '';
   get('photo-spec').textContent = '';
+  get('source-name').textContent = '';
+  get('source-name').textContent = '';
   get('image-size').textContent = '';
   try {
     if (source instanceof Blob && source.size > 30 * 1024 * 1024) throw new Error('Choose a photo under 30 MB.');
-    const reference = !(source instanceof Blob);
-    const [file, stored] = reference ? await Promise.all([
-      fetch(source).then(response => response.blob()),
-      fetch('./assets/reference-warm-contour.json').then(response => response.json())
-    ]) : [source, null];
+    const file = source;
     const next = await decode(file);
     if (ticket !== importId) { URL.revokeObjectURL(next.url); return; }
     if (picture) URL.revokeObjectURL(picture.url);
@@ -221,16 +253,13 @@ async function openPhoto(source, record = null) {
     picture.originalImage = file;
     picture.title = record?.title ?? (file.name?.replace(/\.[^.]+$/, '').slice(0, 80).trim() || 'SoundScape');
     const { photo } = picture;
+    get('source-name').textContent = file.name || picture.title;
+    get('source-name').title = get('source-name').textContent;
     get('image-size').textContent = 'Optical input / ' + photo.naturalWidth + ' × ' + photo.naturalHeight;
-    const raster = document.createElement('canvas');
-    const scale = Math.min(1, 2400 / Math.max(photo.naturalWidth, photo.naturalHeight));
-    raster.width = Math.max(1, Math.round(photo.naturalWidth * scale));
-    raster.height = Math.max(1, Math.round(photo.naturalHeight * scale));
-    raster.getContext('2d').drawImage(photo, 0, 0, raster.width, raster.height);
-    picture.raster = raster;
+    picture.raster = printRegion(photo, region);
     draw();
-    points = analyze(photo, FULL_REGION, image => {
-      picture.geometry = record?.geometry ?? stored ?? extract(image);
+    points = analyze(photo, region, image => {
+      picture.geometry = record?.geometry ?? extract(image);
       return measure(image, picture.geometry);
     });
     if (!points.length) throw new Error('No continuous edge found. Try a tighter crop or another photo.');
@@ -247,15 +276,7 @@ transport.onclick = () => {
   if (playing) player.pause(fraction);
   else play();
 };
-get('choose').onclick = () => get('choose-file').click();
-get('choose-file').onchange = event => {
-  const file = event.target.files[0];
-  event.target.value = '';
-  if (file) {
-    history.replaceState(null, '', location.pathname + location.search);
-    void openPhoto(file);
-  }
-};
+get('choose').onclick = () => get('import').click();
 profile.onchange = prepare;
 tuning.onchange = prepare;
 loop.onclick = () => {
@@ -293,10 +314,11 @@ function finishSeek() {
 seek.oninput = () => seekTo(Number(seek.value));
 seek.onchange = finishSeek;
 photoSeek.onpointerdown = event => {
-  if (!plan || !event.isPrimary) return;
+  if (!plan || !imageBox?.active || !event.isPrimary) return;
   event.preventDefault();
   photoSeek.setPointerCapture(event.pointerId);
   const start = event.clientX;
+  if (!imageBox?.active) return;
   const initial = (imageBox.active.x - plan.first) / plan.span;
   const { left, w } = imageBox;
   const bounds = canvas.getBoundingClientRect();
@@ -326,20 +348,58 @@ const layout = new ResizeObserver(measureFrame);
 for (const part of [canvas, controls, heading]) layout.observe(part);
 measureFrame();
 
+export function editSource() {
+  if (!picture?.photo) return null;
+  return { title: picture.title, originalImage: picture.originalImage, geometry: picture.geometry,
+    region, photo: picture.photo, record: savedMoment };
+}
+
+export async function changeRegion(next, geometry) {
+  const measured = analyze(picture.photo, next, image => measure(image, geometry));
+  if (!measured.length) throw new Error('Choose a region with a continuous contour.');
+  picture.raster = printRegion(picture.photo, next);
+  region = next;
+  picture.geometry = geometry;
+  points = measured;
+  composition = undefined;
+  player.stop();
+  await prepare();
+}
+
+let selection;
+export function previewRegion(bounds) {
+  selection = bounds;
+  draw();
+}
+
+function drawSelection(selection) {
+  const { left, top, w, h } = imageBox;
+  const [x, y, right, bottom] = selection;
+  const ctx = canvas.getContext('2d');
+  ctx.save();
+  ctx.strokeStyle = '#e5e3d5';
+  ctx.lineWidth = 1.5;
+  ctx.shadowBlur = 4;
+  ctx.shadowColor = '#101410';
+  ctx.strokeRect(left + x * w, top + y * h, (right - x) * w, (bottom - y) * h);
+  ctx.restore();
+}
+
 function settings() {
   const id = selectedProfile();
   const pattern = id === 'dust' && pressed(beat) ? grooves[groove].label : '';
   return {
     id, label: [profiles[id].label, pattern, tuning.selectedOptions[0].text].filter(Boolean).join(' · '),
-    tuning: tuning.value, groove, beat: pressed(beat), dial: dial.valueAsNumber,
+    tuning: tuning.value, groove, beat: pressed(beat), dial: id === 'raw' ? 0 : dial.valueAsNumber,
     loop: pressed(loop), view: view.value
   };
 }
 
 function syncActions() {
+  if (stage.hidden) return;
   const available = !!sound?.playback && !transport.disabled;
   const active = available && settings();
-  const saved = active && savedMoment && Object.keys(active).every(key =>
+  const saved = active && savedMoment && region.every((value, i) => value === savedMoment.region[i]) && Object.keys(active).every(key =>
     key === 'label' || savedMoment.listen[key] === active[key]);
   const label = saved ? 'Saved' : savedMoment ? 'Save remix' : 'Save';
   get('save').disabled = saving || !available;
@@ -352,7 +412,7 @@ function syncActions() {
   saveStatus.textContent = '';
 }
 
-get('save').onclick = async () => {
+export async function saveListen() {
   if (saving || !sound?.playback) return;
   if (get('save').dataset.saved === 'true') {
     get('title').value = savedMoment.title;
@@ -364,7 +424,7 @@ get('save').onclick = async () => {
   const opened = picture;
   const record = {
     id: crypto.randomUUID(), createdAt: Date.now(), title: picture.title,
-    originalImage: picture.originalImage, geometry: picture.geometry, region: FULL_REGION,
+    originalImage: picture.originalImage, geometry: picture.geometry, region,
     duration: sound.playback.duration, listen,
     ...(savedMoment && { remixOf: savedMoment.remixOf ?? savedMoment.id })
   };
@@ -372,7 +432,7 @@ get('save').onclick = async () => {
   syncActions();
   let notice;
   try {
-    record.thumbnail = await imageBlob(visual(opened.photo, record.geometry, FULL_REGION, 384), 'image/webp');
+    record.thumbnail = await imageBlob(visual(opened.photo, record.geometry, record.region, 384), 'image/webp');
     await putMoment(record);
     if (picture !== opened) return;
     savedMoment = record;
@@ -388,7 +448,7 @@ get('save').onclick = async () => {
 };
 
 const manage = get('manage-dialog');
-get('rename-form').onsubmit = async event => {
+export async function renameListen(event) {
   event.preventDefault();
   const title = get('title').value.trim();
   if (!title) return;
@@ -400,6 +460,7 @@ get('rename-form').onsubmit = async event => {
     if (savedMoment?.id !== renamed.id) return;
     savedMoment = renamed;
     picture.title = title;
+    if (!picture.originalImage.name) get('source-name').textContent = title;
     manage.close();
     saveStatus.textContent = 'Moment renamed';
   } catch {
@@ -408,19 +469,15 @@ get('rename-form').onsubmit = async event => {
   } finally {
     button.disabled = get('delete').disabled = false;
   }
-};
+}
 const deletion = get('delete-dialog');
-get('delete').onclick = () => {
-  deletion.returnValue = '';
-  deletion.showModal();
-};
-deletion.onclose = async () => {
+export async function deleteListen() {
   if (deletion.returnValue !== 'delete' || !savedMoment) return;
   const id = savedMoment.id;
   manage.close();
   try {
     await deleteMoment(id);
-    if (savedMoment?.id === id) location.replace('./#collection');
+    if (savedMoment?.id === id) location.hash = 'collection';
   } catch {
     saveStatus.textContent = 'Could not delete this moment.';
   }
@@ -438,35 +495,24 @@ function videoFrames() {
     view.value === 'scroll', bounds, motion.matches) };
 }
 
-wireShare({
+export const shareSource = {
   player,
   title: () => picture.title + ' · ' + profiles[selectedProfile()].label,
   audio: signal => {
     const id = selectedProfile();
     return renderOutput(sound.playback.channels, id === 'dust' ? null : dialMode(id), dial.valueAsNumber / 100, signal);
   },
-  photo: limit => visual(picture.photo, picture.geometry, FULL_REGION, limit),
+  photo: limit => visual(picture.photo, picture.geometry, region, limit),
   video: videoFrames
-});
+};
 
-async function loadMoment() {
-  const id = location.hash.match(/^#moment\/([a-z0-9-]+)$/i)?.[1];
-  if (!id) return openPhoto('./assets/reference-warm.png');
-  try {
-    const ticket = importId;
-    const record = await getMoment(id);
-    if (ticket !== importId) return;
-    if (!record?.listen || !profile.querySelector('input[value=' + CSS.escape(record.listen.id) + ']')) throw new Error();
-    await openPhoto(record.originalImage, record);
-  } catch {
-    feedback.hidden = false;
-    feedback.textContent = 'This moment is unavailable in this browser. Import a photo to begin.';
-  }
+export function leaveListen() {
+  ++importId;
+  ++selectionId;
+  pendingPlay = false;
+  player.stop();
+  if (picture) URL.revokeObjectURL(picture.url);
+  picture = savedMoment = points = plan = sound = composition = undefined;
+  if (manage.open) manage.close();
 }
-
-window.addEventListener('pagehide', () => {
-  if (get('share-dialog').open) get('share-dialog').close();
-});
-get('save').disabled = get('share').disabled = true;
-void loadMoment();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+export const stopListening = () => player.stop();

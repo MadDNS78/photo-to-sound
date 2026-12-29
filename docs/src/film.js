@@ -4,25 +4,27 @@ import { voiceEnvelope, voiceLevel, voiceMotion } from './profiles.js';
 // Calibrate only the print. The decoded photo and its geometric measurements stay outside this layer.
 const stocks = {
   dust: {
-    shadow: [.053, .074, .059], white: [.985, .942, .775], saturation: .088,
-    wear: .86, leak: .23, scan: .013, halation: .115, signal: '#F67197'
+    shadow: [.056, .073, .059], white: [.954, .943, .855], saturation: .064,
+    wear: .075, leak: .012, scan: .004, halation: .032, signal: '#e77c9f'
   },
   pulse: {
-    shadow: [.075, .074, .055], white: [1, .874, .666], saturation: .14,
-    wear: .18, leak: .105, scan: .026, halation: .16, signal: '#FF408C'
+    shadow: [.056, .073, .059], white: [.954, .943, .855], saturation: .064,
+    wear: .075, leak: .012, scan: .004, halation: .032, signal: '#e77c9f'
   },
   drift: {
-    shadow: [.067, .099, .098], white: [.875, .965, .892], saturation: .065,
-    wear: .12, leak: .045, scan: .005, halation: .075, signal: '#FA699D'
+    shadow: [.056, .073, .059], white: [.954, .943, .855], saturation: .064,
+    wear: .075, leak: .012, scan: .004, halation: .032, signal: '#e77c9f'
   },
   raw: {
     shadow: [0, 0, 0], white: [1, 1, 1], saturation: 0,
-    wear: 0, leak: 0, scan: 0, halation: 0, signal: '#FF408C'
+    wear: 0, leak: 0, scan: 0, halation: 0, signal: '#e77c9f'
   }
 };
 
 export function opticalProfile(id, visual) {
-  return { ...visual, ...stocks[id] };
+  const print = id === 'raw' ? {} : { grain: visual.grain * .30, bloom: visual.bloom * .35,
+    glow: visual.glow * .5, split: (visual.split ?? 0) * .32, contrast: 1 + (visual.contrast - 1) * .82 };
+  return { ...visual, ...stocks[id], ...print };
 }
 
 // Cache 10 ms stereo energy bins once. A seek or loop reads exactly the same state as playback.
@@ -210,10 +212,10 @@ function prepareFilm(gl) {
     gl.uniform2f(size, box.width, box.height);
     gl.uniform4f(crop, box.left, box.top, box.w, box.h);
     gl.uniform2f(focus, box.x, box.y);
-    gl.uniform3f(print, style.contrast, style.grain + fx.hat * (style.hat ?? 0), style.bloom);
-    gl.uniform3f(impulse, fx.kick * (style.kick ?? 0), fx.snare * (style.snare ?? 0),
-      fx.drift * (style.drift ?? 0));
-    gl.uniform2f(light, .09 * fx.pulse + (style.drift ? .045 * fx.swell : 0), (style.split ?? 0) * (.54 + fx.pulse));
+    gl.uniform3f(print, style.contrast, style.grain + .32 * fx.hat * (style.hat ?? 0), style.bloom);
+    gl.uniform3f(impulse, fx.kick * (style.kick ?? 0) * .52, fx.snare * (style.snare ?? 0) * .56,
+      fx.drift * (style.drift ?? 0) * .63);
+    gl.uniform2f(light, .038 * fx.pulse + (style.drift ? .045 * fx.swell : 0), (style.split ?? 0) * (.54 + fx.pulse));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 }

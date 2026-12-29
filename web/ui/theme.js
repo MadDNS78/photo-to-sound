@@ -3,30 +3,22 @@ import Button from '@mui/material/Button';
 import NativeSelect from '@mui/material/NativeSelect';
 import { createTheme, styled } from '@mui/material/styles';
 
+const colors = {
+  canvas: '#141815', sheet: '#232823', recess: '#101410', metal: '#62685c',
+  ink: '#e5e3d5', muted: '#bcc1b3', signal: '#c65379', live: '#e77c9f'
+};
+
 export const variables = {
-  '--canvas': '#101211',
-  '--ink': '#eae8d8',
-  '--muted': '#cacbbb',
-  '--dim': '#a4ad9b',
-  '--metal': '#4c554c',
-  '--signal': '#c65379',
-  '--live': '#ff408c',
-  '--glass': '#222723c7',
-  '--glass-hover': '#394038ef',
-  '--line': '#dfd6ae47',
-  '--control-line': '#dccfaf69',
-  '--track': '#b3bba475',
-  '--radius': '20px',
-  '--pill': '12px',
-  '--blur': 'blur(15px) saturate(.8)',
-  '--font': 'Inter, Arial, sans-serif',
-  '--micro': '.72rem',
-  '--tracking': '.085em',
-  '--control-size': '44px',
-  '--control-font': '.8125rem',
-  '--control-icon': '16px',
-  '--control-check': '14px',
-  '--control-thumb': '12px'
+  ...Object.fromEntries(Object.entries(colors).map(([name,value]) => ['--' + name, value])),
+  '--dim': '#a3aa9b', '--line': '#b3bfa745', '--control-line': '#8d9483aa',
+  '--glass': '#202620dc', '--glass-hover': '#373e36ea', '--track': '#b3bfa759',
+  '--radius': '12px', '--pill': '5px', '--blur': 'blur(10px) saturate(.8)',
+  '--font': 'Inter, Arial, sans-serif', '--micro': '.72rem', '--tracking': '.095em',
+  '--control-size': '44px', '--control-font': '.8125rem', '--control-icon': '18px',
+  '--control-check': '16px', '--control-thumb': '11px',
+  '--cut': 'polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px))',
+  '--engraved': 'inset 0 1px #fffad419, inset 0 -2px 3px #0005, 0 2px 4px #090e0a4d',
+  '--lit-face': 'radial-gradient(ellipse at 42% 0, #ed86a32d, transparent 90%), #38252bcc'
 };
 
 const glass = {
@@ -38,7 +30,7 @@ const glass = {
 const control = {
   ...glass,
   borderColor: 'var(--control-line)',
-  boxShadow: 'inset 0 1px 0 #f6f1c91a, inset 0 -2px 3px #0003, 0 1px 2px #0002',
+  boxShadow: 'var(--engraved)',
   borderRadius: 'var(--pill)',
   color: 'var(--ink)'
 };
@@ -51,19 +43,21 @@ const focus = {
 
 export const theme = createTheme({
   palette: {
-    mode: 'dark', primary: { main: '#eae8d8', contrastText: '#101211' },
-    background: { default: '#101211', paper: '#222723' },
-    text: { primary: '#eae8d8', secondary: '#cacbbb' }
+    mode: 'dark', primary: { main: colors.ink, contrastText: colors.canvas },
+    background: { default: colors.canvas, paper: colors.sheet },
+    text: { primary: colors.ink, secondary: colors.muted }
   },
   typography: { fontFamily: 'var(--font)', button: { fontWeight: 500 } },
-  shape: { borderRadius: 12 },
+  shape: { borderRadius: 5 },
   components: {
     MuiButtonBase: { defaultProps: { disableRipple: true } },
     MuiButton: {
       defaultProps: { disableElevation: true, size: 'small' },
       styleOverrides: {
         root: {
-          ...control, minHeight: 'var(--control-size)', minWidth: 'var(--control-size)', padding: '6px 12px',
+          ...control, fontWeight: 540, whiteSpace: 'nowrap',
+          '&:active': { transform: 'translateY(1px)', boxShadow: 'inset 0 2px 6px #05080588' },
+          minHeight: 'var(--control-size)', minWidth: 'var(--control-size)', padding: '6px 12px',
           fontSize: 'var(--control-font)', letterSpacing: '.025em', textTransform: 'none',
           '&:hover': { backgroundColor: 'var(--glass-hover)' },
           '&:focus-visible': focus,
@@ -93,6 +87,19 @@ export const theme = createTheme({
 });
 
 export const GlassButton = Button;
+export const InstrumentButton = styled(Button)({
+  '&&': {
+    minHeight: 52, paddingInline: 22, gap: 12, fontWeight: 550, letterSpacing: '-.015em',
+    clipPath: 'var(--cut)', borderRadius: 0, backgroundColor: '#191f1bbd',
+    borderColor: '#dddcc787', color: 'var(--ink)', fontSize: '.95rem'
+  },
+  '&&.MuiButton-contained': {
+    color: 'var(--recess)', backgroundColor: 'var(--ink)', borderColor: 'var(--ink)',
+    '&:hover': { backgroundColor: '#fffdee' }
+  },
+  '& svg': { width: 21, height: 21, fill: 'none', stroke: 'currentColor', strokeWidth: 1.65 },
+  '&&:focus-visible': { clipPath: 'none', ...focus }
+});
 export const GlassIconButton = styled(Button)({
   '&&': {
     minWidth: 'var(--control-size)', minHeight: 'var(--control-size)',
@@ -115,8 +122,8 @@ export const RegionSlider = styled('input')({
   appearance: 'none', margin: 0, width: '100%', height: 'var(--control-size)', cursor: 'pointer', background: 'transparent',
   '&::-webkit-slider-runnable-track': { height: 2, borderRadius: 2, background: 'var(--track)' },
   '&::-moz-range-track': { height: 2, borderRadius: 2, background: 'var(--track)' },
-  '&::-webkit-slider-thumb': { appearance: 'none', width: 'var(--control-thumb)', height: 'var(--control-thumb)', marginTop: 'calc((2px - var(--control-thumb)) / 2)', borderRadius: '50%', background: 'var(--ink)' },
-  '&::-moz-range-thumb': { border: 0, width: 'var(--control-thumb)', height: 'var(--control-thumb)', borderRadius: '50%', background: 'var(--ink)' },
+  '&::-webkit-slider-thumb': { appearance: 'none', width: 'var(--control-thumb)', height: 'var(--control-thumb)', marginTop: 'calc((2px - var(--control-thumb)) / 2)', borderRadius: '1px', background: 'var(--ink)' },
+  '&::-moz-range-thumb': { border: 0, width: 'var(--control-thumb)', height: 'var(--control-thumb)', borderRadius: '1px', background: 'var(--ink)' },
   '&:focus-visible': focus
 });
 

@@ -11,8 +11,7 @@ document.addEventListener('pointerup', event => {
 });
 
 // The range handles keyboard and assistive input. Turn by dragging, tapping a graduation or scrolling.
-export function wireDial(player, rhythms = null, onRhythm, onEffect) {
-  const input = document.getElementById('character');
+export function wireDial(player, rhythms = null, onRhythm, onEffect, input = document.getElementById('character')) {
   const dial = input.closest('.level-dial');
   const readout = dial.querySelector('.level-readout');
   const values = { Groove: 1, Phase: 0, Space: 0 };

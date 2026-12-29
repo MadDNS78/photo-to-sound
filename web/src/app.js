@@ -1,3 +1,4 @@
+import * as listen from './listen.js';
 import { wireDial } from './controls.js';
 import { loadInstruments } from './instruments.js';
 import { ENGINE_VERSION, SUPPORTED_ENGINE_VERSIONS, SAMPLE_RATE, contourTimeline, durationFor, positionAt, render } from './engine.js';
@@ -271,6 +272,10 @@ function regionValues() {
 }
 
 function drawOverlay() {
+  if (!get('listen').hidden) {
+    listen.previewRegion(regionForm.hidden ? null : regionValues());
+    return;
+  }
   if (!current || !picture || !photoElement.clientWidth) return;
   const ratio = Math.min(window.devicePixelRatio || 1, 2000 / photoElement.clientWidth);
   canvas.width = Math.round(photoElement.clientWidth * ratio);
@@ -319,8 +324,7 @@ photoElement.addEventListener('load', drawOverlay);
 new ResizeObserver(drawOverlay).observe(photoElement);
 reducedMotion.addEventListener('change', drawPlayback);
 
-function updateConfidence() {
-  const { geometry } = current;
+function updateConfidence(geometry = current.geometry) {
   const text = !geometry.samples ? 'No continuous contour found. Adjust the region to isolate a visible edge.'
     : !geometry.samples.some(value => value !== 0) ? 'The extracted contour is nearly flat. Try a region with more variation.'
       : geometry.confidence < 0.65 ? 'The contour has gaps. Playback uses the highlighted segment. Adjust the region to isolate a clearer edge.' : '';
@@ -375,7 +379,7 @@ async function showMoment(moment, ticket) {
   get('overlay').checked = true;
   loop.setAttribute('aria-pressed', 'false');
   interpretation.open = false;
-  musicPanel.open = true;
+  musicPanel.open = false;
   displayCurrent();
   get('moment-title').focus();
 }
@@ -385,10 +389,7 @@ function appendMomentCard(record) {
   const open = document.createElement('button');
   open.type = 'button';
   open.className = 'collection-card';
-  open.onclick = () => {
-    if (record.listen) location.href = './listen.html#moment/' + record.id;
-    else location.hash = 'moment/' + record.id;
-  };
+  open.onclick = () => { location.hash = 'moment/' + record.id; };
   const thumbnail = new Image();
   thumbnail.alt = '';
   thumbnail.loading = 'lazy';
@@ -416,7 +417,7 @@ function appendMomentCard(record) {
 
 async function showCollection(ticket) {
   get('collection').hidden = false;
-  get('collection-title').focus();
+  get('collection-title').focus({ preventScroll: true });
   for (const reference of publicMoments.values()) appendMomentCard(reference);
   const records = (await listMoments()).sort((a, b) => b.createdAt - a.createdAt);
   if (ticket !== routeTicket) return;
@@ -424,12 +425,52 @@ async function showCollection(ticket) {
   records.forEach(appendMomentCard);
 }
 
+const listenStage = get('listen');
+const editor = get('advanced');
+const fields = get('edit-fields');
+const momentActions = document.querySelector('.player-actions');
+
+function positionControls(listening) {
+  get(listening ? 'print-moment-actions' : 'original-actions').append(momentActions);
+  get(listening ? 'listen-editor' : 'original-editor').append(editor);
+  (listening ? get('manage-fields') : get('moment').querySelector('.moment-details')).append(fields);
+  interpretation.open = musicPanel.open = false;
+  regionForm.hidden = true;
+  get('overlay').checked = true;
+  get('music-settings').hidden = get('music-note').hidden = listening;
+  get('profile-mood').hidden = !listening;
+  get('delete').hidden = get('rename-form').hidden = true;
+  document.querySelector('.moment-details').prepend(get('confidence'));
+  if (listening) get('listen-editor').prepend(get('confidence'));
+  musicInputs[0].closest('label').hidden = listening;
+  if (listening) {
+    get('mood').querySelector('[data-original-mood]')?.remove();
+    get('mood').disabled = false;
+    get('mood').value = '';
+    get('suggested').hidden = true;
+  }
+}
+
+async function startListen(moment) {
+  positionControls(true);
+  listenStage.hidden = false;
+  get('photo-title').focus({ preventScroll: true });
+  await listen.openPhoto(moment.originalImage, moment);
+  if (!listenStage.hidden) {
+    get('photo-title').focus({ preventScroll: true });
+    const data = listen.editSource();
+    if (data?.geometry) updateConfidence(data.geometry);
+  }
+}
+
 async function route() {
   const ticket = ++routeTicket;
   ++analysisTicket;
   resumeAfterSeek = undefined;
   player.stop();
-  if (onboardingDialog.open) onboardingDialog.close();
+  if (!listenStage.hidden) listen.leaveListen();
+  positionControls(false);
+  if (!onboardingDialog.hidden) dismissGuide();
   if (shareDialog.open) shareDialog.close();
   if (deleteDialog.open) deleteDialog.close();
   releasePhoto();
@@ -439,26 +480,27 @@ async function route() {
   collectionUrls = [];
   get('moments').replaceChildren();
   get('empty').hidden = true;
-  for (const name of ['capture', 'moment', 'collection']) get(name).hidden = true;
+  for (const name of ['capture', 'listen', 'moment', 'collection']) get(name).hidden = true;
   message();
+  window.scrollTo({ top: 0, behavior: 'instant' });
   const hash = location.hash.slice(1);
-  const inCollection = hash === 'collection' || hash.startsWith('moment/');
-  get('nav-capture').toggleAttribute('aria-current', !inCollection);
-  get('nav-collection').toggleAttribute('aria-current', inCollection);
-  get(inCollection ? 'nav-collection' : 'nav-capture').setAttribute('aria-current', 'page');
+  document.body.dataset.screen = hash === 'collection' ? 'collection' : 'listen';
+  const inCollection = hash === 'collection';
+  get(inCollection ? 'nav-listen' : 'nav-collection').removeAttribute('aria-current');
+  get(inCollection ? 'nav-collection' : 'nav-listen').setAttribute('aria-current', 'page');
   try {
     if (hash === 'collection') await showCollection(ticket);
-    else if (hash === 'draft' && draft) await showMoment(draft, ticket);
+    else if (hash === 'draft' && draft) {
+      if (draft.profileDraft) await startListen(draft);
+      else await showMoment(draft, ticket);
+    }
     else if (hash.startsWith('moment/')) {
       const id = hash.slice(7);
       const published = publicMoments.get(id);
       const record = await (published ? loadReferenceMoment(published) : getMoment(id));
       if (ticket !== routeTicket) return;
       if (!record) throw new Error('This moment is no longer in your collection.');
-      if (record.listen) {
-        location.replace('./listen.html#moment/' + record.id);
-        return;
-      }
+      if (record.listen) return await startListen(record);
       if (!SUPPORTED_ENGINE_VERSIONS.includes(record.engineVersion)) throw new Error('This moment was saved with a different audio engine version.');
       await showMoment({ ...record, record }, ticket);
     } else {
@@ -488,7 +530,7 @@ async function importPhoto(file) {
     if (ticket !== analysisTicket) return;
     const geometry = analyze(decoded.photo, FULL_REGION);
     draft = {
-      title: file.name.replace(/\.[^.]+$/, '').slice(0, 80).trim() || 'Untitled moment',
+      profileDraft: true, title: file.name.replace(/\.[^.]+$/, '').slice(0, 80).trim() || 'Untitled moment',
       originalImage: file, geometry, region: FULL_REGION, mapping: 'frequency', mood: activeMood(geometry.suggested),
       music: musicSettings(CAPTURE_MUSIC)
     };
@@ -529,9 +571,11 @@ function setRegionFields(region) {
 }
 
 get('correct').onclick = () => {
+  const source = listenStage.hidden ? current : listen.editSource();
+  if (!source) return;
   regionForm.hidden = !regionForm.hidden;
   get('correct').setAttribute('aria-expanded', String(!regionForm.hidden));
-  setRegionFields(current.region);
+  setRegionFields(source.region);
   drawOverlay();
   if (!regionForm.hidden) regionFields[0].focus();
 };
@@ -563,6 +607,23 @@ regionForm.onsubmit = async event => {
   if (region[2] <= region[0] || region[3] <= region[1]) { message('Choose a valid analysis region.'); return; }
   const ticket = ++analysisTicket;
   const original = current;
+  if (!listenStage.hidden) {
+    const source = listen.editSource();
+    if (!source) return;
+    try {
+      const geometry = analyze(source.photo, region);
+      regionForm.hidden = true;
+      get('correct').setAttribute('aria-expanded', 'false');
+      await listen.changeRegion(region, geometry);
+      if (ticket !== analysisTicket) return;
+      updateConfidence(geometry);
+      if (draft?.originalImage === source.originalImage) Object.assign(draft, { region, geometry });
+      get('correct').focus();
+    } catch (error) {
+      message(error.message || 'Choose a different region.');
+    }
+    return;
+  }
   player.stop();
   message('Analyzing region…');
   await new Promise(resolve => setTimeout(resolve, 0));
@@ -623,7 +684,22 @@ function refreshInterpretation() {
   if (restart && pcm) void player.play(playback.channels, repeatOn());
 }
 
-get('mood').onchange = () => {
+get('mood').onchange = async () => {
+  if (!listenStage.hidden) {
+    const opened = listen.editSource();
+    if (!opened) return;
+    listen.leaveListen();
+    listenStage.hidden = true;
+    positionControls(false);
+    draft = { ...opened, mood: get('mood').value, mapping: 'frequency', music: musicSettings(CAPTURE_MUSIC) };
+    delete draft.photo;
+    delete draft.record;
+    history.replaceState(null, '', '#draft');
+    await showMoment(draft, routeTicket);
+    musicPanel.open = true;
+    get('mood').focus();
+    return;
+  }
   current.mood = get('mood').value;
   refreshInterpretation();
 };
@@ -645,6 +721,7 @@ window.addEventListener('pagehide', player.stop);
 window.addEventListener('hashchange', route);
 
 get('save').onclick = async () => {
+  if (!listenStage.hidden) return listen.saveListen();
   if (saving || !current || !pcm || isSaved(current)) return;
   const opened = current;
   const ticket = routeTicket;
@@ -679,6 +756,7 @@ get('save').onclick = async () => {
 };
 
 get('rename-form').onsubmit = async event => {
+  if (!listenStage.hidden) return listen.renameListen(event);
   event.preventDefault();
   const opened = current;
   if (!opened?.record || publicMoments.has(opened.record.id)) return;
@@ -703,6 +781,7 @@ get('rename-form').onsubmit = async event => {
 
 get('delete').onclick = () => { deleteDialog.returnValue = ''; deleteDialog.showModal(); };
 deleteDialog.onclose = async () => {
+  if (!listenStage.hidden) return listen.deleteListen();
   const opened = current;
   if (deleteDialog.returnValue !== 'delete' || !opened?.record || publicMoments.has(opened.record.id)) return;
   try {
@@ -716,7 +795,7 @@ deleteDialog.onclose = async () => {
   }
 };
 
-wireShare({
+wireShare(() => !listenStage.hidden ? listen.shareSource : {
   player,
   title: () => current.title,
   audio: async signal => {
@@ -726,25 +805,121 @@ wireShare({
   photo: limit => visual(picture.photo, current.geometry, current.region, limit)
 });
 
+// Standby uses the same measured edge as Listen. The print never changes the analysis image.
+const lake = document.querySelector('.hero-image');
+const trace = get('standby-trace');
+let shoreline;
+function exposeStandby() {
+  const width = trace.clientWidth, height = trace.clientHeight;
+  if (!width || !height || !lake.naturalWidth) return;
+  const scale = Math.min(2, devicePixelRatio);
+  trace.width = Math.round(width * scale);
+  trace.height = Math.round(height * scale);
+  const ctx = trace.getContext('2d');
+  ctx.scale(scale, scale);
+  const crop = Math.max(width / lake.naturalWidth, height / lake.naturalHeight);
+  const w = lake.naturalWidth * crop, h = lake.naturalHeight * crop;
+  const left = (width - w) * (width <= 740 ? .68 : .5);
+  const top = (height - h) * .5;
+  shoreline ??= analyze(lake, FULL_REGION).segment;
+  const ridge = shoreline.map(([x, y]) => [left + x * w, top + y * h]);
+  if (ridge.length < 2) return;
+  const cursor = ridge.findIndex(point => point[0] >= width * (width < 700 ? .61 : .71));
+  if (cursor < 0) return;
+  const [x, y] = ridge[cursor];
+  const r = Math.min(34,Math.max(19,width * .024));
+  ctx.lineJoin = ctx.lineCap = 'round';
+  function stroke(path, color, weight, blur = 0) {
+    ctx.strokeStyle = ctx.shadowColor = color;
+    ctx.shadowBlur = blur;
+    ctx.lineWidth = weight;
+    ctx.stroke(path);
+    ctx.shadowBlur = 0;
+  }
+  const ridgePath = new Path2D(), exposed = new Path2D();
+  ridge.forEach(([px,py], i) => {
+    ridgePath.lineTo(px,py);
+    if (i <= cursor) exposed.lineTo(px,py);
+  });
+  const phosphor = '#e77c9f';
+  stroke(ridgePath, '#111511b5', 3.2);
+  stroke(ridgePath, '#f4ead8ca', 1.15);
+  stroke(exposed, phosphor, 1.65, 4);
+  // Expose the local roughness as faint secondary impressions on both sides.
+  for (const offset of [-2,-1,1,2]) {
+    const echo = new Path2D();
+    ridge.forEach(([px,py], i) => {
+      const relief = Math.abs(ridge[Math.max(0,i-5)][1] - ridge[Math.min(i+5,ridge.length-1)][1]);
+      echo.lineTo(px,py + offset * (2.8 + Math.min(6,relief * .4)));
+    });
+    stroke(echo,'#efe7d3'+(Math.abs(offset) === 1 ? '61' : '32'),.8);
+  }
+  let previous = -Infinity;
+  for (let i=4; i<ridge.length-4; i++) {
+    const [px,py] = ridge[i];
+    if (px - previous < 30 || Math.abs(px - x) < r * 1.35) continue;
+    const before = ridge[i - 4][1], after = ridge[i + 4][1];
+    if ((py - before) * (py - after) <= 0 || Math.abs(2 * py - before - after) < .7) continue;
+    ctx.fillStyle = i < cursor ? phosphor : '#efeadb';
+    ctx.beginPath();
+    ctx.arc(px,py,2.2,0,Math.PI*2);
+    ctx.fill();
+    previous = px;
+  }
+  const beam = ctx.createLinearGradient(0,0,0,height);
+  beam.addColorStop(0,'#e77c9f00');
+  beam.addColorStop(.28,'#e77c9f66');
+  beam.addColorStop(.57,phosphor);
+  beam.addColorStop(.94,'#e77c9f00');
+  const rule = new Path2D();
+  rule.moveTo(x,0);
+  rule.lineTo(x,height);
+  stroke(rule,beam,1,4);
+  const ring = new Path2D();
+  ring.arc(x,y,r,0,2*Math.PI);
+  ctx.fillStyle = '#b7416621';
+  ctx.fill(ring);
+  stroke(ring,phosphor,1.5,7);
+  const hair = new Path2D();
+  hair.moveTo(x-r*.55,y);
+  hair.lineTo(x+r*.55,y);
+  hair.moveTo(x,y-r*.55);
+  hair.lineTo(x,y+r*.55);
+  stroke(hair,phosphor,1.1);
+  ctx.beginPath();
+  ctx.arc(x,y,3.3,0,Math.PI*2);
+  ctx.fillStyle = '#ffeadb';
+  ctx.fill();
+}
+lake.addEventListener('load',exposeStandby);
+new ResizeObserver(exposeStandby).observe(trace);
+
 const onboardingKey = 'soundscape:onboarding-seen';
-onboardingDialog.onclose = () => {
+function dismissGuide() {
+  onboardingDialog.hidden = true;
   try {
     localStorage.setItem(onboardingKey, '1');
   } catch {
-    // Browsers with blocked storage can only dismiss this visit's guide.
+    // When storage is blocked, the guide can still be dismissed for this visit.
   }
-  if (onboardingDialog.returnValue === 'example') location.hash = 'moment/' + composedWarmMoment.id;
-  else if (!get('capture').hidden) get('capture-title').focus();
+}
+
+onboardingDialog.onclick = event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  dismissGuide();
+  if (button.value === 'example') location.hash = 'moment/' + composedWarmMoment.id;
+  else get('capture-title').focus();
 };
 
 void route().then(() => {
-  if (location.hash && location.hash !== '#capture') return;
+  if (get('capture').hidden) return;
   try {
     if (localStorage.getItem(onboardingKey)) return;
   } catch {
-    // Offer the guide even when storage is disabled.
+    // Storage is optional.
   }
-  onboardingDialog.showModal();
+  onboardingDialog.hidden = false;
 });
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {

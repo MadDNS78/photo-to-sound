@@ -123,7 +123,7 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
   shade.addColorStop(1, '#080c0ae4');
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, width, height);
-  if (!active) return;
+  if (!active || frame.overlay === false) return { left, top, w, h };
 
   const px = point => left + point.x * w;
   const py = point => top + point.y * h;
@@ -182,7 +182,7 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
   ctx.strokeStyle = '#181313b0';
   ctx.lineWidth = faded ? 2.3 : 3.6;
   ctx.stroke(path);
-  ctx.strokeStyle = faded ? '#edece5d6' : '#dc657eed';
+  ctx.strokeStyle = faded ? '#edece5d6' : '#cd6989e8';
   ctx.lineWidth = faded ? 1 : 2.2;
   ctx.stroke(path);
   if (fraction > 0) {
@@ -196,7 +196,7 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
   tail.addColorStop(.87, accent);
   tail.addColorStop(1, accent + '00');
   ctx.shadowColor = accent;
-  ctx.shadowBlur = halo;
+  ctx.shadowBlur = halo * .7;
   ctx.strokeStyle = tail;
   ctx.lineWidth = 1.85 + fx.pulse * .8;
   ctx.stroke(path);
@@ -208,7 +208,7 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
     const triggered = active.time >= event.time && active.time - event.time < .14;
     const r = (faded ? 1.6 : compact ? 2.2 : 3.2) + (triggered ? 1 : 0);
     dot(cx, cy, r + 1.25, '#251c1ade');
-    dot(cx, cy, r, triggered ? accent : faded ? '#fff' : '#f694ac');
+    dot(cx, cy, r, triggered ? accent : faded ? '#fff' : '#dfbec0');
     lastX = cx;
   }
 
@@ -219,7 +219,7 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
   stem.addColorStop(clamp(y / panelTop, .05, .95), accent + 'e8');
   stem.addColorStop(1, accent + '29');
   ctx.shadowColor = accent;
-  ctx.shadowBlur = halo;
+  ctx.shadowBlur = halo * .7;
   line(x, 0, x, panelTop, stem, 1.08);
   ctx.beginPath();
   ctx.arc(x, y, ring, 0, Math.PI * 2);
@@ -273,5 +273,5 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
   ctx.fillStyle = '#fff2d6';
   ctx.fillText(detail, lx, ly + (label ? 24 : 3));
   ctx.shadowBlur = 0;
-  return { left, w, active };
+  return { left, top, w, h, active };
 }

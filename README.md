@@ -10,11 +10,13 @@ SoundScape extracts a contour from a photo and uses its shape to control synthes
 
 ## Listen
 
-Run `npm --prefix web run dev` and open [Listen](http://127.0.0.1:4173/listen.html). Press Play for the same photograph and measured path as **Warm · A Minor**. Toggle **Beat** while playing to compare the sampled arrangement alone with the rhythm mix. Import a photo to replace the example. Seek from the picture or the playback slider. Choose a moving cursor or moving photo. The production build includes Listen in the main navigation and the offline shell.
+Run `npm --prefix web run dev` and open [Listen](http://127.0.0.1:4173/listen.html). Standby traces the measured edge of the lake photograph with a stationary Dust reticle. Import a photograph or use the camera to enter playback in place. Seek from the picture or the playback slider. Choose a moving cursor or moving photo. The production build includes Listen in the main navigation and the offline shell.
 
 ### Analog Romanticism
 
-Listen offers Dust, Pulse and Drift on three profile keys. Raw is hidden for new selections. Previously saved Raw moments retain their original setting. The masthead, measuring reticle, note readout and console sit over the same edge-to-edge print. The HUD uses the real input dimensions, profile tempo where applicable, active pitch and measured point index. If the lead rests, the point index remains. The four print stocks share the optical controls in film.js. Grain, vignette and halation use a separate GPU image. Reduced motion holds the photo and suppresses reactive movement. The source raster and analysis path remain available unchanged.
+Listen offers Dust, Pulse, Drift and Raw. Collection restores the saved profile or the original musical interpretation. Image and musical settings start collapsed. The playback print uses the analysis region so the local contour stays aligned. Adjust Region returns to the full photograph.
+
+The masthead, measuring reticle, note readout and console sit over the same edge-to-edge print. The HUD uses the real input dimensions, profile tempo where applicable, active pitch and measured point index. If the lead rests, the point index remains. The four print stocks share the optical controls in film.js. Grain, vignette and halation use a separate GPU image. Reduced motion holds the photo and suppresses reactive movement. The source raster and analysis path remain available unchanged.
 
 ### Audit and mapping
 
@@ -85,7 +87,7 @@ node web/scripts/audition.mjs /tmp/soundscape-auditions
 
 Compare Warm against Engine 16 on the same image to hear the piano answers between contour notes. Compare all three on the same contour to hear how their instruments, dynamics and space differ. Try the free-pitch Warmth export to hear how the quantizer affects the phrase. Import different photos and keep the same mood to hear how their contours change timing and pitch. The script can also take a JSON file of named arrays of normalized contour samples as its second argument.
 
-Open the [composed Warm example](https://maddns78.github.io/photo-to-sound/#moment/reference-warm-composed) directly or use Open example on the first visit to Explore. Skip goes straight to photo import. Collection keeps the original A Lydian reference.
+Open the [composed Warm example](https://maddns78.github.io/photo-to-sound/#moment/reference-warm-composed) directly or use Open example on the first visit to Listen. Skip dismisses the introduction. Collection keeps the original A Lydian reference.
 
 ## MVP validation
 
@@ -110,3 +112,7 @@ Open the [composed Warm example](https://maddns78.github.io/photo-to-sound/#mome
 Physical iOS and Android checks remain for camera behavior, native sharing, home-screen installation and interruption recovery. Browser support controls video format and file sharing. Quantization applies to frequency mappings. Natural variation remains audible in the recorded instruments.
 
 See [product](PRODUCT.md), [flows](FLOWS.md), [design](DESIGN.md), [engine](ENGINE.md), and [instrument credits](web/assets/INSTRUMENTS.md).
+
+### Listen release verification
+
+All 31 checks passed with `npm --prefix web test`. The production build completed with `npm --prefix web run build`. Local Chrome checks covered the standby trace at desktop and mobile widths, import, playback, seeking, all four profiles, region adjustment, saving and reopening a moment, WAV export and switching to a legacy interpretation. Native camera and sharing on a physical phone still need device review.
