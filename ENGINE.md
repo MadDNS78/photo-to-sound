@@ -152,3 +152,10 @@ Key offers four characters: A minor, D minor 7, A Lydian and E Phrygian. Each ha
 ## Listen engine 4: two beats for Pulse
 
 In Pulse the Beat key steps through Machine, Break and off. Machine is the straight four-on-the-floor beat with claps and open hats from engine 2, bit for bit. Break is the engine 3 breakbeat. Dust and Drift keep their breakbeats and a plain on and off. New Pulse moments store the choice as `drums`. Moments saved with `engine: 3` keep their break.
+
+
+## Silhouette search
+
+New imports follow the upper edge of whatever stands before the backdrop. `silhouette.js` starts at the top of the picture and measures how much colour change lies between each pixel and that edge. Slow gradients and grain cost nothing. A border scores by the jump across it, minus the distance already travelled, so the first clear outline wins over a stronger edge further down, such as a waterline or a reflection. The line may climb steeply only along a real upright edge. It ends by settling on the sharpest row of the border.
+
+The search compares colours and distances only. It does not classify objects. Pictures without a calm area at the top, such as aerial views or dense textures, still give a line, but it is less obvious. Saved moments and the published example keep the geometry they were stored with.

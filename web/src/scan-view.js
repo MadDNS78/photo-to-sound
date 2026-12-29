@@ -20,7 +20,7 @@ function inkFor(photo, x0, y0, x1, y1) {
   for (let y = cell(y0); y <= cell(y1); y++) {
     for (let x = cell(x0); x <= cell(x1); x++, count++) sum += tones.get(photo)[y * 24 + x];
   }
-  return sum / count > .8 ? { ink: '#222222', edge: '#f3eee7' } : { ink: '#f3eee7', edge: '#171717' };
+  return sum / count > .93 ? { ink: '#222222', edge: '#f3eee7' } : { ink: '#f3eee7', edge: '#171717' };
 }
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -74,10 +74,10 @@ function drawEvents(ctx, sound, time, width, bottom, reduced, { ink, edge }) {
     const tail = age - note.length;
     const y = bottom - lane - 5 - depth * (note.note - low) / Math.max(1, high - low);
     const level = Math.min(1, note.level * 5);
-    ctx.globalAlpha = active ? .96 : .35 + level * .5;
+    ctx.globalAlpha = active ? .9 : .16 + level * .24;
     ctx.fillStyle = active ? visual.signal : ink;
     if (!reduced && visual.pulse && tail >= 0 && tail < note.expression.release) {
-      ctx.globalAlpha = .38 + .48 * (1 - tail / note.expression.release) ** 2;
+      ctx.globalAlpha = .2 + .5 * (1 - tail / note.expression.release) ** 2;
       ctx.fillStyle = visual.signal;
     }
     const start = x(note.time), length = Math.max(1.25, x(note.length) - 1);
@@ -93,8 +93,9 @@ function drawEvents(ctx, sound, time, width, bottom, reduced, { ink, edge }) {
   for (const hit of hits) {
     const age = hit.reverse ? hit.time - time : time - hit.time;
     const h = hit.kick ? 16 : hit.snare ? 10 : 5;
-    ctx.globalAlpha = .52 + .42 * hit.strength;
-    ctx.fillStyle = age >= 0 && age < .09 ? visual.signal : ink;
+    const struck = age >= 0 && age < .09;
+    ctx.globalAlpha = struck ? .95 : .16 + .2 * hit.strength;
+    ctx.fillStyle = struck ? visual.signal : ink;
     ctx.fillRect(x(hit.time), bottom - h, hit.kick ? 2.4 : 1.35, h);
   }
   ctx.fillStyle = visual.signal;
@@ -280,10 +281,14 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
   const note = active.lead ? ROOTS[active.lead.note % 12].split(' / ')[0] +
     (Math.floor(active.lead.note / 12) - 1) : '';
   const label = active.frequency ? active.frequency.toFixed(1) + ' Hz' : '';
-  ctx.font = '500 ' + (compact ? 13 : 16) + 'px ui-monospace, monospace';
+  // One fine line: the frequency recedes, the note carries the profile colour.
+  const type = weight => weight + ' ' + (compact ? 10.5 : 12) + 'px Inter, sans-serif';
   ctx.textBaseline = 'middle';
-  const measure = Math.max(ctx.measureText(label).width, compact ? 86 : 100);
-  const dx = compact ? 22 : 30;
+  ctx.font = type(480);
+  const noteWidth = note ? ctx.measureText(note).width + 8 : 0;
+  ctx.font = type(340);
+  const measure = Math.max(ctx.measureText(label).width + noteWidth, 40);
+  const dx = compact ? 16 : 22;
   const lx = clamp(x + dx + measure < width - 12 ? x + dx : x - dx - measure, 8, width - measure - 10);
   // Place the annotation outside the local ridge, even on a steep descent.
   let highest = y, lowest = y;
@@ -294,7 +299,7 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
     lowest = Math.max(lowest, py(point));
   }
   const ceiling = lx < width * .45 ? headingBottom : headingBottom - 68;
-  const above = Math.min(y - (compact ? 43 : 49), highest - (label ? 41 : 23));
+  const above = Math.min(y - (compact ? 30 : 36), highest - 24);
   const below = Math.max(y + 38, lowest + 22);
   const ly = clamp(above < ceiling + 15 && below < bottom - 19 ? below : above, 26, bottom - 30);
   // Inside the burned-in title area light ink always reads.
@@ -304,15 +309,20 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
   ctx.shadowBlur = 3;
   if (label) {
     ctx.fillStyle = ink;
-    ctx.fillText(label, lx, ly);
-    const end = lx + ctx.measureText(label).width;
-    line(lx, ly + 12, end, ly + 12, ink + '99', .8);
+    ctx.globalAlpha = .82;
+    ctx.fillText(label, lx + noteWidth, ly);
+    ctx.globalAlpha = 1;
+    if (note) {
+      ctx.font = type(480);
+      ctx.fillStyle = ink === '#222222' ? ink : accent;
+      ctx.fillText(note, lx, ly);
+    }
+    ctx.shadowBlur = 0;
     // A short leader ties the reading to the measured point.
-    if (ly < y) line(lx > x ? lx : end, ly + 12, x + (lx > x ? point : -point), y - point, ink + '99', .8);
+    const end = lx + measure;
+    line(lx, ly + 10, end, ly + 10, accent + '80', .6);
+    if (ly < y) line(lx > x ? lx : end, ly + 10, x + (lx > x ? point : -point), y - point, accent + '80', .6);
   }
-  ctx.font = '500 ' + (compact ? 10 : 11) + 'px ui-monospace, monospace';
-  ctx.fillStyle = ink;
-  if (note) ctx.fillText(note, lx, ly + 24);
   ctx.shadowBlur = 0;
   return { left, top, w, h, active };
 }

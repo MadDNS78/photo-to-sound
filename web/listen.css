@@ -677,3 +677,7 @@ body #listen .desk #beat[aria-pressed=true][style*="--kick"]::after {
 }
 @media (max-width: 560px) { body[data-profile=pulse] #listen .desk #beat { min-width: 104px; padding-inline: 8px; } }
 @media (max-width: 369px) { body[data-profile=pulse] #listen .desk #beat { min-width: 92px; gap: 5px; padding-inline: 6px; font-size: .78rem; } body #listen .desk #take { gap: 5px; padding-inline: 6px; font-size: .78rem; } }
+
+/* The readings stay in the background. Only what sounds right now comes forward. */
+#sound-wave { stroke-opacity: .42; }
+#sound-wave use { stroke-opacity: .88; }

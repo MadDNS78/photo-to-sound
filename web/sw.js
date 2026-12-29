@@ -3,7 +3,7 @@ const PREFIX = 'soundscape:' + self.registration.scope + ':';
 const CACHE = PREFIX + VERSION;
 const shell = [
   './', './index.html', './listen.html', './listen.css',
-  './src/listen.js', './src/dust.js', './src/cinema.js', './src/film.js', './src/profiles.js', './src/scan-view.js', './src/scan.js', './src/share.js', './style.css', './manifest.webmanifest',
+  './src/listen.js', './src/dust.js', './src/cinema.js', './src/silhouette.js', './src/film.js', './src/profiles.js', './src/scan-view.js', './src/scan.js', './src/share.js', './style.css', './manifest.webmanifest',
   './assets/mist-lake.jpg', './assets/hero-wave.svg', './assets/inter.woff2', './assets/icon.svg', './assets/icon-192.png', './assets/icon-512.png',
   './assets/piano-a3.wav', './assets/piano-a4.wav', './assets/cello-c3.wav', './assets/cello-g3.wav',
   './assets/harp-d4.wav', './assets/harp-a4.wav', './assets/pizz-g3.wav',

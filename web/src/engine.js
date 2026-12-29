@@ -1,3 +1,4 @@
+import { silhouette } from './silhouette.js';
 import { instrumentDuration, instrumentPlan, renderInstruments } from './instruments.js';
 import { orchestraTail } from './orchestra.js';
 import { contourNotes, hasPitch, midiToHz, musicSettings } from './music.js';
@@ -55,6 +56,7 @@ export function interpolateGaps(path, supported, maxGap = 8) {
   return filled;
 }
 
+// Measures one line across the picture: the upper edge of whatever stands before its backdrop.
 export function extract({ data, width, height }) {
   if (width < 8 || height < 8) throw new Error('Choose a photo or crop at least 8 pixels wide and tall.');
   const gray = new Float32Array(width * height);
@@ -65,64 +67,16 @@ export function extract({ data, width, height }) {
     temperature += r - b;
     saturation += Math.max(r, g, b) - Math.min(r, g, b);
   }
-  // Smooth the luminance copy by one pixel to suppress speckle and JPEG block edges.
-  const softened = gray.slice();
-  for (let y = 1; y < height - 1; y++) {
-    for (let x = 1; x < width - 1; x++) {
-      const i = y * width + x;
-      const above = gray[i - width - 1] + 2 * gray[i - width] + gray[i - width + 1];
-      const row = gray[i - 1] + 2 * gray[i] + gray[i + 1];
-      const below = gray[i + width - 1] + 2 * gray[i + width] + gray[i + width + 1];
-      softened[i] = (above + 2 * row + below) / 16;
-    }
-  }
-
-  const scores = new Float32Array(width * height);
-  const strengths = new Uint32Array(101);
   let edges = 0;
-  for (let y = 2; y < height - 2; y++) {
-    for (let x = 2; x < width - 2; x++) {
+  for (let y = 1; y < height; y++) {
+    for (let x = 1; x < width; x++) {
       const i = y * width + x;
-      const gx = softened[i + 1 - width] + 2 * softened[i + 1] + softened[i + 1 + width] - softened[i - 1 - width] - 2 * softened[i - 1] - softened[i - 1 + width];
-      const gy = softened[i - 1 + width] + 2 * softened[i + width] + softened[i + 1 + width] - softened[i - 1 - width] - 2 * softened[i - width] - softened[i + 1 - width];
-      const strength = clamp((Math.abs(gy) + 0.28 * Math.abs(gx)) / 4, 0, 100);
-      scores[i] = strength;
-      strengths[Math.floor(strength)]++;
-      if (strength >= 13) edges++;
+      if (Math.abs(gray[i] - gray[i - width]) + .28 * Math.abs(gray[i] - gray[i - 1]) >= 13) edges++;
     }
   }
-  // Estimate the noise floor from the common edge strengths. A minimum still rejects flat photos.
-  const percentile = (width - 4) * (height - 4) * .8;
-  let observed = 0;
-  const ordinaryEdge = strengths.findIndex(count => (observed += count) >= percentile);
-  const supportFloor = clamp(4.5 + 1.15 * ordinaryEdge, 4.5, 28);
-  const jumpCost = clamp(.43 * supportFloor, 2.4, 6);
-
-  let previous = new Float32Array(height);
-  let next = new Float32Array(height);
-  const jumps = new Int8Array(width * height);
-  for (let x = 1; x < width - 1; x++) {
-    for (let y = 1; y < height - 1; y++) {
-      let best = -Infinity, jump = 0;
-      for (let dy = -4; dy <= 4; dy++) {
-        if (y + dy < 1 || y + dy > height - 2) continue;
-        const score = previous[y + dy] - jumpCost * Math.abs(dy);
-        if (score > best) { best = score; jump = dy; }
-      }
-      next[y] = best + scores[y * width + x];
-      jumps[y * width + x] = jump;
-    }
-    [previous, next] = [next, previous];
-  }
-  let y = 1;
-  for (let row = 2; row < height - 1; row++) if (previous[row] > previous[y]) y = row;
-  const path = new Array(width - 2);
-  const supported = new Array(width - 2);
-  for (let x = width - 2; x >= 1; x--) {
-    path[x - 1] = y;
-    supported[x - 1] = scores[y * width + x] >= supportFloor;
-    y += jumps[y * width + x];
-  }
+  const { path, strength, grain } = silhouette({ data, width, height });
+  const supportFloor = 4.4 + 1.5 * grain;
+  const supported = path.map((_, x) => strength[x] >= supportFloor);
   const filled = interpolateGaps(path, supported, Math.max(2, Math.round(width * 0.026)));
   const coverage = supported.filter(Boolean).length / supported.length;
   let bestStart = 0, bestLength = 0, start = 0;
@@ -131,7 +85,7 @@ export function extract({ data, width, height }) {
     if (i - start > bestLength) { bestStart = start; bestLength = i - start; }
     start = i + 1;
   }
-  const points = filled.map((row, i) => row === null ? null : [(i + 1.5) / width, (row + 0.5) / height]);
+  const points = filled.map((row, i) => row === null ? null : [(i + .5) / width, (row + 0.5) / height]);
   const segment = points.slice(bestStart, bestStart + bestLength);
   const measured = supported.slice(bestStart, bestStart + bestLength).filter(Boolean).length;
   const usable = bestLength >= Math.max(8, width * 0.12) && measured >= bestLength * .70;
