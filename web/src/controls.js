@@ -10,6 +10,93 @@ document.addEventListener('pointerup', event => {
   }
 });
 
+// Turn by dragging or by tapping a graduation.
+function turnable(input, dial, apply, onTouch) {
+  input.onpointerdown = event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    event.preventDefault();
+    input.focus({ preventScroll: true });
+    input.setPointerCapture(event.pointerId);
+    onTouch(event.pointerType === 'touch');
+    const start = input.valueAsNumber;
+    let dragged = false;
+    dial.classList.add('turning');
+    input.onpointermove = pointer => {
+      const travel = pointer.clientX - event.clientX + event.clientY - pointer.clientY;
+      if (Math.abs(travel) < 3 && !dragged) return;
+      dragged = true;
+      input.value = start + travel * input.max / (pointer.shiftKey ? 510 : 128);
+      apply();
+    };
+    input.onpointerup = pointer => {
+      if (dragged) return;
+      const box = dial.getBoundingClientRect();
+      const dx = pointer.clientX - box.left - box.width / 2;
+      const dy = pointer.clientY - box.top - box.height / 2;
+      const angle = Math.atan2(dx, -dy) * 180 / Math.PI;
+      if (Math.hypot(dx, dy) < box.width * .22 || Math.abs(angle) > 140) return;
+      input.value = (angle + 135) * input.max / 270;
+      apply();
+    };
+  };
+  input.onlostpointercapture = () => {
+    onTouch(false);
+    dial.classList.remove('turning');
+    input.onpointermove = input.onpointerup = null;
+  };
+}
+
+// A knob on the sound sheet. `home` marks what the photograph chose. A double tap returns there.
+export function wireKnob(input, onTurn) {
+  const knob = input.closest('.knob'), dial = input.closest('.level-dial'), readout = knob.querySelector('output');
+  let names, home = 0, touch = false, last;
+  const angle = value => value / Number(input.max) * 270;
+
+  function show() {
+    const value = input.valueAsNumber, text = names?.[value] ?? String(value);
+    dial.style.setProperty('--sweep', angle(value) + 'deg');
+    readout.textContent = text;
+    input.setAttribute('aria-valuetext', text);
+    last = value;
+  }
+  function apply() {
+    if (input.valueAsNumber === last) return;
+    show();
+    if (touch && names) detent();
+    onTurn(last);
+  }
+  input.oninput = apply;
+  turnable(input, dial, apply, value => { touch = value; });
+  // Pointer capture swallows the native double click on touch, so taps are counted here.
+  let tapped = -Infinity;
+  dial.addEventListener('pointerup', event => {
+    const again = event.timeStamp - tapped < 380;
+    tapped = again || Math.abs(input.valueAsNumber - pressed) > 0 ? -Infinity : event.timeStamp;
+    if (again) { input.value = home; apply(); }
+  });
+  let pressed = 0;
+  dial.addEventListener('pointerdown', () => { pressed = input.valueAsNumber; }, true);
+  input.onwheel = event => {
+    if (document.activeElement !== input) return;
+    event.preventDefault();
+    input.value = input.valueAsNumber - Math.sign(event.deltaY) * (names || event.shiftKey ? 1 : 3);
+    apply();
+  };
+  return {
+    knob,
+    set({ value, options = null, origin = 0, hidden = false }) {
+      knob.hidden = hidden;
+      if (hidden) return;
+      names = options;
+      home = origin;
+      input.max = names ? names.length - 1 : 100;
+      input.value = value;
+      dial.style.setProperty('--home', angle(home) - 135 + 'deg');
+      show();
+    }
+  };
+}
+
 // The range handles keyboard and assistive input. Turn by dragging, tapping a graduation or scrolling.
 export function wireDial(player, rhythms = null, onRhythm, onEffect, input = document.getElementById('character')) {
   const dial = input.closest('.level-dial');
@@ -61,39 +148,7 @@ export function wireDial(player, rhythms = null, onRhythm, onEffect, input = doc
   }
 
   input.oninput = apply;
-  input.onpointerdown = event => {
-    if (!event.isPrimary || event.button !== 0) return;
-    event.preventDefault();
-    input.focus({ preventScroll: true });
-    input.setPointerCapture(event.pointerId);
-    touch = event.pointerType === 'touch';
-    const start = input.valueAsNumber;
-    let dragged = false;
-    dial.classList.add('turning');
-    input.onpointermove = pointer => {
-      const travel = pointer.clientX - event.clientX + event.clientY - pointer.clientY;
-      if (Math.abs(travel) < 3 && !dragged) return;
-      dragged = true;
-      input.value = start + travel * input.max / (pointer.shiftKey ? 510 : 128);
-      apply();
-    };
-    input.onpointerup = pointer => {
-      if (dragged) return;
-      const box = dial.getBoundingClientRect();
-      const dx = pointer.clientX - box.left - box.width / 2;
-      const dy = pointer.clientY - box.top - box.height / 2;
-      const angle = Math.atan2(dx, -dy) * 180 / Math.PI;
-      if (Math.hypot(dx, dy) < box.width * .22 || Math.abs(angle) > 140) return;
-      input.value = (angle + 135) * input.max / 270;
-      apply();
-    };
-  };
-  input.onlostpointercapture = () => {
-    touch = false;
-    dial.classList.remove('turning');
-    if (mode !== 'Groove') readout.textContent = mode;
-    input.onpointermove = input.onpointerup = null;
-  };
+  turnable(input, dial, apply, value => { touch = value; if (!value && mode !== 'Groove') readout.textContent = mode; });
   input.ondblclick = () => { input.value = mode === 'Groove' ? 1 : 0; apply(); };
   input.onwheel = event => {
     if (document.activeElement !== input) return;

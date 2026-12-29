@@ -53,19 +53,36 @@ export function remapPosition(fraction, oldDuration, newDuration) {
 }
 
 // Reuse the live insert for a single stereo pass, including the selected loop boundary.
-export async function renderOutput(channels, mode, amount, signal) {
-  if (!mode || !amount) return channels;
+export async function renderOutput(channels, mode, amount, signal, tone = .5) {
+  if ((!mode || !amount) && tone === .5) return channels;
   const Offline = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
   const offline = new Offline(channels.length, channels[0].length, SAMPLE_RATE);
   const buffer = offline.createBuffer(channels.length, offline.length, SAMPLE_RATE);
   channels.forEach((channel, index) => buffer.copyToChannel(channel, index));
   const source = offline.createBufferSource();
   source.buffer = buffer;
-  insert(offline, source, offline.destination, mode)(amount);
+  chain(offline, source, offline.destination, mode)(amount, tone);
   source.start();
   const rendered = await offline.startRendering();
   signal.throwIfAborted();
   return channels.map((_, index) => rendered.getChannelData(index));
+}
+
+// Tone sits in front of the profile effect. Centred, both filters rest outside the audible range.
+function chain(context, source, output, mode) {
+  const dark = context.createBiquadFilter(), thin = context.createBiquadFilter();
+  dark.type = 'lowpass'; thin.type = 'highpass';
+  dark.frequency.value = 20000; thin.frequency.value = 10;
+  dark.Q.value = thin.Q.value = .3;
+  source.connect(dark).connect(thin);
+  const adjust = mode && insert(context, thin, output, mode);
+  if (!mode) thin.connect(output);
+  return (depth, tone) => {
+    const now = context.currentTime;
+    dark.frequency.setTargetAtTime(tone < .5 ? 420 * (20000 / 420) ** (tone * 2) : 20000, now, .02);
+    thin.frequency.setTargetAtTime(tone > .5 ? 10 * 70 ** (tone * 2 - 1) : 10, now, .02);
+    adjust?.(depth);
+  };
 }
 
 function insert(context, source, output, mode) {
@@ -123,12 +140,16 @@ function openSpeaker() {
 
 export function createPlayer(update, Context = globalThis.AudioContext || globalThis.webkitAudioContext) {
   let context, active, animation, generation = 0;
-  let effect, amount = 0;
+  let effect, amount = 0, tone = .5;
 
   function setEffect(mode, depth) {
     effect = mode;
     amount = Math.max(0, Math.min(1, depth));
-    active?.adjust?.(amount);
+    active?.adjust(amount, tone);
+  }
+  function setTone(value) {
+    tone = value;
+    active?.adjust(amount, tone);
   }
 
   function halt(fraction, state) {
@@ -173,9 +194,8 @@ export function createPlayer(update, Context = globalThis.AudioContext || global
       source.buffer = buffer;
       source.loop = loop;
       gain.connect(context.destination);
-      const adjust = effect && insert(context, source, gain, effect);
-      if (adjust) adjust(amount);
-      else source.connect(gain);
+      const adjust = chain(context, source, gain, effect);
+      adjust(amount, tone);
       const started = context.currentTime;
       gain.gain.setValueAtTime(0, started);
       gain.gain.linearRampToValueAtTime(1, started + 0.014);
@@ -259,5 +279,5 @@ export function createPlayer(update, Context = globalThis.AudioContext || global
     if (!active) silence?.pause();
   }
 
-  return { play, pause, stop, position, setLoop, setEffect, sing, hush };
+  return { play, pause, stop, position, setLoop, setEffect, setTone, sing, hush };
 }

@@ -178,3 +178,17 @@ Pulse keeps its four-on-the-floor kick. Without a stored character the arrangeme
 Eight handles sit at fixed places on the measured line. Dragging one up or down bends the line around it and fades out at its neighbours. Sideways movement still scrubs. While a handle moves, the melody note nearest to it sounds and is shown in the selected key. On release the piece is composed again. A double tap returns a handle to the photograph.
 
 The offsets are stored with the moment as `shape`. Points, segment, samples and character in the source geometry never change, and the measured line stays visible as a dashed trace. The handles have no keyboard control yet.
+
+
+## Listen engine 6: six styles per profile
+
+Engine 5 changed tempo and density but kept one written part per profile. Engine 6 adds six styles: Drive, Night, Electro, Glass, Gallop and Sway. `styles.js` holds their two-bar drum patterns, bass figures and sequences. Two voices join the saw pluck, a struck glass and a hollow square. Pulse and Drift have written drums for each style. Dust keeps the breakbeat of the Beat knob, and Style moves that knob until it is set by hand. Drive is the earlier arrangement.
+
+The average colour picks the style. Muted pictures become Glass when bright and Night when dark. Warm hues become Drive when saturated and Electro when softer. Cool and green hues become Gallop when dark and Sway when bright. `take` still counts from the style of the photograph, so take 2 is the next style in the list.
+
+In the published app the character of engine 5 was never measured for new imports, because the import flow hands over finished geometry. Moments saved with `engine: 5` therefore sound like engine 4 and keep doing so. New imports store their character from engine 6 on.
+
+
+## Sound sheet
+
+Beat, Take, Key and the single dial are replaced by six knobs in a sheet: Style, Beat, Key, Energy, Tone and Space (Phase in Pulse). A dot marks the setting chosen by the photograph, a double tap returns to it. Energy overrides the measured motion. Style, Beat, Key and Energy compose again shortly after the hand rests, while the earlier piece keeps playing and hands over at the same bar. Tone and Space act on the running sound and are part of the WAV and video export. New moments store `tone` and `energy`.

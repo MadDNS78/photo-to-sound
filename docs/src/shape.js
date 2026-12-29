@@ -1,3 +1,5 @@
+import { styleOf } from './styles.js';
+
 // What a photograph brings to the arrangement, and how a person may bend its line.
 export const HANDLES = 8;
 const clamp = (value, low = 0, high = 1) => Math.max(low, Math.min(high, value));
@@ -21,10 +23,13 @@ export function characterOf({ data }, { segment, samples }) {
   });
   const sorted = [...line].sort((a, b) => a - b);
   const relief = sorted[Math.floor(count * .97)] - sorted[Math.floor(count * .03)];
-  let light = 0, warmth = 0, seen = 0;
+  let light = 0, warmth = 0, chroma = 0, across = 0, up = 0, seen = 0;
   for (let i = 0; i < data.length; i += 68, seen++) {
     light += .2126 * data[i] + .7152 * data[i + 1] + .0722 * data[i + 2];
     warmth += data[i] - data[i + 2];
+    chroma += Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]);
+    across += data[i] - .5 * (data[i + 1] + data[i + 2]);
+    up += .866 * (data[i + 1] - data[i + 2]);
   }
   const position = top / (count - 1);
   return {
@@ -36,6 +41,8 @@ export function characterOf({ data }, { segment, samples }) {
     height: round(1 - line.reduce((sum, y) => sum + y, 0) / count),
     light: round(clamp((light / seen / 255 - .25) / .4)),
     warmth: round(clamp(.5 + warmth / seen / 255 * 1.6)),
+    // Brightness, saturation and the average hue choose the style of play.
+    style: styleOf({ light: light / seen / 255, chroma: chroma / seen / 255, hue: (Math.atan2(up, across) * 180 / Math.PI + 360) % 360 }),
     // The summit decides in which bar the piece peaks.
     peak: position < .34 ? 2 : position > .66 ? 6 : 4
   };

@@ -34,6 +34,10 @@ test('playback cancels pending starts, handles loop progress, and cleans up inte
       sources.push(source);
       return source;
     }
+    createBiquadFilter() {
+      const set = () => ({ value: 0, setTargetAtTime() {} });
+      return { frequency: set(), Q: set(), connect: next => next, disconnect() {} };
+    }
     createGain() {
       return {
         connect() {}, disconnect() {},

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { bend, characterOf, handleAt, packShape, unpackShape } from '../src/shape.js';
+import { STYLES, styleOf, styleParts } from '../src/styles.js';
 import { arrangeCinema, noteNear, renderCinema } from '../src/cinema.js';
 
 const geometry = JSON.parse(await readFile(new URL('./contour.json', import.meta.url)));
@@ -64,5 +65,28 @@ test('raising a handle never lowers the note it previews', () => {
     const note = noteNear({ ...shaped, character: null }, 'dust', 'minor', handleAt(4));
     assert.ok(note >= last - 1, note + ' after ' + last);
     last = note;
+  }
+});
+
+test('colours choose the style and every style is its own piece', () => {
+  assert.deepEqual([[.6, .05, 0], [.3, .05, 0], [.4, .15, 20], [.4, .3, 20], [.3, .2, 220], [.6, .2, 120]]
+    .map(([light, chroma, hue]) => STYLES[styleOf({ light, chroma, hue })]), ['Glass', 'Night', 'Electro', 'Drive', 'Gallop', 'Sway']);
+  const traits = { motion: .4, relief: .5, height: .6, light: .5, warmth: .5, peak: 4 };
+  const beats = new Set(), melodies = new Set();
+  STYLES.forEach((_, style) => {
+    const piece = arrangeCinema({ points, samples, character: { ...traits, style } }, 'pulse', 'phrygian');
+    const sound = renderCinema(piece, true, 'machine');
+    for (const voice of piece.plan.voices) assert.ok([0, 2, 4, 5, 7, 9, 11].includes(voice.note % 12));
+    assert.ok(sound.channels.every(channel => channel.every(value => Number.isFinite(value) && Math.abs(value) < .98)));
+    beats.add(sound.hits.map(hit => (hit.kick ? 'k' : hit.snare ? 's' : 'h') + hit.time.toFixed(2)).join());
+    melodies.add(piece.plan.voices.map(voice => voice.note + '@' + voice.time.toFixed(2)).join());
+  });
+  assert.equal(beats.size, STYLES.length);
+  assert.equal(melodies.size, STYLES.length);
+  // Take 2 of one style is the next style.
+  const next = arrangeCinema({ points, samples, character: { ...traits, style: 5 } }, 'pulse', 'minor', undefined, 2);
+  assert.equal(next.style, 0);
+  for (const id of ['pulse', 'drift']) for (let style = 1; style < STYLES.length; style++) {
+    for (const rows of Object.values(styleParts(id, style).drums)) if (Array.isArray(rows)) assert.ok(rows.every(row => row.length === 16), id + style);
   }
 });

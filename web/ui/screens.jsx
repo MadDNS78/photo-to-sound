@@ -29,6 +29,18 @@ function ToneDial({ id = 'character' }) {
   </label>;
 }
 
+function Knob({ name }) {
+  return <label className="knob">
+    <span className="level-dial">
+      <input id={'knob-' + name.toLowerCase()} type="range" min="0" max="100" step="1" defaultValue="0" aria-label={name} />
+      <span className="dial-face" aria-hidden="true" />
+      <span className="dial-home" aria-hidden="true" />
+    </span>
+    <span className="knob-name" aria-hidden="true">{name}</span>
+    <output />
+  </label>;
+}
+
 function ProfileKeys() {
   return <fieldset id="profile">
     <legend>Profile</legend>
@@ -141,19 +153,16 @@ function Listen() {
             <output id="clock">00:00 / 00:00</output>
           </div>
           <ProfileKeys />
-          <div className="tuning-controls">
-            <GlassButton type="button" id="beat" aria-pressed="true" title="Beat">
-              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 8v4m4-8v12m4-10v8m4-12v16m4-10v4" /></svg><span>Beat</span>
-            </GlassButton>
-            <GlassButton type="button" id="take" title="Next interpretation of this photograph">
-              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7a7 7 0 0 1 12 1m0-4v4h-4M16 13a7 7 0 0 1-12-1m0 4v-4h4" /></svg><span>Take 1</span>
-            </GlassButton>
-            <GlassSelect id="tuning" label="Key">
-              <option value="minor">A minor</option><option value="dm7">D minor 7</option>
-              <option value="lydian">A Lydian</option><option value="phrygian">E Phrygian</option>
-            </GlassSelect>
+          <GlassButton type="button" id="sound" aria-expanded="false" aria-controls="sound-sheet" title="Shape the sound">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v7m0 4v5M12 4v3m0 4v9m7-16v9m0 4v3M2.5 13h5M9.5 9h5m2 6h5" /></svg><span>Sound</span>
+          </GlassButton>
+        </div>
+        <div id="sound-sheet" className="sheet" role="group" aria-label="Sound" inert>
+          <div className="sheet-body">
+            <div className="knobs">
+              {['Style', 'Beat', 'Key', 'Energy', 'Tone', 'Space'].map(name => <Knob key={name} name={name} />)}
+            </div>
           </div>
-          <ToneDial id="listen-dial" />
         </div>
         <div id="listen-notes" />
       </div>

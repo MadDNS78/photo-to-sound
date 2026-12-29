@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { SAMPLE_RATE } from '../src/engine.js';
 import { playbackBuffer } from '../src/audio.js';
-import { TAKES, arrangeCinema, renderCinema } from '../src/cinema.js';
+import { arrangeCinema, renderCinema } from '../src/cinema.js';
 import { grooves, readingAt } from '../src/scan.js';
 import { profiles } from '../src/profiles.js';
 
@@ -58,7 +58,7 @@ for (const id of ['dust', 'pulse', 'drift']) {
 
     // Another take or another picture must be another piece.
     const others = [];
-    for (let take = 2; take <= TAKES; take++) others.push(compose(undefined, 'minor', take));
+    for (let take = 2; take <= 4; take++) others.push(compose(undefined, 'minor', take));
     others.push(compose(flipped));
     const pieces = [first, ...others].map(piece => JSON.stringify(piece.plan.voices.map(voice => [voice.note, voice.time])));
     assert.equal(new Set(pieces).size, pieces.length);

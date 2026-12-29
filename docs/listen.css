@@ -681,3 +681,44 @@ body #listen .desk #beat[aria-pressed=true][style*="--kick"]::after {
 /* The readings stay in the background. Only what sounds right now comes forward. */
 #sound-wave { stroke-opacity: .42; }
 #sound-wave use { stroke-opacity: .88; }
+
+/* Sound sheet: six knobs of the same hardware. The photograph sets them, the hand turns on from there. */
+#listen .desk #sound {
+  position: relative; min-height: 54px; padding: 0 16px 5px; gap: 9px; border: 1px solid #0b0807; border-radius: 4px;
+  background: var(--key); box-shadow: var(--key-up); color: var(--ink); font-size: .92rem; font-weight: 500;
+  transition: transform .07s, box-shadow .07s;
+}
+#sound svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+#listen .desk #sound[aria-expanded=true], #listen .desk #sound:enabled:active {
+  transform: translateY(3px); box-shadow: var(--key-down); background: linear-gradient(#17100eeb, #251a16e0);
+}
+#sound[aria-expanded=true] svg { color: var(--live); }
+.sheet {
+  display: grid; grid-template-rows: 0fr; visibility: hidden; margin: 0 calc(-1 * var(--edge));
+  transition: grid-template-rows .26s cubic-bezier(.2,.8,.2,1), visibility 0s .26s;
+}
+.sheet:not([inert]) { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; margin-bottom: calc(-1 * (max(14px, var(--safe-bottom)) + 8px)); }
+.sheet-body { min-height: 0; overflow: hidden; }
+.knobs {
+  display: grid; grid-template-columns: repeat(6, minmax(0, 118px)); justify-content: center; gap: 14px clamp(8px,2.4vw,34px);
+  margin-top: 18px; padding: 20px var(--edge) calc(max(14px, var(--safe-bottom)) + 12px);
+  border-top: 1px solid #fff3e624; border-radius: 16px 16px 0 0; background: linear-gradient(#1c1512f2, #120d0bfa);
+}
+.knob { display: grid; justify-items: center; gap: 2px; text-align: center; min-width: 0; margin: 0; }
+.knob[hidden] { display: none; }
+.knob .level-dial { --diameter: 68px !important; margin: 0 0 6px; }
+.knob-name { color: var(--muted); font: 500 .72rem/1.3 var(--font); }
+.knob output { color: var(--ink); font: 520 .86rem/1.3 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dial-home { position: absolute; inset: -5px; pointer-events: none; transform: rotate(var(--home, -135deg)); }
+.dial-home::before { content: ''; position: absolute; top: 0; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--ink); }
+/* While playing, the Beat reading follows the bass drum. */
+.knob[style*="--kick"] output { text-shadow: 0 0 calc(12px * var(--kick)) var(--live); color: color-mix(in srgb, var(--live) calc(100% * var(--kick)), var(--ink)); }
+@media (max-width: 1000px) { .desk #sound { order: 1; } }
+@media (max-width: 560px) {
+  #listen .desk #sound { min-height: 46px; padding-inline: 13px; font-size: .86rem; }
+  .knobs { grid-template-columns: repeat(3, 1fr); gap: 12px 6px; margin-top: 14px; padding-top: 16px; }
+  .knob .level-dial { --diameter: 62px !important; margin-bottom: 4px; }
+  #listen:has(.sheet:not([inert])) { grid-template-rows: auto minmax(120px,1fr) auto; }
+}
+@media (max-width: 369px) { #listen .desk #sound { font-size: 0; gap: 0; } }
+@media (prefers-reduced-motion: reduce) { .sheet, #listen .desk #sound { transition: none; } }

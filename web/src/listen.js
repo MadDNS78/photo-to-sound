@@ -1,11 +1,12 @@
 import { putMoment, deleteMoment } from './storage.js';
-import { wireDial } from './controls.js';
+import { wireKnob } from './controls.js';
 import { renderOutput, createPlayer, playbackBuffer, remapPosition } from './audio.js';
 import { imageBlob, visual, analyze, decode, FULL_REGION } from './pictures.js';
 import { extract } from './engine.js';
 import { measure, readingAt, duration as dustBars, grooves } from './scan.js';
 import { profiles, arrangeProfile, renderProfile } from './profiles.js';
-import { LISTEN_ENGINE, TAKES, arrangeCinema, noteNear, renderCinema } from './cinema.js';
+import { STYLES, styleGrooves } from './styles.js';
+import { LISTEN_ENGINE, arrangeCinema, noteNear, renderCinema } from './cinema.js';
 import { HANDLES, bend, characterOf, handleAt, packShape, unpackShape } from './shape.js';
 import { midiToHz } from './music.js';
 import { createFilm, measureOutput, opticalProfile } from './film.js';
@@ -18,9 +19,6 @@ const seek = get('seek');
 const profile = get('profile');
 const selectedProfile = () => profile.querySelector('input:checked').value;
 const heard = get('heard-region');
-const tuning = get('tuning');
-const beat = get('beat');
-const takeKey = get('take');
 const feedback = get('feedback');
 const photoSeek = get('scan-seek');
 const loop = get('repeat');
@@ -33,6 +31,10 @@ let view = 'cursor';
 let engine = LISTEN_ENGINE, take = 1;
 // Pulse has two beats. Its Beat key steps through both and off.
 let pulseDrums = 'machine';
+let beatOn = true, tuning = 'minor', tone = 50, energy = null;
+const effects = { Phase: 0, Space: 0 };
+const keyNames = { minor: 'A minor', dm7: 'D minor 7', lydian: 'A Lydian', phrygian: 'E Phrygian' };
+const tunings = Object.keys(keyNames);
 const drumNames = { machine: 'Machine', break: 'Break' };
 const choosesDrums = id => id === 'pulse' && engine >= 4;
 const envelope = get('sound-envelope');
@@ -93,7 +95,12 @@ function shapeLine() {
 }
 const drawnGeometry = () => offsets.some(Boolean)
   ? { ...picture.geometry, points: points.map(({ x, y }) => [x, y]), segment: points.map(({ x, y }) => [x, y]) } : picture.geometry;
-const geometryNow = () => ({ points, samples: picture.samples, origin: picture.geometry.samples, character: engine >= 5 ? picture.geometry.character : null });
+const styleName = () => {
+  const style = engine >= 6 ? picture?.geometry?.character?.style : undefined;
+  return style === undefined ? '' : STYLES[(style + take - 1) % STYLES.length];
+};
+const geometryNow = () => ({ points, samples: picture.samples, origin: picture.geometry.samples, character: engine >= 5 && picture.geometry.character
+  ? { ...picture.geometry.character, ...(energy !== null && { motion: energy / 100 }) } : null });
 
 let reveal = 1, tracing;
 function trace() {
@@ -120,8 +127,8 @@ function lightBeat(seconds) {
   }
   if (level === lamp) return;
   lamp = level;
-  if (level) beat.style.setProperty('--kick', level);
-  else beat.style.removeProperty('--kick');
+  if (level) knobs.beat.knob.style.setProperty('--kick', level);
+  else knobs.beat.knob.style.removeProperty('--kick');
 }
 
 function showPosition(position) {
@@ -162,13 +169,75 @@ const patterns = Object.keys(grooves);
 let groove = 'punch';
 let savedMoment, saving = false;
 const saveStatus = get('save-status');
-const dial = get('listen-dial');
-const dialMode = id => id === 'raw' ? null : id === 'dust' ? 'Groove' : id === 'pulse' ? 'Phase' : 'Space';
-const configureDial = wireDial(player, Object.values(grooves), value => {
-  groove = patterns[value];
-  if (!pressed(beat)) beat.setAttribute('aria-pressed', 'true');
-  void prepare();
-}, syncActions, dial);
+const effectOf = id => id === 'pulse' ? 'Phase' : id === 'drift' || (id === 'dust' && engine >= 6) ? 'Space' : null;
+
+// Composed settings wait until the hand rests. Tone and Space work on the running sound.
+let settling;
+function settle() {
+  clearTimeout(settling);
+  settling = setTimeout(prepare, 180);
+}
+const knobs = {
+  style: wireKnob(get('knob-style'), value => {
+    const home = picture?.geometry?.character?.style;
+    if (engine >= 6 && home !== undefined) {
+      // The Dust groove follows its style until a hand sets another one.
+      if (groove === styleGrooves[(home + take - 1) % STYLES.length]) groove = styleGrooves[value];
+      take = (value - home + STYLES.length) % STYLES.length + 1;
+    } else take = value + 1;
+    settle();
+  }),
+  beat: wireKnob(get('knob-beat'), value => {
+    beatOn = value > 0;
+    if (beatOn && selectedProfile() === 'dust') groove = patterns[value - 1];
+    if (beatOn && choosesDrums(selectedProfile())) pulseDrums = value === 2 ? 'break' : 'machine';
+    settle();
+  }),
+  key: wireKnob(get('knob-key'), value => { tuning = tunings[value]; settle(); }),
+  energy: wireKnob(get('knob-energy'), value => { energy = value === photoEnergy() ? null : value; settle(); }),
+  tone: wireKnob(get('knob-tone'), value => { tone = value; player.setTone(tone / 100); syncActions(); }),
+  space: wireKnob(get('knob-space'), value => {
+    const mode = effectOf(selectedProfile());
+    effects[mode] = value;
+    player.setEffect(mode, value / 100);
+    syncActions();
+  })
+};
+const photoEnergy = () => Math.round(100 * (picture?.geometry?.character?.motion ?? 0));
+
+function setKnobs() {
+  const id = selectedProfile(), cinematic = engine >= 2 && id !== 'raw';
+  const character = engine >= 6 ? picture?.geometry?.character : null;
+  const home = character?.style;
+  knobs.style.set(home === undefined ? { value: take - 1, options: ['Take 1', 'Take 2', 'Take 3', 'Take 4'], hidden: !cinematic }
+    : { value: (home + take - 1) % STYLES.length, options: STYLES, origin: home });
+  const beats = id === 'dust' ? patterns.map(name => grooves[name].label) : choosesDrums(id) ? Object.values(drumNames) : ['On'];
+  knobs.beat.set({
+    value: !beatOn ? 0 : id === 'dust' ? patterns.indexOf(groove) + 1 : choosesDrums(id) && pulseDrums === 'break' ? 2 : 1,
+    options: ['Off', ...beats], origin: id === 'dust' ? patterns.indexOf(home === undefined ? 'punch' : styleGrooves[(home + take - 1) % STYLES.length]) + 1 : 1,
+    hidden: !cinematic && id !== 'dust'
+  });
+  // The first renderer only knows its two original keys.
+  knobs.key.set({ value: tunings.indexOf(tuning), options: tunings.slice(0, cinematic ? 4 : 2).map(key => keyNames[key]) });
+  knobs.energy.set({ value: energy ?? photoEnergy(), origin: photoEnergy(), hidden: !character });
+  knobs.tone.set({ value: tone, origin: 50 });
+  const mode = effectOf(id);
+  knobs.space.set({ value: effects[mode] ?? 0, hidden: !mode });
+  if (mode) knobs.space.knob.querySelector('.knob-name').textContent = mode;
+  if (mode) get('knob-space').setAttribute('aria-label', mode);
+  player.setTone(tone / 100);
+  player.setEffect(mode, (effects[mode] ?? 0) / 100);
+}
+
+const sheet = get('sound-sheet'), sheetKey = get('sound');
+function openSheet(open) {
+  sheet.inert = !open;
+  sheetKey.setAttribute('aria-expanded', String(open));
+}
+sheetKey.onclick = () => openSheet(sheet.inert);
+sheet.addEventListener('keydown', event => {
+  if (event.key === 'Escape') { openSheet(false); sheetKey.focus(); }
+});
 
 function play() {
   if (!sound?.playback) return;
@@ -191,25 +260,18 @@ async function prepare() {
   const preset = profiles[id];
   const selection = ++selectionId;
   const cinematic = engine >= 2 && id !== 'raw';
-  beat.hidden = !cinematic && id !== 'dust';
-  const beatName = choosesDrums(id) && pressed(beat) ? drumNames[pulseDrums] : 'Beat';
-  beat.querySelector('span').textContent = beatName;
-  beat.title = choosesDrums(id) ? 'Machine, Break or off' : 'Beat';
-  beat.setAttribute('aria-label', beatName === 'Beat' ? 'Beat' : 'Beat: ' + beatName);
-  takeKey.hidden = !cinematic;
-  // The first renderer only knows its two original keys.
-  for (const option of tuning.options) option.hidden = option.disabled = !cinematic && !['minor', 'dm7'].includes(option.value);
-  takeKey.querySelector('span').textContent = 'Take ' + take;
-  dial.closest('.level-dial').hidden = id === 'raw';
-  if (id === 'raw') player.setEffect(null, 0);
-  else configureDial(dialMode(id));
+  setKnobs();
   if (!points?.length) return;
   const previous = sound?.playback.duration;
-  const reusable = composition?.id === id && composition.tuning === tuning.value && (!cinematic || composition.take === take);
-  const liveBeat = playing && reusable && (cinematic || id === 'dust');
-  pendingPlay ||= playing;
-  if (!liveBeat) player.pause(fraction);
-  transport.disabled = seek.disabled = photoSeek.disabled = true;
+  const reusable = composition?.id === id && composition.tuning === tuning && (!cinematic || composition.take === take && composition.energy === energy);
+  // Turning a knob keeps the old piece sounding until the new one takes over at the same bar.
+  const live = playing && composition?.id === id && (cinematic || (reusable && id === 'dust'));
+  const phrase = sound?.boundary;
+  if (!live) {
+    pendingPlay ||= playing;
+    player.pause(fraction);
+    transport.disabled = seek.disabled = photoSeek.disabled = true;
+  }
   syncActions();
   if (preset.load && !banks.has(id)) {
     feedback.hidden = false;
@@ -222,18 +284,21 @@ async function prepare() {
     if (!reusable) {
       const geometry = geometryNow();
       if (cinematic) {
-        feedback.hidden = false;
-        feedback.textContent = 'Composing…';
+        if (!live) {
+          feedback.hidden = false;
+          feedback.textContent = 'Composing…';
+        }
         // Let the message appear before the arrangement occupies the thread.
         await new Promise(resolve => setTimeout(resolve, 30));
         if (selection !== selectionId) return;
       }
-      composition = cinematic ? arrangeCinema(geometry, id, tuning.value, bank, take)
-        : arrangeProfile(geometry, id, tuning.value, bank);
+      composition = cinematic ? arrangeCinema(geometry, id, tuning, bank, take)
+        : arrangeProfile(geometry, id, tuning, bank);
       composition.id = id;
-      composition.tuning = tuning.value;
+      composition.tuning = tuning;
+      composition.energy = energy;
     }
-    sound = cinematic ? renderCinema(composition, pressed(beat), choosesDrums(id) ? pulseDrums : groove, engine) : renderProfile(composition, id, pressed(beat), groove);
+    sound = cinematic ? renderCinema(composition, beatOn, choosesDrums(id) ? pulseDrums : groove, engine) : renderProfile(composition, id, beatOn, groove);
     sound.visual = opticalProfile(id, preset.visual);
     plan = sound.plan;
   } catch (error) {
@@ -263,7 +328,11 @@ async function prepare() {
     plan.range = { low: Math.min(...notes), high: Math.max(...notes) };
   }
   preparePlayback();
-  if (liveBeat) fraction = remapPosition(player.position(), previous, sound.playback.duration);
+  if (live && playing) {
+    const seconds = player.position() * previous, ends = phrase && sound.boundary ? sound.boundary / phrase : 1;
+    const moved = seconds < (phrase ?? 0) ? seconds * ends : seconds + (ends === 1 ? 0 : sound.boundary - phrase);
+    fraction = remapPosition(moved / previous, previous, sound.playback.duration);
+  }
   plan.markers = plan.voices
     ? plan.voices.filter(voice => voice.instrument === plan.lead).map(voice => {
       const event = readingAt(plan, voice.time / plan.duration);
@@ -274,7 +343,7 @@ async function prepare() {
       : point.slope * events[i - 1].slope <= 0 && point.curvature > .08));
   syncActions();
   showPosition(fraction);
-  if (pendingPlay) play();
+  if (pendingPlay || (live && playing)) play();
   pendingPlay = false;
 }
 
@@ -293,24 +362,29 @@ export async function openPhoto(file, record = null) {
     engine = LISTEN_ENGINE;
     take = 1;
     pulseDrums = 'machine';
-    beat.setAttribute('aria-pressed', 'true');
+    beatOn = true;
+    tone = 50;
+    energy = null;
+    effects.Phase = effects.Space = 0;
     loop.setAttribute('aria-pressed', 'false');
     view = 'cursor';
-    tuning.selectedIndex = 0;
-    configureDial(dialMode('dust'), patterns.indexOf(groove));
+    tuning = 'minor';
   }
   if (record?.listen) {
     const settings = record.listen;
     profile.querySelector('input[value="' + settings.id + '"]').checked = true;
-    tuning.value = settings.tuning;
+    tuning = settings.tuning;
     view = settings.view;
     engine = settings.engine ?? 1;
     take = settings.take ?? 1;
     pulseDrums = settings.drums ?? 'machine';
     groove = settings.groove;
-    beat.setAttribute('aria-pressed', String(settings.beat));
+    beatOn = settings.beat;
+    tone = settings.tone || settings.tone === 0 ? settings.tone : 50;
+    energy = settings.energy || settings.energy === 0 ? settings.energy : null;
+    effects.Phase = effects.Space = 0;
+    if (effectOf(settings.id)) effects[effectOf(settings.id)] = settings.dial;
     loop.setAttribute('aria-pressed', String(settings.loop));
-    if (settings.id !== 'raw') configureDial(dialMode(settings.id), settings.dial);
   }
   // Raw is retired from the selector. Moments saved with it still reopen as they were.
   profile.querySelector('.raw').hidden = record?.listen?.id !== 'raw';
@@ -337,11 +411,16 @@ export async function openPhoto(file, record = null) {
     draw();
     source = analyze(photo, region, image => {
       picture.geometry = record?.geometry ?? extract(image);
-      if (!record?.geometry) picture.geometry.character = characterOf(image, picture.geometry);
+      // A new import arrives with its geometry. Only a saved Listen moment must keep what it was stored with.
+      if (!record?.listen) picture.geometry.character ??= characterOf(image, picture.geometry);
       return measure(image, picture.geometry);
     });
     if (!source.length) throw new Error('No continuous edge found. Try a photo with a clearer edge.');
     shapeLine();
+    const { character } = picture.geometry;
+    if (!record?.listen && character) {
+      groove = styleGrooves[character.style];
+    }
     await prepare();
     if (ticket === importId && !record?.listen && sound) trace();
   } catch (error) {
@@ -358,7 +437,6 @@ transport.onclick = () => {
 };
 get('choose').onclick = () => get('import').click();
 profile.onchange = prepare;
-tuning.onchange = prepare;
 loop.onclick = () => {
   const enabled = !pressed(loop);
   loop.setAttribute('aria-pressed', String(enabled));
@@ -372,20 +450,6 @@ loop.onclick = () => {
   if (restart) play();
   else player.pause(fraction);
 };
-beat.onclick = () => {
-  if (choosesDrums(selectedProfile()) && pressed(beat) && pulseDrums === 'machine') pulseDrums = 'break';
-  else {
-    if (!pressed(beat)) pulseDrums = 'machine';
-    beat.setAttribute('aria-pressed', String(!pressed(beat)));
-  }
-  prepare();
-};
-
-takeKey.onclick = () => {
-  take = take % TAKES + 1;
-  void prepare();
-};
-
 function seekTo(position) {
   if (!plan) return;
   if (!scrubbing) {
@@ -466,7 +530,7 @@ function bendLine(hold, event, first) {
     if (Math.abs(offsets[hold.i]) * h < 5) offsets[hold.i] = 0;
     shapeLine();
     plan.events = points.map((point, i) => ({ ...plan.events[i], ...point, time: times[i] }));
-    const note = noteNear(geometryNow(), selectedProfile(), tuning.value, handleAt(hold.i));
+    const note = noteNear(geometryNow(), selectedProfile(), tuning, handleAt(hold.i));
     if (note !== heardNote) { player.sing(midiToHz(note)); heardNote = note; }
     grip = { i: hold.i, note };
     draw();
@@ -536,12 +600,13 @@ export const currentGeometry = () => picture?.geometry;
 
 function settings() {
   const id = selectedProfile();
-  const pattern = id === 'dust' && pressed(beat) ? grooves[groove].label
-    : choosesDrums(id) && pressed(beat) ? drumNames[pulseDrums] : '';
+  const pattern = id === 'dust' && beatOn ? grooves[groove].label
+    : choosesDrums(id) && beatOn ? drumNames[pulseDrums] : '';
   const cinematic = engine >= 2 && id !== 'raw';
   return {
-    id, label: [profiles[id].label, cinematic && 'Take ' + take, pattern, tuning.selectedOptions[0].text].filter(Boolean).join(' · '),
-    tuning: tuning.value, groove, beat: pressed(beat), dial: id === 'raw' ? 0 : dial.valueAsNumber,
+    id, label: [profiles[id].label, cinematic && 'Take ' + take, cinematic && styleName(), pattern, keyNames[tuning]].filter(Boolean).join(' · '),
+    tuning, groove, beat: beatOn, dial: id === 'dust' && engine < 6 ? patterns.indexOf(groove) : effects[effectOf(id)] ?? 0,
+    tone: tone === 50 ? '' : tone, energy: energy ?? '',
     loop: pressed(loop), view, shape: packShape(offsets), ...(engine >= 2 && { engine, take }), ...(choosesDrums(id) && { drums: pulseDrums })
   };
 }
@@ -651,7 +716,8 @@ export const shareSource = {
   title: () => picture.title + ' · ' + profiles[selectedProfile()].label,
   audio: signal => {
     const id = selectedProfile();
-    return renderOutput(sound.playback.channels, id === 'dust' ? null : dialMode(id), dial.valueAsNumber / 100, signal);
+    const mode = effectOf(id);
+    return renderOutput(sound.playback.channels, mode, (effects[mode] ?? 0) / 100, signal, tone / 100);
   },
   photo: limit => visual(picture.photo, drawnGeometry(), region, limit),
   video: videoFrames

@@ -40,7 +40,7 @@ Loop repeats four bars for Dust with Beat (12 s) and Pulse (10 s). Free-time mat
 
 ### Save, share and export
 
-Save stores the photo, measured contour, profile, beat, tuning, dial, playhead and loop choices in this browser’s Collection. Opening a Listen entry restores the console. Select Saved to rename or delete it. Changed settings create a separate remix. Existing engine-versioned moments still open in the interpretation editor.
+Save stores the photo, measured contour, profile, every knob of the sound sheet, playhead and loop choices in this browser’s Collection. Opening a Listen entry restores the console. Select Saved to rename or delete it. Changed settings create a separate remix. Existing engine-versioned moments still open in the interpretation editor.
 
 Share & export prepares a WAV, a PNG with the contour or a video where supported. Listen exports stereo, including the active beat and dial, and renders the moving trace in video. With Loop enabled it exports a single cycle. After preparing a file, choose Download or Share file on devices that support sharing that file type. Photos and local moments do not travel with a page URL.
 
