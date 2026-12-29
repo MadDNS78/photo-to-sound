@@ -11,6 +11,25 @@ function PhotoIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 4-4 5 5M15 8h.1"/></svg>;
 }
 
+const signals = {
+  dust: 'M2 12h.2M6 9h.2M6 15h.2M11 6h.2M11 12h.2M11 18h.2M16 3h.2M16 9h.2M16 15h.2M16 21h.2M21 6h.2M21 12h.2M21 18h.2M26 9h.2M26 15h.2M30 12h.2',
+  pulse: 'M2 9v6m5-9v12m5-16v20m5-15v10m5-13v16m5-11v6',
+  drift: 'M1 12C6 -1 12 0 16 12S26 25 31 12',
+  raw: 'M3 5h.2M9 5h.2M15 5h.2M21 5h.2M27 5h.2M3 12h.2M9 12h.2M15 12h.2M21 12h.2M27 12h.2M3 19h.2M9 19h.2M15 19h.2M21 19h.2M27 19h.2'
+};
+
+function ProfileKeys() {
+  return <fieldset id="profile">
+    <legend>Profile</legend>
+    {Object.entries(signals).map(([id, path]) =>
+      <label key={id} className={id}>
+        <input type="radio" name="mood" value={id} defaultChecked={id === 'dust'} />
+        <svg aria-hidden="true" viewBox="0 0 32 24"><path d={path} /></svg>
+        <span>{id[0].toUpperCase() + id.slice(1)}</span>
+      </label>)}
+  </fieldset>;
+}
+
 function Listen() {
   return <Fragment>
     <header className="masthead">
@@ -20,7 +39,11 @@ function Listen() {
         </svg>
         SoundScape.
       </a>
-      <nav aria-label="Main"><a href="./#capture">Explore</a><a href="./#collection">Collection</a></nav>
+      <nav aria-label="Main">
+        <a href="./#capture">Explore</a>
+        <a href="./listen.html" aria-current="page">Listen</a>
+        <a href="./#collection">Collection</a>
+      </nav>
     </header>
     <main className="listen">
       <figure id="photograph">
@@ -29,7 +52,11 @@ function Listen() {
         <input id="scan-seek" type="range" min="0" max="1" step=".001" defaultValue="0" aria-label="Scrub the photograph" />
       </figure>
       <div className="listen-heading">
-        <div><h1>Listen</h1><p id="photo-title">Dust · A Minor</p></div>
+        <div className="print-title">
+          <h1>Listen</h1>
+          <p id="photo-title">Dust</p>
+          <p id="photo-spec" />
+        </div>
         <GlassButton type="button" id="choose"><PhotoIcon />Import a photo</GlassButton>
         <input id="choose-file" type="file" accept="image/*" hidden />
       </div>
@@ -39,33 +66,48 @@ function Listen() {
           <GlassIconButton id="transport" type="button" aria-label="Play" variant="contained">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path id="transport-icon" d="M7 4L20 12 7 20Z" /></svg>
           </GlassIconButton>
-          <svg id="sound-wave" viewBox="0 0 640 128" preserveAspectRatio="none" role="img" aria-label="Audio amplitude">
-            <g id="sound-envelope" />
-          </svg>
           <GlassIconButton id="repeat" type="button" aria-label="Loop" aria-pressed="false" title="Loop">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15m-14 16-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3" /></svg>
           </GlassIconButton>
-        </div>
-        <div className="listen-timing">
-          <PlaybackSlider id="seek" type="range" min="0" max="1" step=".001" defaultValue="0" aria-label="Playback position" disabled />
-          <output id="clock">0:00</output>
+          <div className="listen-timing">
+            <svg id="sound-wave" viewBox="0 0 640 128" preserveAspectRatio="none" role="img" aria-label="Audio amplitude">
+              <defs>
+                <clipPath id="heard"><rect id="heard-region" width="0" height="128" /></clipPath>
+              </defs>
+              <g id="sound-envelope" />
+              <use href="#sound-envelope" clipPath="url(#heard)" />
+            </svg>
+            <PlaybackSlider id="seek" type="range" min="0" max="1" step=".001" defaultValue="0" aria-label="Playback position" disabled />
+          </div>
+          <output id="clock">00:00 / 00:00</output>
         </div>
         <div className="listen-options">
-          <label htmlFor="profile">Mood</label>
-          <GlassSelect id="profile" label="Sound profile" />
-          <GlassButton type="button" id="beat" aria-pressed="true">
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 8v4m4-8v12m4-10v8m4-12v16m4-10v4" /></svg>
-            Beat
-          </GlassButton>
-          <GlassSelect id="tuning" label="Pitch mapping">
-            <option value="minor">A minor</option><option value="dm7">D minor 7</option>
-            <option value="continuous" hidden>Continuous</option>
-          </GlassSelect>
-          <GlassSelect id="view" label="Playhead">
-            <option value="cursor">Moving cursor</option><option value="scroll">Moving photo</option>
-          </GlassSelect>
+          <ProfileKeys />
+          <div className="mapping">
+            <div className="beat-switch">
+              <span className="dial-label">Beat</span>
+              <GlassButton type="button" id="beat" aria-pressed="true" aria-label="Beat" title="Beat">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 8v4m4-8v12m4-10v8m4-12v16m4-10v4" /></svg>
+              </GlassButton>
+            </div>
+            <div><label className="dial-label" htmlFor="tuning">Key</label>
+              <GlassSelect id="tuning" label="Pitch mapping">
+                <option value="minor">A minor</option><option value="dm7">D minor 7</option>
+                <option value="continuous" hidden>Continuous</option>
+              </GlassSelect>
+            </div>
+            <div><label className="dial-label" htmlFor="view">Playhead</label>
+              <GlassSelect id="view" label="Playhead">
+                <option value="cursor">Moving cursor</option><option value="scroll">Moving photo</option>
+              </GlassSelect>
+            </div>
+          </div>
         </div>
       </GlassSurface>
+      <footer className="print-edge">
+        <span id="image-size" />
+        <span>Explore · Listen · Create</span>
+      </footer>
     </main>
   </Fragment>;
 }
