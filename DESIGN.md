@@ -8,7 +8,7 @@ Each profile has its own film stock: Dust runs from rust through amber to slate,
 
 The controls are the one place for hardware. Profiles, Loop and Beat are mechanical keys: a latched key stays down and its lamp lights. Play is a domed key in a collar, lit from behind while running. The knob has a knurled rim, a brushed cap with fixed light and a segmented lamp ring that shows its travel. Save, Share and Import stay flat, so the instrument remains the focus.
 
-Notes, rhythm ticks, waveform and playhead share one time axis, and the waveform is the scrubber. The unplayed contour is ink and the played contour takes the lit colour. Show only frequency and note at the measured point. Avoid decorative readouts, fake data, frames and extra HUD graphics.
+Notes, rhythm ticks, waveform and playhead share one time axis, and the waveform is the scrubber. The unplayed contour is ink and the played contour takes the lit colour. Show only frequency and note at the measured point. After an import the contour is traced once from left to right. At a marker the playhead lights up, the marker opens and a spark runs down to the notes. The Beat lamp strikes with the bass drum. Reduced motion skips all three. Avoid decorative readouts, fake data, frames and extra HUD graphics.
 
 This section takes precedence over the sections below. Dialogs and the Signal Lab keep a panel surface.
 

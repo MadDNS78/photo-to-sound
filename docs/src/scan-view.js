@@ -165,6 +165,15 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
   const point = compact ? 7 : 8;
   const halo = (7 + 3 * (fx.pulse ?? 0)) * scale;
   const inkAt = (x0, y0, x1, y1) => inkFor(photo, (x0 - left) / w, (y0 - top) / h, (x1 - left) / w, (y1 - top) / h);
+  // A fresh import is traced once from left to right before the instrument is ready to play.
+  const reveal = frame.reveal ?? 1;
+  const front = width * reveal;
+  ctx.save();
+  if (reveal < 1) {
+    ctx.beginPath();
+    ctx.rect(0, 0, front, height);
+    ctx.clip();
+  }
   drawEvents(ctx, sound, active.time, width, bottom, reduced, inkAt(0, bottom - 90, width, bottom));
   // The ink is registered to the measured columns, including the fractional leading edge.
   const path = new Path2D();
@@ -215,6 +224,25 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
     square(cx, cy, size + 2, '#171717a6');
     square(cx, cy, size, triggered ? accent : '#f3eee7');
     if (!triggered) square(cx, cy, size - 2.5, '#2b2826');
+  }
+
+  ctx.restore();
+  if (reveal < 1) {
+    const next = events.findIndex(event => px(event) >= front);
+    const at = next < 0 ? events.length - 1 : next;
+    const beam = ctx.createLinearGradient(0, 0, 0, panelTop);
+    beam.addColorStop(0, accent + '00');
+    beam.addColorStop(clamp(py(events[at]) / panelTop, .05, .95), accent);
+    beam.addColorStop(1, accent + '00');
+    const fade = Math.min(1, (1 - reveal) * 8);
+    ctx.globalAlpha = fade;
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = halo * 1.6;
+    line(front, 0, front, panelTop, beam, 1.4);
+    square(front, py(events[at]), point + 1, accent);
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+    return { left, top, w, h, active };
   }
 
   // An optical hairline crosses the actual playback position. Its readout follows the active voice.

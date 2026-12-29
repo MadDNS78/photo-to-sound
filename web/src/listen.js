@@ -64,7 +64,36 @@ function printRegion(photo, [left, top, right, bottom]) {
 
 function draw() {
   if (stage.hidden || !picture?.raster || !frame) return;
-  imageBox = plot(canvas, film, picture.raster, sound, fraction, view === 'scroll', frame, motion.matches);
+  imageBox = plot(canvas, film, picture.raster, sound, fraction, view === 'scroll', { ...frame, reveal }, motion.matches);
+}
+
+let reveal = 1, tracing;
+function trace() {
+  cancelAnimationFrame(tracing);
+  if (motion.matches) return;
+  const started = performance.now();
+  function step(now) {
+    const progress = Math.min(1, Math.max(0, now - started) / 1300);
+    reveal = playing || scrubbing ? 1 : 1 - (1 - progress) ** 2.2;
+    draw();
+    if (reveal < 1) tracing = requestAnimationFrame(step);
+  }
+  reveal = 0;
+  tracing = requestAnimationFrame(step);
+}
+
+// The Beat lamp follows the bass drum on the audio clock. Paused, it is steady.
+let lamp = '';
+function lightBeat(seconds) {
+  let level = '';
+  if (playing && !motion.matches && sound?.hits.length) {
+    const hit = sound.hits.findLast(event => event.kick && event.time <= seconds);
+    level = (hit ? hit.strength * Math.exp(-8 * (seconds - hit.time)) : 0).toFixed(2);
+  }
+  if (level === lamp) return;
+  lamp = level;
+  if (level) beat.style.setProperty('--kick', level);
+  else beat.style.removeProperty('--kick');
 }
 
 function showPosition(position) {
@@ -80,6 +109,7 @@ function showPosition(position) {
   }
   seek.style.setProperty('--played', (100 * fraction) + '%');
   heard.setAttribute('width', 640 * fraction);
+  lightBeat(fraction * seconds);
   draw();
 }
 
@@ -251,6 +281,8 @@ export async function openPhoto(source, record = null) {
   syncActions();
   envelope.replaceChildren();
   player.stop();
+  cancelAnimationFrame(tracing);
+  reveal = 1;
   scrubbing = resume = false;
   seek.disabled = transport.disabled = photoSeek.disabled = true;
   feedback.hidden = false;
@@ -274,6 +306,7 @@ export async function openPhoto(source, record = null) {
     });
     if (!points.length) throw new Error('No continuous edge found. Try a photo with a clearer edge.');
     await prepare();
+    if (ticket === importId && !record?.listen && sound) trace();
   } catch (error) {
     if (ticket !== importId) return;
     feedback.hidden = false;

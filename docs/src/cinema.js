@@ -4,11 +4,12 @@ import { CAPTURE_MUSIC, hzToMidi, midiToHz } from './music.js';
 import { dMinor7 } from './dust.js';
 import { readingAt, scanPlan } from './scan.js';
 
-// Listen engines 2 and 3. They share the arrangement; engine 3 plays breakbeats.
+// Listen engines 2 to 4 share the arrangement. Engine 3 plays breakbeats everywhere.
+// Engine 4 keeps them in Dust and Drift and returns Pulse to its straight machine beat.
 // Eight bars with an arc: opening, build, peak and release.
 // Every decision comes from the measured contour and the chosen take, so a render is reproducible.
 export const TAKES = 4;
-export const LISTEN_ENGINE = 3;
+export const LISTEN_ENGINE = 4;
 const forms = {
   dust: { bpm: 80, mood: 'Warmth', lead: 'piano', source: 2.1, pad: .62, bass: .5, verb: .85 },
   pulse: { bpm: 96, lead: 'synth', source: 1, pad: .6, bass: .5, verb: .8 },
@@ -700,7 +701,8 @@ export function arrangeCinema({ points, samples }, id, tuning, bank, take = 1) {
 
 // ---- Mix. Changing the beat reuses the arrangement.
 
-export function renderCinema(arrangement, beat = true, pattern = 'punch', engine = 3) {
+export function renderCinema(arrangement, beat = true, pattern = 'punch', version = LISTEN_ENGINE) {
+  const engine = version >= 4 && arrangement.id === 'pulse' ? 2 : version;
   const { plan, form, id, frames, source, bass, effects, airLeft, airRight } = arrangement;
   const kit = !beat ? null : engine === 2 ? drums(arrangement, pattern) : breakbeat(arrangement, pattern);
   const room = kit && hall(reduce(kit.send), reduce(kit.send), id === 'drift' ? 3.2 : 1.5, 4600);

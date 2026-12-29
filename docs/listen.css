@@ -668,3 +668,9 @@ body { --lead: #ffb066; }
   background-image: linear-gradient(96deg, var(--live) 22%, var(--lead) 96%); filter: drop-shadow(0 0 9px color-mix(in srgb, var(--live) 38%, transparent));
 }
 @media (max-width: 369px) { body #listen .listen-controls .tuning-controls select { padding: 0 20px 0 8px; font-size: .78rem; } }
+
+/* While playing, the Beat lamp rests low and strikes with the bass drum. */
+body #listen .desk #beat[aria-pressed=true][style*="--kick"]::after {
+  background: color-mix(in srgb, var(--live) calc(42% + 58% * var(--kick)), #17100e);
+  box-shadow: 0 0 calc(3px + 13px * var(--kick)) var(--live);
+}
