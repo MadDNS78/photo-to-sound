@@ -96,6 +96,31 @@ function insert(context, source, output, mode) {
   };
 }
 
+// iOS treats Web Audio like a ringtone and mutes the speaker with the silent switch.
+// Declare media playback. Older versions follow a silent media element instead.
+let silence;
+function openSpeaker() {
+  const session = globalThis.navigator?.audioSession;
+  if (session) {
+    try { session.type = 'playback'; } catch { /* Keep the default session. */ }
+    return;
+  }
+  if (!globalThis.Audio || !/iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return;
+  if (!silence) {
+    const rate = 8000, bytes = new Uint8Array(44 + rate).fill(128);
+    const view = new DataView(bytes.buffer);
+    const text = (at, value) => [...value].forEach((letter, i) => { bytes[at + i] = letter.charCodeAt(0); });
+    text(0, 'RIFF'); view.setUint32(4, 36 + rate, true); text(8, 'WAVEfmt ');
+    view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, rate, true); view.setUint32(28, rate, true); view.setUint16(32, 1, true); view.setUint16(34, 8, true);
+    text(36, 'data'); view.setUint32(40, rate, true);
+    silence = new Audio(URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' })));
+    silence.loop = true;
+    silence.setAttribute('playsinline', '');
+  }
+  silence.play().catch(() => {});
+}
+
 export function createPlayer(update, Context = globalThis.AudioContext || globalThis.webkitAudioContext) {
   let context, active, animation, generation = 0;
   let effect, amount = 0;
@@ -108,6 +133,7 @@ export function createPlayer(update, Context = globalThis.AudioContext || global
 
   function halt(fraction, state) {
     generation++;
+    if (state !== 'loading') silence?.pause();
     cancelAnimationFrame(animation);
     if (active) {
       const { source, gain } = active;
@@ -126,6 +152,8 @@ export function createPlayer(update, Context = globalThis.AudioContext || global
   async function play(pcm, loop, fraction = 0) {
     halt(fraction, 'loading');
     const ticket = generation;
+    // Both calls must stay inside the tap, before the first await.
+    openSpeaker();
     try {
       context ??= new Context();
       context.onstatechange = () => {
@@ -156,6 +184,7 @@ export function createPlayer(update, Context = globalThis.AudioContext || global
         gain.disconnect();
         if (active?.source !== source) return;
         active = null;
+        silence?.pause();
         cancelAnimationFrame(animation);
         update(1, 'ended');
       };
