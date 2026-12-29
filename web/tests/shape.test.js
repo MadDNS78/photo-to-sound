@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { profiles } from '../src/profiles.js';
 import { bend, characterOf, handleAt, packShape, unpackShape } from '../src/shape.js';
 import { STYLES, styleOf, styleParts } from '../src/styles.js';
 import { arrangeCinema, noteNear, renderCinema } from '../src/cinema.js';
@@ -89,4 +90,20 @@ test('colours choose the style and every style is its own piece', () => {
   for (const id of ['pulse', 'drift']) for (let style = 1; style < STYLES.length; style++) {
     for (const rows of Object.values(styleParts(id, style).drums)) if (Array.isArray(rows)) assert.ok(rows.every(row => row.length === 16), id + style);
   }
+});
+
+test('weather gives Drift a stronger low end and rain, in key, and only where it is asked for', async () => {
+  const bank = await profiles.drift.load(async name => Uint8Array.from(await readFile(new URL('../assets/' + name + '.wav', import.meta.url))).buffer);
+  const traits = { motion: .8, relief: .5, height: .6, light: .4, warmth: .5, peak: 4, style: 1 };
+  const compose = weather => arrangeCinema({ points, samples, character: { ...traits, weather } }, 'drift', 'phrygian', bank);
+  const dry = compose(false), wet = compose(true);
+  const power = data => data.reduce((sum, value) => sum + value * value, 0);
+  assert.ok(power(wet.bass) > 3 * power(dry.bass));
+  // Rain lives in the fast changes from sample to sample.
+  const hiss = data => data.reduce((sum, value, i) => sum + (i ? (value - data[i - 1]) ** 2 : 0), 0);
+  assert.ok(hiss(wet.airLeft) > 4 * hiss(dry.airLeft));
+  const first = renderCinema(wet), again = renderCinema(compose(true));
+  assert.deepEqual(first.channels, again.channels);
+  assert.ok(first.channels.every(channel => channel.every(value => Number.isFinite(value) && Math.abs(value) < .98)));
+  assert.deepEqual(compose(undefined).bass, dry.bass);
 });

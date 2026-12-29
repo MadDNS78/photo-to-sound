@@ -100,7 +100,7 @@ const styleName = () => {
   return style === undefined ? '' : STYLES[(style + take - 1) % STYLES.length];
 };
 const geometryNow = () => ({ points, samples: picture.samples, origin: picture.geometry.samples, character: engine >= 5 && picture.geometry.character
-  ? { ...picture.geometry.character, ...(energy !== null && { motion: energy / 100 }) } : null });
+  ? { ...picture.geometry.character, weather: engine >= 7, ...(energy !== null && { motion: energy / 100 }) } : null });
 
 let reveal = 1, tracing;
 function trace() {

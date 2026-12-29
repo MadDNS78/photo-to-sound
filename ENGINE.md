@@ -191,4 +191,11 @@ In the published app the character of engine 5 was never measured for new import
 
 ## Sound sheet
 
-Beat, Take, Key and the single dial are replaced by six knobs in a sheet: Style, Beat, Key, Energy, Tone and Space (Phase in Pulse). A dot marks the setting chosen by the photograph, a double tap returns to it. Energy overrides the measured motion. Style, Beat, Key and Energy compose again shortly after the hand rests, while the earlier piece keeps playing and hands over at the same bar. Tone and Space act on the running sound and are part of the WAV and video export. New moments store `tone` and `energy`.
+Beat, Take, Key and the single dial are replaced by six knobs in a sheet that lies straight on the photograph: Style, Beat, Key, Energy, Tone and Space (Phase in Pulse). A dot marks the setting chosen by the photograph, a double tap returns to it. Energy overrides the measured motion. Style, Beat, Key and Energy compose again shortly after the hand rests, while the earlier piece keeps playing and hands over at the same bar. Tone and Space act on the running sound and are part of the WAV and video export. New moments store `tone` and `energy`.
+
+
+## Listen engine 7: Drift in the weather
+
+Drift trades its single held root for a slow bass line of root, fifth and octave. A sine carries each note and a driven, bowed saw above it adds the scratch that small speakers can still play. Pads step back to make room.
+
+A synthesized weather layer surrounds the instruments: rain with single close drops, wind that climbs with the ridge, distant thunder near the start and a stronger clap at the summit, and high chord tones as sun behind haze after the peak. Energy runs from mist and drizzle to storm, the brightness of the picture sets the sun. The layer stays when Beat is off. No recordings are used. Dust, Pulse and moments of earlier engines are unchanged.

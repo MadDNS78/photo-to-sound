@@ -9,10 +9,11 @@ import { STYLES, styleParts } from './styles.js';
 // Engine 4 lets Pulse choose between its straight machine beat and the break.
 // Engine 5 lets the character of the photograph set tempo, density, range, tone and the bar of the peak.
 // Engine 6 plays each profile in one of six styles, chosen by the colours of the photograph.
+// Engine 7 gives Drift a sounding bass line and weather.
 // Eight bars with an arc: opening, build, peak and release.
 // Every decision comes from the measured contour and the chosen take, so a render is reproducible.
 const TAKES = 4;
-export const LISTEN_ENGINE = 6;
+export const LISTEN_ENGINE = 7;
 const forms = {
   dust: { bpm: 80, mood: 'Warmth', lead: 'piano', source: 2.1, pad: .62, bass: .5, verb: .85 },
   pulse: { bpm: 96, lead: 'synth', source: 1, pad: .6, bass: .5, verb: .8 },
@@ -263,6 +264,105 @@ function addHalf(output, input, gain) {
     const at = i >> 1;
     output[i] += gain * (i % 2 ? .5 * (input[at] + (input[at + 1] ?? 0)) : input[at]);
   }
+}
+
+// ---- Engine 7: Drift stands in the weather.
+
+// A bowed, slightly torn bass. The sine carries, the driven saw above it scratches and stays audible on small speakers.
+function playGrowl(output, note, time, length, level, grit, noise) {
+  const start = frameAt(time), release = .55;
+  const frames = Math.min(output.length - start, frameAt(length + release));
+  const step = midiToHz(note) / SAMPLE_RATE;
+  let a = 0, b = .3, low = 0, body = 0, dust = 0;
+  for (let i = 0; i < frames; i++) {
+    const age = i / SAMPLE_RATE;
+    a += step * 1.0016; if (a >= 1) a--;
+    b += step * .9985; if (b >= 1) b--;
+    // The bow leans in and out, so a held note keeps moving.
+    const lean = .5 + .5 * Math.sin(age * 1.9 + note);
+    const k = 1 - Math.exp(-tau * (170 + (260 + 520 * grit) * lean * Math.exp(-.25 * age)) / SAMPLE_RATE);
+    dust += .3 * (noise() - dust);
+    const edge = Math.tanh((1.6 + 3.2 * grit) * (.5 * (saw(a, step) + saw(b, step)) + .5 * grit * dust * (.4 + a)));
+    low += k * (edge - low);
+    body += k * (low - body);
+    const value = .72 * Math.sin(tau * step * i) + .16 * Math.sin(2 * tau * step * i) + (.42 + .5 * grit) * body;
+    output[start + i] += level * value * smooth(age / .09) * smooth((length + release - age) / release);
+  }
+}
+
+// Rain, wind, distant thunder and a little sun. All of it follows the line, the energy and the light of the picture.
+function weather(plan, { frames, phrase, peak, storm, sun, seed, chordAt, section }) {
+  const rand = random(seed ^ 0x3ad8025f), noise = () => 2 * rand() - 1;
+  const left = new Float32Array(frames), right = new Float32Array(frames);
+  const summit = phrase * peak / bars;
+  const heights = plan.events.map(event => event.y), high = Math.min(...heights), range = Math.max(.02, Math.max(...heights) - high);
+  let airL = 0, airR = 0, floorL = 0, floorR = 0, wind = 0, wander = 0, band = 0, gust = .4, wet = .4;
+  for (let i = 0; i < frames; i++) {
+    const time = i / SAMPLE_RATE;
+    if (i % 512 === 0) {
+      const event = plan.events[readingAt(plan, time / plan.duration).index];
+      // The wind climbs with the ridge. Rain thickens on hard edges and toward the peak.
+      gust += .02 * (1 - (event.y - high) / range - gust);
+      wet += .02 * (.45 + .3 * event.contrast + .25 * Math.exp(-(((time - summit) / 5) ** 2)) - wet);
+    }
+    const edge = smooth(time / 2.2) * smooth((frames / SAMPLE_RATE - time) / 4.6);
+    airL += .52 * (noise() - airL); airR += .52 * (noise() - airR);
+    floorL += .13 * (airL - floorL); floorR += .13 * (airR - floorR);
+    const rain = (.1 + .15 * storm) * wet * edge;
+    wind += .05 * (noise() - wind);
+    const k = 1 - Math.exp(-tau * (150 + 520 * gust + 90 * Math.sin(time * .53)) / SAMPLE_RATE);
+    wander += k * (wind - wander);
+    band += .006 * (wander - band);
+    const blow = (.5 + 1.1 * storm) * (.35 + .65 * gust) * edge * (wander - band);
+    const lean = .3 * Math.sin(time * .37);
+    left[i] += rain * (airL - floorL) + blow * (1 - lean);
+    right[i] += rain * (airR - floorR) + blow * (1 + lean);
+  }
+  // Single drops close to the ear.
+  const drops = Math.round(phrase * (5 + 20 * storm));
+  for (let n = 0; n < drops; n++) {
+    const start = frameAt(1 + rand() * (phrase + 1)), pitch = 1100 + 2900 * rand() ** 2, rate = 90 + 160 * rand();
+    const level = (.02 + .06 * rand() ** 3), pan = rand();
+    for (let i = 0; i < 1800 && start + i < frames; i++) {
+      const age = i / SAMPLE_RATE;
+      const value = level * Math.min(1, age / .0008) * Math.sin(tau * pitch * age * (1 + 1.6 * age)) * Math.exp(-rate * age);
+      left[start + i] += value * (1 - pan); right[start + i] += value * pan;
+    }
+  }
+  // Thunder: far away at first, overhead at the peak. Calm pictures only hear it from a distance.
+  function thunder(time, level, close, side) {
+    const start = frameAt(time), length = frameAt(5.5);
+    const claps = Array.from({ length: 5 }, (_, i) => ({ at: (i ? .15 + 2.4 * rand() : 0), size: i ? .25 + .6 * rand() : 1 }));
+    let one = 0, two = 0, crack = 0;
+    for (let i = 0; i < length && start + i < frames; i++) {
+      const age = i / SAMPLE_RATE;
+      let roll = 0;
+      for (const clap of claps) if (age > clap.at) roll += clap.size * smooth((age - clap.at) / .07) * Math.exp(-1.5 * (age - clap.at));
+      const white = noise();
+      const k = 1 - Math.exp(-tau * (70 + 230 * close * Math.exp(-1.3 * age)) / SAMPLE_RATE);
+      one += k * (white - one); two += k * (one - two);
+      crack += .22 * (white - crack);
+      const value = level * smooth((5.5 - age) / 1.6) * (7.5 * two * roll + .32 * close * (crack - one) * Math.exp(-7 * age));
+      left[start + i] += value * (1 - .4 * Math.max(0, side)); right[start + i] += value * (1 + .4 * Math.min(0, side));
+    }
+  }
+  thunder(section * .5, .2 + .16 * storm, .1, -.7);
+  thunder(summit + .04, .26 + .42 * storm, .25 + .75 * storm, .2);
+  if (storm > .45) thunder(Math.min(phrase - 1, summit + section * 1.1), .4 * storm, .35, .8);
+  // Sun behind the haze: high chord tones that glitter after the peak.
+  if (sun > .05) {
+    for (let start = summit; start < phrase - .1; start += section) {
+      chordAt(start).tones.forEach((tone, n) => {
+        const step = tau * midiToHz(84 + (tone + 12 - 9) % 12 - 3) / SAMPLE_RATE, first = frameAt(start), length = frameAt(section + 2.5);
+        for (let i = 0; i < length && first + i < frames; i++) {
+          const age = i / SAMPLE_RATE;
+          const value = .011 * sun * smooth(age / 2) * smooth((section + 2.5 - age) / 2.5) * Math.sin(step * i) * (.55 + .45 * Math.sin(age * (2.1 + n * .7) + n * 2));
+          left[first + i] += value * (n % 2 ? .4 : 1); right[first + i] += value * (n % 2 ? 1 : .4);
+        }
+      });
+    }
+  }
+  return { left, right };
 }
 
 // ---- Drums, rendered once and placed with a velocity.
@@ -675,6 +775,8 @@ function treat(character, form, id, take = 1) {
     // Cool and warm pictures enter the harmony at different doors.
     route: Math.min(3, Math.floor(warmth * 4)),
     // Engine 5 moments carry no style and keep playing the first one.
+    // The bass line of the weather needs room below the pads.
+    ...(id === 'drift' && character.weather && { form: { ...form, bpm: Math.round(between(tempos[id], motion)), verb: form.verb * (1.3 - .6 * motion), pad: form.pad * .74, source: form.source * .9 } }),
     style: character.style === undefined ? 0 : (character.style + take - 1) % STYLES.length
   };
 }
@@ -708,6 +810,7 @@ export function arrangeCinema({ points, samples: line, origin = line, character 
   const { music } = keys[tuning];
   const seed = signature(origin, take);
   const rand = random(seed);
+  const grain = random(seed ^ 0x1b873593);
   const harmonies = harmony(line, tuning, (take - 1 + route) % TAKES + 1);
   const section = phrase / 4;
   const chordAt = time => harmonies[Math.min(3, Math.floor(time / section + 1e-6))];
@@ -747,7 +850,14 @@ export function arrangeCinema({ points, samples: line, origin = line, character 
         expression: { attack, release: 2.4, cutoff: .2 } });
     }
     // The bass waits for the second quarter, then follows the root.
-    if (id === 'drift') playBass(bass, chord.root, start + .02, section - .15, .13 * rise);
+    if (id === 'drift' && character?.weather) {
+      // A slow line instead of one held root: root, fifth, root, and a step up into the next chord.
+      const fifth = chord.tones.includes((chord.root + 7) % 12) ? 7 : 12;
+      for (const [at, length, jump, force] of [[0, 3.3, 0, 1], [3.5, 1.2, fifth, .74], [5, 1.8, 0, .92], [7, .8, 12, .6]]) {
+        if (i === 0 && at) continue;
+        playGrowl(bass, chord.root + jump, start + .02 + at * beat, (i ? length : 7) * beat, .82 * rise * force, .25 + .6 * motion, () => 2 * grain() - 1);
+      }
+    } else if (id === 'drift') playBass(bass, chord.root, start + .02, section - .15, .13 * rise);
     else if (parts.bass) {
       if (!i) continue;
       for (let bar = 0; bar < 2; bar++) for (const [at, length, jump] of parts.bass) {
@@ -862,6 +972,8 @@ export function arrangeCinema({ points, samples: line, origin = line, character 
     floor += .03 * (air - floor);
     effects[frameAt(middle) - breath + i] += .16 * drama * (air - floor) * progress ** 2.4 * Math.min(1, (breath - i) / 260);
   }
+  const sky = id === 'drift' && character?.weather
+    ? weather(plan, { frames, phrase, peak, storm: motion, sun: character.light, seed, chordAt, section }) : null;
   const root = chordAt(middle).root;
   playPad(padLeft, padRight, [root, root + 12, root + (chordAt(middle).tones.includes((root + 7) % 12) ? 19 : 24)], middle, 1.5 * beat, .3 * drama, 1500, 260, .05, 1.9);
 
@@ -876,9 +988,15 @@ export function arrangeCinema({ points, samples: line, origin = line, character 
     roomRight[i] = .5 * roomRight[i] + .55 * padRight[i] + common;
   }
   const [wetLeft, wetRight] = hall(roomLeft, roomRight, id === 'drift' ? 5.4 : 3.9, 4600);
+  if (sky) {
+    // The weather is mostly dry. A share of it goes through the same hall, so it surrounds the instruments.
+    const [farLeft, farRight] = hall(reduce(sky.left), reduce(sky.right), 3.6, 3200);
+    addHalf(sky.left, farLeft, .3); addHalf(sky.right, farRight, .3);
+  }
   const airLeft = new Float32Array(frames), airRight = new Float32Array(frames);
   addHalf(airLeft, padLeft, 1); addHalf(airRight, padRight, 1);
   addHalf(airLeft, wetLeft, form.verb); addHalf(airRight, wetRight, form.verb);
+  if (sky) for (let i = 0; i < frames; i++) { airLeft[i] += sky.left[i]; airRight[i] += sky.right[i]; }
   return { id, take, seed, form, peak, motion, style, plan, frames, source, left, right, bass, airLeft, airRight, effects, kit };
 }
 

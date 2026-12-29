@@ -701,14 +701,15 @@ body #listen .desk #beat[aria-pressed=true][style*="--kick"]::after {
 .sheet-body { min-height: 0; overflow: hidden; }
 .knobs {
   display: grid; grid-template-columns: repeat(6, minmax(0, 118px)); justify-content: center; gap: 14px clamp(8px,2.4vw,34px);
-  margin-top: 18px; padding: 20px var(--edge) calc(max(14px, var(--safe-bottom)) + 12px);
-  border-top: 1px solid #fff3e624; border-radius: 16px 16px 0 0; background: linear-gradient(#1c1512f2, #120d0bfa);
+  margin-top: 8px; padding: 14px var(--edge) calc(max(14px, var(--safe-bottom)) + 12px);
 }
 .knob { display: grid; justify-items: center; gap: 2px; text-align: center; min-width: 0; margin: 0; }
 .knob[hidden] { display: none; }
 .knob .level-dial { --diameter: 68px !important; margin: 0 0 6px; }
-.knob-name { color: var(--muted); font: 500 .72rem/1.3 var(--font); }
+.knob-name { color: color-mix(in srgb, var(--ink) 80%, transparent); font: 500 .72rem/1.3 var(--font); }
 .knob output { color: var(--ink); font: 520 .86rem/1.3 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* The knobs sit straight on the photograph, like the keys. */
+.knob-name, .knob output { text-shadow: 0 1px 3px #0b0807, 0 0 8px #0b0807b0; }
 .dial-home { position: absolute; inset: -5px; pointer-events: none; transform: rotate(var(--home, -135deg)); }
 .dial-home::before { content: ''; position: absolute; top: 0; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--ink); }
 /* While playing, the Beat reading follows the bass drum. */
@@ -716,7 +717,7 @@ body #listen .desk #beat[aria-pressed=true][style*="--kick"]::after {
 @media (max-width: 1000px) { .desk #sound { order: 1; } }
 @media (max-width: 560px) {
   #listen .desk #sound { min-height: 46px; padding-inline: 13px; font-size: .86rem; }
-  .knobs { grid-template-columns: repeat(3, 1fr); gap: 12px 6px; margin-top: 14px; padding-top: 16px; }
+  .knobs { grid-template-columns: repeat(3, 1fr); gap: 12px 6px; margin-top: 6px; padding-top: 12px; }
   .knob .level-dial { --diameter: 62px !important; margin-bottom: 4px; }
   #listen:has(.sheet:not([inert])) { grid-template-rows: auto minmax(120px,1fr) auto; }
 }
