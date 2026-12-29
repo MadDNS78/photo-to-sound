@@ -149,6 +149,6 @@ The kick settles at 41 Hz with a longer body and saturated partials. A squashed 
 Key offers four characters: A minor, D minor 7, A Lydian and E Phrygian. Each has its own progressions for all four takes. Phrygian limits the sampled melody to five notes around its low second and holds an E under the F and D minor chords. The first Listen renderer keeps its two original keys.
 
 
-## Listen engine 4: Pulse returns to the machine beat
+## Listen engine 4: two beats for Pulse
 
-Pulse again plays the straight four-on-the-floor beat with claps and open hats from engine 2, bit for bit. Dust and Drift keep the breakbeats of engine 3. Moments saved with `engine: 3` keep their break in Pulse.
+In Pulse the Beat key steps through Machine, Break and off. Machine is the straight four-on-the-floor beat with claps and open hats from engine 2, bit for bit. Break is the engine 3 breakbeat. Dust and Drift keep their breakbeats and a plain on and off. New Pulse moments store the choice as `drums`. Moments saved with `engine: 3` keep their break.

@@ -18,8 +18,8 @@ const exampleMoment = {
   region: FULL_REGION,
   duration: 25.2,
   listen: {
-    id: 'pulse', label: 'Pulse · Take 1 · A minor', tuning: 'minor', groove: 'punch', beat: true, dial: 0,
-    loop: false, view: 'cursor', engine: 4, take: 1
+    id: 'pulse', label: 'Pulse · Take 1 · Machine · A minor', tuning: 'minor', groove: 'punch', beat: true, dial: 0,
+    loop: false, view: 'cursor', engine: 4, take: 1, drums: 'machine'
   },
   thumbnailUrl: './assets/example-lake-thumb.webp'
 };

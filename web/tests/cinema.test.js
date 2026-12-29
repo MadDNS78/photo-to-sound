@@ -65,12 +65,14 @@ for (const id of ['dust', 'pulse', 'drift']) {
   });
 }
 
-test('Pulse keeps its straight machine beat, Dust and Drift their breaks', async () => {
+test('Pulse offers its machine beat and the break, Dust and Drift play breaks', async () => {
   const compose = async id => arrangeCinema({ points, samples }, id, 'minor', await profiles[id].load?.(read));
   const pulse = await compose('pulse');
   const now = renderCinema(pulse);
   assert.deepEqual(now.channels, renderCinema(pulse, true, 'punch', 2).channels);
-  assert.notDeepEqual(now.hits, renderCinema(pulse, true, 'punch', 3).hits);
+  const broken = renderCinema(pulse, true, 'break');
+  assert.deepEqual(broken.channels, renderCinema(pulse, true, 'punch', 3).channels);
+  assert.notDeepEqual(now.hits, broken.hits);
   // Four on the floor: a kick lands on every beat of the second bar.
   const beat = 60 / 96;
   for (let i = 4; i < 8; i++) assert.ok(now.hits.some(hit => hit.kick && Math.abs(hit.time - i * beat) < .002));

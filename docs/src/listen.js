@@ -29,6 +29,10 @@ let region = FULL_REGION;
 let view = 'cursor';
 // Engine 1 is the first Listen renderer. Its saved moments keep it.
 let engine = LISTEN_ENGINE, take = 1;
+// Pulse has two beats. Its Beat key steps through both and off.
+let pulseDrums = 'machine';
+const drumNames = { machine: 'Machine', break: 'Break' };
+const choosesDrums = id => id === 'pulse' && engine >= 4;
 const envelope = get('sound-envelope');
 const clock = seconds => '00:' + String(Math.floor(seconds)).padStart(2, '0');
 let picture, points, plan, sound, playing = false, fraction = 0, importId = 0;
@@ -164,6 +168,10 @@ async function prepare() {
   const selection = ++selectionId;
   const cinematic = engine >= 2 && id !== 'raw';
   beat.hidden = !cinematic && id !== 'dust';
+  const beatName = choosesDrums(id) && pressed(beat) ? drumNames[pulseDrums] : 'Beat';
+  beat.querySelector('span').textContent = beatName;
+  beat.title = choosesDrums(id) ? 'Machine, Break or off' : 'Beat';
+  beat.setAttribute('aria-label', beatName === 'Beat' ? 'Beat' : 'Beat: ' + beatName);
   takeKey.hidden = !cinematic;
   // The first renderer only knows its two original keys.
   for (const option of tuning.options) option.hidden = option.disabled = !cinematic && !['minor', 'dm7'].includes(option.value);
@@ -201,7 +209,7 @@ async function prepare() {
       composition.id = id;
       composition.tuning = tuning.value;
     }
-    sound = cinematic ? renderCinema(composition, pressed(beat), groove, engine) : renderProfile(composition, id, pressed(beat), groove);
+    sound = cinematic ? renderCinema(composition, pressed(beat), choosesDrums(id) ? pulseDrums : groove, engine) : renderProfile(composition, id, pressed(beat), groove);
     sound.visual = opticalProfile(id, preset.visual);
     plan = sound.plan;
   } catch (error) {
@@ -258,6 +266,7 @@ export async function openPhoto(source, record = null) {
     groove = 'punch';
     engine = LISTEN_ENGINE;
     take = 1;
+    pulseDrums = 'machine';
     beat.setAttribute('aria-pressed', 'true');
     loop.setAttribute('aria-pressed', 'false');
     view = 'cursor';
@@ -271,6 +280,7 @@ export async function openPhoto(source, record = null) {
     view = settings.view;
     engine = settings.engine ?? 1;
     take = settings.take ?? 1;
+    pulseDrums = settings.drums ?? 'machine';
     groove = settings.groove;
     beat.setAttribute('aria-pressed', String(settings.beat));
     loop.setAttribute('aria-pressed', String(settings.loop));
@@ -336,7 +346,11 @@ loop.onclick = () => {
   else player.pause(fraction);
 };
 beat.onclick = () => {
-  beat.setAttribute('aria-pressed', String(!pressed(beat)));
+  if (choosesDrums(selectedProfile()) && pressed(beat) && pulseDrums === 'machine') pulseDrums = 'break';
+  else {
+    if (!pressed(beat)) pulseDrums = 'machine';
+    beat.setAttribute('aria-pressed', String(!pressed(beat)));
+  }
   prepare();
 };
 
@@ -399,12 +413,13 @@ export const currentGeometry = () => picture?.geometry;
 
 function settings() {
   const id = selectedProfile();
-  const pattern = id === 'dust' && pressed(beat) ? grooves[groove].label : '';
+  const pattern = id === 'dust' && pressed(beat) ? grooves[groove].label
+    : choosesDrums(id) && pressed(beat) ? drumNames[pulseDrums] : '';
   const cinematic = engine >= 2 && id !== 'raw';
   return {
     id, label: [profiles[id].label, cinematic && 'Take ' + take, pattern, tuning.selectedOptions[0].text].filter(Boolean).join(' · '),
     tuning: tuning.value, groove, beat: pressed(beat), dial: id === 'raw' ? 0 : dial.valueAsNumber,
-    loop: pressed(loop), view, ...(engine >= 2 && { engine, take })
+    loop: pressed(loop), view, ...(engine >= 2 && { engine, take }), ...(choosesDrums(id) && { drums: pulseDrums })
   };
 }
 

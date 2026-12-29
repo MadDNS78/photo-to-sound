@@ -2,7 +2,7 @@
 
 1. **Listen** starts in standby. Import a photograph with the device camera or image picker. Extract a coherent edge and show it on the photo. When the edge is ambiguous or nearly flat, suggest another photo.
 2. **Listen** with Play. View the actual contour and audio envelope, seek or loop, and choose from Dust, Pulse and Drift. Save the moment to the local collection.
-3. **Create** in the same player. Press Take for another interpretation of the same photograph. Change the key, the beat or the dial. Changing a saved moment makes Save remix available. Open previous versions through Collection.
+3. **Create** in the same player. Press Take for another interpretation of the same photograph. Change the key, the beat or the dial. In Pulse the Beat key steps through Machine, Break and off. Changing a saved moment makes Save remix available. Open previous versions through Collection.
 4. **Share** a WAV of the active interpretation, a PNG of the photo with its measured contour, or a video where supported. Use native sharing when available and download as the fallback.
 
 The first visit to Listen offers an inline introduction with **Open example** and **Skip**. The example opens the published Mountain lake entry in Pulse. Either action dismisses the guide on that browser. Direct links to moments and Collection open immediately.

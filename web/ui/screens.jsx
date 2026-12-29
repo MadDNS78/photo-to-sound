@@ -143,7 +143,7 @@ function Listen() {
           <ProfileKeys />
           <div className="tuning-controls">
             <GlassButton type="button" id="beat" aria-pressed="true" title="Beat">
-              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 8v4m4-8v12m4-10v8m4-12v16m4-10v4" /></svg>Beat
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 8v4m4-8v12m4-10v8m4-12v16m4-10v4" /></svg><span>Beat</span>
             </GlassButton>
             <GlassButton type="button" id="take" title="Next interpretation of this photograph">
               <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7a7 7 0 0 1 12 1m0-4v4h-4M16 13a7 7 0 0 1-12-1m0 4v-4h4" /></svg><span>Take 1</span>

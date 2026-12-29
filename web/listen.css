@@ -626,6 +626,7 @@ body #capture .standby-controls button:enabled:active { transform: translateY(3p
 
 /* Take is a momentary key: it springs back and has no lamp. */
 body #listen .desk #take { padding-bottom: 4px; min-width: 96px; }
+body[data-profile=pulse] #listen .desk #beat { min-width: 112px; }
 body #listen .desk #take::after { display: none; }
 @media (max-width: 1000px) { .tuning-controls { justify-content: flex-start; } .tuning-controls > div { flex: 1; width: auto; min-width: 0; } }
 @media (max-width: 369px) { body #listen .desk #take { min-width: 0; padding-inline: 9px; } body #listen .desk #beat { padding-inline: 9px; } }
@@ -674,3 +675,5 @@ body #listen .desk #beat[aria-pressed=true][style*="--kick"]::after {
   background: color-mix(in srgb, var(--live) calc(42% + 58% * var(--kick)), #17100e);
   box-shadow: 0 0 calc(3px + 13px * var(--kick)) var(--live);
 }
+@media (max-width: 560px) { body[data-profile=pulse] #listen .desk #beat { min-width: 104px; padding-inline: 8px; } }
+@media (max-width: 369px) { body[data-profile=pulse] #listen .desk #beat { min-width: 92px; gap: 5px; padding-inline: 6px; font-size: .78rem; } body #listen .desk #take { gap: 5px; padding-inline: 6px; font-size: .78rem; } }
