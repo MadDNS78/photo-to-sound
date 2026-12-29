@@ -1,7 +1,110 @@
 import { SAMPLE_RATE } from './engine.js';
 
+// Locate the last sustained signal in free-time material. Compare 25 ms windows
+// to the energy of this recording, so a quiet photo keeps its final phrase.
+function releasePoint(channels) {
+  const size = channels[0].length;
+  const block = Math.round(SAMPLE_RATE * .025);
+  const energy = new Float64Array(Math.ceil(size / block));
+  let total = 0;
+  for (const channel of channels) {
+    for (let i = 0; i < size; i += 4) {
+      const power = channel[i] ** 2;
+      energy[Math.floor(i / block)] += power;
+      total += power;
+    }
+  }
+  if (!total) return size;
+  const threshold = total / energy.length * .025;
+  const last = energy.findLastIndex(level => level > threshold);
+  // A continuous trace only needs a short overlap across its existing fade.
+  return Math.max(Math.floor(size / 2), Math.min(size - Math.round(SAMPLE_RATE * .083), last * block));
+}
+
+// Only the monitor copy is folded. Web Audio repeats the resulting integer frame range natively.
+export function playbackBuffer(pcm, repeat, barEnd) {
+  const channels = Array.isArray(pcm) ? pcm : [pcm];
+  const frames = channels[0].length;
+  if (!repeat) return { channels, duration: frames / SAMPLE_RATE };
+  const end = barEnd ? Math.round(barEnd * SAMPLE_RATE) : releasePoint(channels);
+  if (end <= 0 || end >= frames) return { channels, duration: frames / SAMPLE_RATE };
+  const overlap = Math.min(end, frames - end);
+  const cycle = channels.map(channel => channel.slice(0, end));
+  const attack = Math.min(overlap, Math.round(SAMPLE_RATE * .003));
+  for (let i = 0; i < overlap; i++) {
+    // At the seam the next sample is the old room's continuation. Keep the new attack in time.
+    const blend = Math.min(1, i / attack);
+    const fade = Math.cos(Math.PI / 2 * i / overlap);
+    let peak = 0;
+    for (let c = 0; c < cycle.length; c++) {
+      const value = channels[c][end + i] * fade + channels[c][i] * blend;
+      cycle[c][i] = value;
+      peak = Math.max(peak, Math.abs(value));
+    }
+    if (peak > .99) for (const channel of cycle) channel[i] *= .99 / peak;
+  }
+  return { channels: cycle, duration: end / SAMPLE_RATE };
+}
+
+// Keep the same instant when Loop is toggled, or restart if playback already reached the release.
+export function remapPosition(fraction, oldDuration, newDuration) {
+  const elapsed = fraction * oldDuration;
+  return elapsed >= newDuration ? 0 : elapsed / newDuration;
+}
+
+// Reuse the live insert for a single stereo pass, including the selected loop boundary.
+export async function renderOutput(channels, mode, amount, signal) {
+  if (!mode || !amount) return channels;
+  const Offline = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
+  const offline = new Offline(channels.length, channels[0].length, SAMPLE_RATE);
+  const buffer = offline.createBuffer(channels.length, offline.length, SAMPLE_RATE);
+  channels.forEach((channel, index) => buffer.copyToChannel(channel, index));
+  const source = offline.createBufferSource();
+  source.buffer = buffer;
+  insert(offline, source, offline.destination, mode)(amount);
+  source.start();
+  const rendered = await offline.startRendering();
+  signal.throwIfAborted();
+  return channels.map((_, index) => rendered.getChannelData(index));
+}
+
+function insert(context, source, output, mode) {
+  const shifter = mode === 'Phase';
+  const filter = context.createBiquadFilter();
+  const dry = context.createGain(), wet = context.createGain();
+  filter.type = shifter ? 'allpass' : 'lowpass';
+  filter.frequency.value = shifter ? 380 : 2300;
+  source.connect(dry).connect(output);
+  if (shifter) {
+    source.connect(filter);
+  } else {
+    const delay = context.createDelay(.4);
+    const feedback = context.createGain();
+    delay.delayTime.value = .227;
+    feedback.gain.value = .52;
+    source.connect(delay).connect(filter);
+    filter.connect(feedback).connect(delay);
+  }
+  filter.connect(wet).connect(output);
+  wet.gain.value = 0;
+  return depth => {
+    const now = context.currentTime;
+    const mix = depth * (shifter ? .48 : .44);
+    if (shifter) filter.frequency.setTargetAtTime(110 * 30 ** depth, now, .025);
+    dry.gain.setTargetAtTime(1 - mix * (shifter ? 1 : .45), now, .018);
+    wet.gain.setTargetAtTime(mix, now, .018);
+  };
+}
+
 export function createPlayer(update, Context = globalThis.AudioContext || globalThis.webkitAudioContext) {
   let context, active, animation, generation = 0;
+  let effect, amount = 0;
+
+  function setEffect(mode, depth) {
+    effect = mode;
+    amount = Math.max(0, Math.min(1, depth));
+    active?.adjust?.(amount);
+  }
 
   function halt(fraction, state) {
     generation++;
@@ -34,13 +137,17 @@ export function createPlayer(update, Context = globalThis.AudioContext || global
       if (context.state !== 'running') await context.resume();
       if (ticket !== generation) return;
       if (context.state !== 'running') throw new Error('Audio is unavailable');
-      const buffer = context.createBuffer(1, pcm.length, SAMPLE_RATE);
-      buffer.copyToChannel(pcm, 0);
+      const channels = Array.isArray(pcm) ? pcm : [pcm];
+      const buffer = context.createBuffer(channels.length, channels[0].length, SAMPLE_RATE);
+      channels.forEach((samples, channel) => buffer.copyToChannel(samples, channel));
       const source = context.createBufferSource();
       const gain = context.createGain();
       source.buffer = buffer;
       source.loop = loop;
-      source.connect(gain).connect(context.destination);
+      gain.connect(context.destination);
+      const adjust = effect && insert(context, source, gain, effect);
+      if (adjust) adjust(amount);
+      else source.connect(gain);
       const started = context.currentTime;
       gain.gain.setValueAtTime(0, started);
       gain.gain.linearRampToValueAtTime(1, started + 0.014);
@@ -59,12 +166,10 @@ export function createPlayer(update, Context = globalThis.AudioContext || global
         gain.disconnect();
         throw error;
       }
-      active = { source, gain, started, duration: buffer.duration, cycle: 0, fraction };
+      active = { source, gain, adjust, started, duration: buffer.duration, cycle: 0, fraction };
       const tick = () => {
         if (active?.source !== source) return;
-        const elapsed = Math.max(0, context.currentTime - started);
-        const withinCycle = active.fraction + elapsed / buffer.duration - active.cycle;
-        update(source.loop ? withinCycle % 1 : Math.min(1, withinCycle), 'playing');
+        update(position(), 'playing');
         animation = requestAnimationFrame(tick);
       };
       tick();
@@ -76,11 +181,18 @@ export function createPlayer(update, Context = globalThis.AudioContext || global
     }
   }
 
+  function position() {
+    if (!active) return 0;
+    const age = Math.max(0, context.currentTime - active.started);
+    const offset = active.fraction + age / active.duration - active.cycle;
+    return active.source.loop ? offset % 1 : Math.min(1, offset);
+  }
+
   function setLoop(value) {
     if (!active || active.source.loop === value) return;
     active.cycle = Math.floor(active.fraction + (context.currentTime - active.started) / active.duration);
     active.source.loop = value;
   }
 
-  return { play, pause, stop, setLoop };
+  return { play, pause, stop, position, setLoop, setEffect };
 }

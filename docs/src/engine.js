@@ -2,8 +2,8 @@ import { instrumentDuration, instrumentPlan, renderInstruments } from './instrum
 import { orchestraTail } from './orchestra.js';
 import { contourNotes, hasPitch, midiToHz, musicSettings } from './music.js';
 
-export const ENGINE_VERSION = 16;
-export const SUPPORTED_ENGINE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, ENGINE_VERSION];
+export const ENGINE_VERSION = 17;
+export const SUPPORTED_ENGINE_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, ENGINE_VERSION];
 export const SAMPLE_RATE = 44100;
 export const MOODS = {
   Still: { pitch: 150, span: 0.54, tone: 0.12, attack: 0.35, duration: 7 },
@@ -259,15 +259,20 @@ export function render(samples, mood = 'Pure', mapping = 'frequency', sampleRate
 }
 
 export function wav(pcm, rate = SAMPLE_RATE) {
-  const buffer = new ArrayBuffer(44 + pcm.length * 2);
+  const channels = Array.isArray(pcm) ? pcm : [pcm];
+  const stride = 2 * channels.length;
+  const bytes = channels[0].length * stride;
+  const buffer = new ArrayBuffer(44 + bytes);
   const view = new DataView(buffer);
   const chunk = (offset, value) => Array.from(value).forEach((letter, i) => view.setUint8(offset + i, letter.charCodeAt(0)));
   chunk(0, 'RIFF'); view.setUint32(4, buffer.byteLength - 8, true);
   chunk(8, 'WAVE'); chunk(12, 'fmt '); view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true); view.setUint16(22, 1, true);
-  view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
-  view.setUint16(32, 2, true); view.setUint16(34, 16, true);
-  chunk(36, 'data'); view.setUint32(40, pcm.length * 2, true);
-  pcm.forEach((value, i) => view.setInt16(44 + i * 2, Math.round(clamp(value, -1, 1) * 32767), true));
+  view.setUint16(20, 1, true); view.setUint16(22, channels.length, true);
+  view.setUint32(24, rate, true); view.setUint32(28, rate * stride, true);
+  view.setUint16(32, stride, true); view.setUint16(34, 16, true);
+  chunk(36, 'data'); view.setUint32(40, bytes, true);
+  channels.forEach((channel, c) => {
+    channel.forEach((value, i) => view.setInt16(44 + i * stride + c * 2, Math.round(clamp(value, -1, 1) * 32767), true));
+  });
   return new Blob([buffer], { type: 'audio/wav' });
 }

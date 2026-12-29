@@ -52,7 +52,22 @@ export function remapPosition(fraction, oldDuration, newDuration) {
   return elapsed >= newDuration ? 0 : elapsed / newDuration;
 }
 
-// A monitor insert only. No processing enters a saved moment or its export.
+// Reuse the live insert for a single stereo pass, including the selected loop boundary.
+export async function renderOutput(channels, mode, amount, signal) {
+  if (!mode || !amount) return channels;
+  const Offline = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
+  const offline = new Offline(channels.length, channels[0].length, SAMPLE_RATE);
+  const buffer = offline.createBuffer(channels.length, offline.length, SAMPLE_RATE);
+  channels.forEach((channel, index) => buffer.copyToChannel(channel, index));
+  const source = offline.createBufferSource();
+  source.buffer = buffer;
+  insert(offline, source, offline.destination, mode)(amount);
+  source.start();
+  const rendered = await offline.startRendering();
+  signal.throwIfAborted();
+  return channels.map((_, index) => rendered.getChannelData(index));
+}
+
 function insert(context, source, output, mode) {
   const shifter = mode === 'Phase';
   const filter = context.createBiquadFilter();

@@ -124,3 +124,8 @@ Warm keeps the recorded piano attack and sends slower, darker repeats into a lon
 In Drift, longer clarinet notes also drive gently delayed swells from the flute and soft cello recordings. The flute can rise an octave and the cello can drop an octave within the selected register. Their notes retain the phrase's pitch class and the slow swells feed the hall behind the lead. The clearer separation keeps the flute and strings in the ambience.
 
 Raw gives stronger contour gestures firmer plucks and lighter gestures a softer touch. Its short releases and closer room give the attacks more room between notes. Warm uses the Engine 15 piano, delay and hall. All three keep their original contour scan and duration.
+
+
+## Engine 17 composed Warm
+
+Quantized Warm keeps the contour melody and its onscreen timing. Quieter repeated notes and broken-chord piano answers in longer gaps give the melody more space. A restrained clarinet and two bowed bass entries support the phrase as it returns to the selected root. The approved example uses A natural minor. Earlier saved moments keep their own engine.

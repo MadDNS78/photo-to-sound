@@ -17,7 +17,7 @@ export async function decode(blob) {
   }
 }
 
-export function analyze(photo, region) {
+export function analyze(photo, region, inspect = extract) {
   const [left, top, right, bottom] = region;
   const sw = (right - left) * photo.naturalWidth;
   const sh = (bottom - top) * photo.naturalHeight;
@@ -31,7 +31,7 @@ export function analyze(photo, region) {
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(photo, left * photo.naturalWidth, top * photo.naturalHeight, sw, sh, 0, 0, canvas.width, canvas.height);
-  return extract(ctx.getImageData(0, 0, canvas.width, canvas.height));
+  return inspect(ctx.getImageData(0, 0, canvas.width, canvas.height));
 }
 
 export function drawTrace(ctx, box, geometry, region, preview) {
@@ -89,13 +89,13 @@ export function drawTracePlayback(ctx, points, position, radius) {
   ctx.lineTo(headX, headY);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = '#fff';
+  ctx.strokeStyle = '#ff408c';
   ctx.lineWidth = radius * 0.95;
-  ctx.shadowColor = '#fff';
+  ctx.shadowColor = '#ff408c';
   ctx.shadowBlur = radius * 2.5;
   ctx.stroke();
   ctx.beginPath();
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = '#ff408c';
   ctx.arc(headX, headY, radius, 0, Math.PI * 2);
   ctx.fill();
   ctx.shadowBlur = 0;

@@ -4,13 +4,16 @@ import { createHash } from 'node:crypto';
 
 const root = new URL('../', import.meta.url);
 const dist = new URL('dist/', root);
-const modules = ['app.js', 'audio.js', 'controls.js', 'engine.js', 'instruments.js', 'music.js', 'orchestra.js', 'pictures.js', 'storage.js', 'video.js'];
-const files = ['index.html', 'style.css', 'manifest.webmanifest', ...modules.map(name => 'src/' + name)];
+const modules = ['listen.js', 'dust.js', 'film.js', 'profiles.js', 'scan-view.js', 'scan.js', 'share.js', 'app.js', 'audio.js', 'controls.js', 'engine.js', 'instruments.js', 'music.js', 'orchestra.js', 'pictures.js', 'storage.js', 'video.js'];
+const files = ['index.html', 'listen.html', 'listen.css', 'style.css', 'manifest.webmanifest', ...modules.map(name => 'src/' + name)];
 for (const name of await readdir(new URL('assets/', root))) files.push('assets/' + name);
 await Promise.all(['src/', 'assets/'].map(path => mkdir(new URL(path, dist), { recursive: true })));
 const render = createRenderer();
-await writeFile(new URL('index.html', dist), render('index.html'));
-for (const path of files.filter(path => path !== 'index.html')) await cp(new URL(path, root), new URL(path, dist));
+for (const path of files) {
+  const target = new URL(path, dist);
+  if (path.endsWith('.html')) await writeFile(target, render(path));
+  else await cp(new URL(path, root), target);
+}
 await cp(font, new URL('assets/inter.woff2', dist));
 await cp(fontLicense, new URL('assets/inter-LICENSE.txt', dist));
 files.push('assets/inter.woff2');

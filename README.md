@@ -8,9 +8,9 @@ Turn your visual moments into audible experiences.
 
 SoundScape extracts a contour from a photo and uses its shape to control synthesis. Photos and saved moments stay in the browser's local collection.
 
-## Listen experiment (local branch only)
+## Listen
 
-Run `npm --prefix web run dev` and open [Listen](http://127.0.0.1:4173/listen.html). Press Play for the same photograph and measured path as **Warm · A Minor**. Toggle **Beat** while playing to compare the sampled arrangement alone with the rhythm mix. Import a photo to replace the example. Seek from the picture or the playback slider. Choose a moving cursor or moving photo. The local development server renders Listen separately from the production build.
+Run `npm --prefix web run dev` and open [Listen](http://127.0.0.1:4173/listen.html). Press Play for the same photograph and measured path as **Warm · A Minor**. Toggle **Beat** while playing to compare the sampled arrangement alone with the rhythm mix. Import a photo to replace the example. Seek from the picture or the playback slider. Choose a moving cursor or moving photo. The production build includes Listen in the main navigation and the offline shell.
 
 ### Analog Romanticism
 
@@ -18,7 +18,7 @@ Listen offers Dust, Pulse and Drift on three profile keys. Raw is hidden for new
 
 ### Audit and mapping
 
-The existing edge detector uses luminance gradients, a continuity penalty and gap rejection. All four profiles use its dominant segment in image coordinates, local contrast and slope. The stored reference contour supplies the default path. New images go through the same analysis pipeline. Listen uses the shared native Web Audio player, stereo buffer support and glass controls. It keeps all measurements in memory.
+The existing edge detector uses luminance gradients, a continuity penalty and gap rejection. All four profiles use its dominant segment in image coordinates, local contrast and slope. The stored reference contour supplies the default path. New images go through the same analysis pipeline. Listen uses the shared native Web Audio player, stereo buffer support and glass controls. Measurements stay in memory until the user chooses Save.
 
 Dust uses the Engine 17 Warm renderer and A natural minor by default. It loads the sampled upright piano, clarinet and bowed bass. D minor 7 is available for comparison. The same image landmarks and phrase timing drive the ridge line, played trace and piano markers. The label reports the latest active piano note and its target frequency. The scan comes to rest when the phrase ends. The time cursor continues through the recorded instruments’ release and reverb.
 
@@ -32,15 +32,23 @@ The archived Raw profile scans the supported image span linearly over 12 seconds
 
 The console, saved player, lab and capture controls share the dark optical surface, pressed edges and illuminated selections. On touch devices with vibration support, a button release or groove change gives a short tap. Reduced motion disables vibration. Drag the dial up or to the right, tap its scale or use the arrow keys. Double-click to reset the current dial.
 
-Dust starts on Punch with stronger drums. Classic restores the first mix, Break adds syncopation, Half slows the backbeat and Reverse swells into the snare and hat hits. Turning the dial while Beat is off brings the drums back. Pulse controls phase and Drift controls space. The saved player and lab use Space. These are listening settings. Saved photos, contours and exported recordings retain their source data.
+Dust starts on Punch with stronger drums. Classic restores the first mix, Break adds syncopation, Half slows the backbeat and Reverse swells into the snare and hat hits. Turning the dial while Beat is off brings the drums back. Pulse controls phase and Drift controls space. The saved player and lab use Space. The original photo and contour remain unchanged.
 
 Loop repeats four bars for Dust with Beat (12 s) and Pulse (10 s). Free-time material uses the last sustained signal. The player folds the room tail into the start of the loop. Press Loop after playback ends to restart in repeat mode. With Loop off the full recording plays to its natural end.
 
+### Save, share and export
+
+Save stores the photo, measured contour, profile, beat, tuning, dial, playhead and loop choices in this browser’s Collection. Opening a Listen entry restores the console. Select Saved to rename or delete it. Changed settings create a separate remix. Existing engine-versioned moments still open in the interpretation editor.
+
+Share & export prepares a WAV, a PNG with the contour or a video where supported. Listen exports stereo, including the active beat and dial, and renders the moving trace in video. With Loop enabled it exports a single cycle. After preparing a file, choose Download or Share file on devices that support sharing that file type. Photos and local moments do not travel with a page URL.
+
 ### Checks and limits
+
+The release passed all 31 tests and the production build. Chrome checks at the project subpath covered the service worker, offline reopening, original and remixed records, restore after navigation, rename, delete, both editors and desktop and mobile layouts. A Pulse loop produced a ten-second stereo WAV, a contour PNG and a WebM with a moving trace and two non-silent channels. Changing the phase dial changed the exported PCM. The native share handoff was simulated. Physical mobile sharing and Safari’s recorder remain unverified.
 
 The console update passed all 29 tests with `npm --prefix web test` and built with `npm --prefix web run build`. Local Chrome checks covered mouse, keyboard, emulated touch, control widths from 320 to 1440 px, live profile switching, loop wrap, one-shot end and replay across all three profiles and the saved Warm reference. Physical vibration and listening on a phone still need device review.
 
-The earlier four-profile checkpoint passed all 26 tests with `npm --prefix web test` and the regular build with `npm --prefix web run build`. The prototype stays on the development route. The Analog Romanticism pass was saved separately from the audio checkpoint. After the visual changes, Chrome checks covered mobile and desktop widths from 320 to 1600 CSS pixels, instrument switching during playback, drag and resume, file import, tuning, Beat, keyboard selection, both views, looping, natural end and reduced motion. The instrument, mapping and PCM modules were identical to the profile checkpoint. All four were evaluated against the same 860 measured columns on the reference photograph. Dust with and without Beat and both Raw pitch mappings matched their earlier stereo PCM hashes. The profile test checks the common contour, event times, headroom, decay, silence and reduced motion. The browser presents the photograph on a separate GPU surface with a monochrome fallback. The overlay and effects use the Web Audio clock and the actual scheduled events and amplitude envelopes. The published Warm source and the reference contour matched the deployed files. Beat-off output matched the rendered Engine 17 example sample for sample. The beat-on reference peaked below 0.47 in both channels and left a natural decay. Chrome checks covered file input, live profile and tuning changes, Beat A/B switching while playing, pause, dragging, resuming, looping, playback completion, both views and widths from 320 to 1600 px. Five synthetic silhouettes tracked the supplied pixel edges within three pixels. A wooded ridge, tree line, cropped water reflection, building and fruit each produced a distinct PCM hash. Architecture and fruit used OpenCV's [building](https://github.com/opencv/opencv/blob/4.x/samples/data/building.jpg) and [fruits](https://github.com/opencv/opencv/blob/4.x/samples/data/fruits.jpg) test photos.
+The earlier four-profile checkpoint passed all 26 tests with `npm --prefix web test` and the regular build with `npm --prefix web run build`. The Analog Romanticism pass was saved separately from the audio checkpoint. After the visual changes, Chrome checks covered mobile and desktop widths from 320 to 1600 CSS pixels, instrument switching during playback, drag and resume, file import, tuning, Beat, keyboard selection, both views, looping, natural end and reduced motion. The instrument, mapping and PCM modules were identical to the profile checkpoint. All four were evaluated against the same 860 measured columns on the reference photograph. Dust with and without Beat and both Raw pitch mappings matched their earlier stereo PCM hashes. The profile test checks the common contour, event times, headroom, decay, silence and reduced motion. The browser presents the photograph on a separate GPU surface with a monochrome fallback. The overlay and effects use the Web Audio clock and the actual scheduled events and amplitude envelopes. The published Warm source and the reference contour matched the deployed files. Beat-off output matched the rendered Engine 17 example sample for sample. The beat-on reference peaked below 0.47 in both channels and left a natural decay. Chrome checks covered file input, live profile and tuning changes, Beat A/B switching while playing, pause, dragging, resuming, looping, playback completion, both views and widths from 320 to 1600 px. Five synthetic silhouettes tracked the supplied pixel edges within three pixels. A wooded ridge, tree line, cropped water reflection, building and fruit each produced a distinct PCM hash. Architecture and fruit used OpenCV's [building](https://github.com/opencv/opencv/blob/4.x/samples/data/building.jpg) and [fruits](https://github.com/opencv/opencv/blob/4.x/samples/data/fruits.jpg) test photos.
 
 The extractor follows one continuous left-to-right edge. On overlapping shapes it can switch objects, and short gaps use the existing interpolation. A vertical facade or an image with weak edges may yield only a partial contour. A physical phone check, human A/B listening and review of the visual results are still open. Keep this experiment outside the production release until review.
 
@@ -69,17 +77,21 @@ Commit the source changes and the updated `docs/` folder together. GitHub Pages 
 
 ## Listening comparisons
 
-Generate paired Engine 15 and Engine 16 exports. Both versions use A natural minor at octaves 2–5 for the comparison.
+Generate paired Engine 16 and Engine 17 exports. Both versions use A natural minor at octaves 2–5 for the comparison.
 
 ```sh
 node web/scripts/audition.mjs /tmp/soundscape-auditions
 ```
 
-Compare Drift and Raw against Engine 15 at a fixed listening volume to hear the flute and cello swells in Drift and the stronger differences between plucks in Raw. Compare all three on the same contour to hear how their instruments, dynamics and space differ. Try the free-pitch Warmth export to hear how the quantizer affects the phrase. Import different photos and keep the same mood to hear how their contours change timing and pitch. The script can also take a JSON file of named arrays of normalized contour samples as its second argument.
+Compare Warm against Engine 16 on the same image to hear the piano answers between contour notes. Compare all three on the same contour to hear how their instruments, dynamics and space differ. Try the free-pitch Warmth export to hear how the quantizer affects the phrase. Import different photos and keep the same mood to hear how their contours change timing and pitch. The script can also take a JSON file of named arrays of normalized contour samples as its second argument.
+
+Open the [composed Warm example](https://maddns78.github.io/photo-to-sound/#moment/reference-warm-composed) directly or use Open example on the first visit to Explore. Skip goes straight to photo import. Collection keeps the original A Lydian reference.
 
 ## MVP validation
 
-- All 22 tests pass, including scale and register constraints for every root, legacy playback, measured sample pitch, WAV encoding and gain.
+- Engine 17 passed the mobile-width Chrome check at 390 px for Skip, dismissal after reload, the example, the original Collection entry, identical visible contours, moving playback and WAV preparation. Both the A natural minor comparison WAV and the original A Lydian WAV matched the approved files byte for byte. Physical phone listening remains open.
+
+- All 23 tests pass, including scale and register constraints for every root, legacy playback, measured sample pitch, WAV encoding and gain.
 - In the in-app browser, verified import, playback, looping, keyboard focus, region controls, save and reopen of originals and remixes, WAV download, PNG and video preparation, and offline playback of a saved remix. The 320, 390 and desktop layouts fit their viewport. A saved Engine 7 moment exported the identical WAV after toggling musical interpretation on and off in the MVP.
 - Eight usable photo and geometry fixtures produced eight distinct Warmth audio renders. The very low contrast fixture correctly yielded no usable contour. The engine retained all 18 Engine 7 reference hashes. On the synthetic sine, triangle and step batch, the active-window RMS range across the four refined moods narrowed from 6.6 dB to 3.8 dB. This measures signal level.
 - Chrome screenshots were reviewed at 375 × 812, 390 × 844, 768 × 1024, and 1440 × 900. The decorative waveform follows the photo’s reflection line at each size, and both capture actions fit the first view with 44 px tap targets. Import opens the player with Musical interpretation expanded. Enter toggled the section and the scale selector appeared after enabling quantization.

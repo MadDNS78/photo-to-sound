@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { ENGINE_VERSION, MOODS, normalize, render, SAMPLE_RATE, wav } from '../src/engine.js';
+import { ENGINE_VERSION, MOODS, contourTimeline, normalize, render, SAMPLE_RATE, wav } from '../src/engine.js';
 import { fixture } from '../src/fixtures.js';
 import { instrumentEvents, loadInstruments } from '../src/instruments.js';
 import { CAPTURE_MUSIC, MOOD_PRESETS, contourNotes, makeQuantizer, midiToHz, musicSettings, sameMusic, SCALES, scaleNotes } from '../src/music.js';
@@ -160,7 +160,7 @@ test('Engine 16 adds quiet contour swells to Drift and widens Raw touch variatio
   const events = (mood, version) =>
     instrumentEvents(shape, mood, MOODS[mood].duration, version, CAPTURE_MUSIC);
   const oldDrift = events('Drift', 15);
-  const drift = events('Drift', ENGINE_VERSION);
+  const drift = events('Drift', 16);
   for (const instrument of ['flute', 'celloSwell']) {
     const swells = drift.filter(event => event.instrument === instrument);
     assert.ok(swells.length > 0);
@@ -175,8 +175,25 @@ test('Engine 16 adds quiet contour swells to Drift and widens Raw touch variatio
   const pitch = makeQuantizer(CAPTURE_MUSIC);
   assert.ok(drift.every(event => event.note === pitch(event.note)));
   const oldRaw = events('Raw', 15).filter(event => event.instrument === 'pizz');
-  const raw = events('Raw', ENGINE_VERSION).filter(event => event.instrument === 'pizz');
+  const raw = events('Raw', 16).filter(event => event.instrument === 'pizz');
   const span = notes => Math.max(...notes.map(note => note.level)) / Math.min(...notes.map(note => note.level));
   assert.ok(span(raw) > span(oldRaw) * 1.15);
-  assert.deepEqual(events('Warmth', ENGINE_VERSION), events('Warmth', 15));
+  assert.deepEqual(events('Warmth', 16), events('Warmth', 15));
+});
+
+test('composed Warm keeps contour timing and lead notes while adding in-key answers', () => {
+  const shape = normalize(fixture('sine'));
+  const warm = (version, music) => instrumentEvents(shape, 'Warmth', MOODS.Warmth.duration, version, music);
+  const piano = events => events.filter(event => event.instrument === 'piano');
+  for (const music of [CAPTURE_MUSIC, { ...key, high: key.low }]) {
+    const before = piano(warm(16, music));
+    const composed = warm(17, music);
+    const after = piano(composed);
+    const pitch = makeQuantizer(music);
+    assert.ok(after.length > before.length);
+    assert.ok(before.every(event => after.some(note => note.note === event.note && note.time === event.time)));
+    assert.ok(composed.every(event => pitch(event.note) === event.note));
+  }
+  assert.deepEqual(contourTimeline(shape, 'Warmth', 'frequency', 17), contourTimeline(shape, 'Warmth', 'frequency', 16));
+  assert.deepEqual(warm(17), warm(16));
 });

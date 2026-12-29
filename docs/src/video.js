@@ -5,9 +5,9 @@ export function videoType() {
   return ['video/webm;codecs=vp8,opus', 'video/mp4'].find(type => MediaRecorder.isTypeSupported(type)) || '';
 }
 
-export async function recordVideo(canvas, pcm, mimeType, signal) {
+export async function recordVideo(canvas, pcm, mimeType, signal, draw) {
   const context = new AudioContext();
-  let stream, recorder, source;
+  let stream, recorder, source, animation;
   const abort = () => {
     if (recorder?.state === 'recording') recorder.stop();
     try { source?.stop(); } catch { /* The source may have ended. */ }
@@ -19,8 +19,9 @@ export async function recordVideo(canvas, pcm, mimeType, signal) {
     stream = canvas.captureStream(12);
     const destination = context.createMediaStreamDestination();
     stream.addTrack(destination.stream.getAudioTracks()[0]);
-    const buffer = context.createBuffer(1, pcm.length, SAMPLE_RATE);
-    buffer.copyToChannel(pcm, 0);
+    const channels = Array.isArray(pcm) ? pcm : [pcm];
+    const buffer = context.createBuffer(channels.length, channels[0].length, SAMPLE_RATE);
+    channels.forEach((samples, channel) => buffer.copyToChannel(samples, channel));
     source = context.createBufferSource();
     source.buffer = buffer;
     source.connect(destination);
@@ -36,11 +37,25 @@ export async function recordVideo(canvas, pcm, mimeType, signal) {
       };
       source.onended = () => { if (recorder.state === 'recording') recorder.stop(); };
       recorder.start();
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(canvas, 0, 0);
-      source.start(context.currentTime + 0.12);
+      const start = context.currentTime + .12;
+      if (draw) {
+        const paint = () => {
+          try {
+            draw(Math.min(1, Math.max(0, (context.currentTime - start) / buffer.duration)));
+          } catch (error) {
+            clearInterval(animation);
+            reject(error);
+          }
+        };
+        animation = setInterval(paint, 1000 / 12);
+        paint();
+      } else {
+        canvas.getContext('2d').drawImage(canvas, 0, 0);
+      }
+      source.start(start);
     });
   } finally {
+    clearInterval(animation);
     signal.removeEventListener('abort', abort);
     abort();
     stream?.getTracks().forEach(track => track.stop());

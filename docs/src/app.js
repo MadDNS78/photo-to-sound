@@ -1,10 +1,11 @@
+import { wireDial } from './controls.js';
 import { loadInstruments } from './instruments.js';
-import { ENGINE_VERSION, SUPPORTED_ENGINE_VERSIONS, SAMPLE_RATE, contourTimeline, durationFor, positionAt, render, wav } from './engine.js';
-import { createPlayer } from './audio.js';
+import { ENGINE_VERSION, SUPPORTED_ENGINE_VERSIONS, SAMPLE_RATE, contourTimeline, durationFor, positionAt, render } from './engine.js';
+import { renderOutput, createPlayer, playbackBuffer, remapPosition } from './audio.js';
 import { CAPTURE_MUSIC, MOOD_PRESETS, ROOTS, SCALES, hasPitch, musicSettings, sameMusic, scaleNotes } from './music.js';
 import { FULL_REGION, analyze, decode, drawTrace, drawTracePlayback, imageBlob, projectPoint, visual } from './pictures.js';
 import { deleteMoment, getMoment, listMoments, putMoment } from './storage.js';
-import { recordVideo, videoType } from './video.js';
+import { wireShare } from './share.js';
 
 const referenceMoment = {
   id: 'reference-warm',
@@ -18,20 +19,33 @@ const referenceMoment = {
 };
 referenceMoment.duration = durationFor(referenceMoment.mood, referenceMoment.mapping, referenceMoment.engineVersion);
 
-async function loadReferenceMoment() {
+const composedWarmMoment = {
+  ...referenceMoment,
+  id: 'reference-warm-composed',
+  title: 'Warm · A Minor',
+  engineVersion: 17,
+  music: CAPTURE_MUSIC
+};
+const publicMoments = new Map([
+  [referenceMoment.id, referenceMoment],
+  [composedWarmMoment.id, composedWarmMoment]
+]);
+
+async function loadReferenceMoment(moment) {
   const [photo, contour] = await Promise.all([
     fetch('./assets/reference-warm.png'),
     fetch('./assets/reference-warm-contour.json')
   ]);
   if (!photo.ok || !contour.ok) throw new Error('The reference could not load. Try again when online.');
   const [originalImage, geometry] = await Promise.all([photo.blob(), contour.json()]);
-  return { ...referenceMoment, originalImage, geometry };
+  return { ...moment, originalImage, geometry };
 }
 
 let instrumentBank;
 const instrumentBankReady = loadInstruments().then(bank => { instrumentBank = bank; }).catch(() => {});
 
 const get = id => document.getElementById(id);
+const onboardingDialog = get('onboarding-dialog');
 const shareDialog = get('share-dialog');
 const deleteDialog = get('delete-dialog');
 const photoElement = get('photo');
@@ -47,11 +61,10 @@ const interpretation = get('interpretation');
 const musicPanel = get('musical-interpretation');
 const musicInputs = ['enabled', 'root', 'scale', 'low', 'high'].map(field => get('music-' + field));
 const regionFields = [...regionForm.querySelectorAll('input')];
-let current, draft, picture, pcm;
+let current, draft, picture, pcm, playback;
 let analysisTicket = 0, routeTicket = 0;
 let collectionUrls = [];
 let audioState = 'idle';
-let exportFile, exportTicket = 0, recording;
 let saving = false;
 let resumeAfterSeek;
 let timeline = [], projected = [], playedTime = 0, lastPosition = null, markerRadius = 4;
@@ -65,17 +78,21 @@ function clock(seconds) {
   return Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
 }
 
-function isSaved(moment) {
+function sameInterpretation(moment) {
   return Boolean(moment.record && moment.record.mood === moment.mood && sameMusic(moment.music, moment.record.music));
 }
 
+function isSaved(moment) {
+  return sameInterpretation(moment) && (moment.space ?? 0) === (moment.record.space ?? 0);
+}
+
 function activeMood(mood) {
-  return Object.hasOwn(MOOD_PRESETS, mood) ? mood : 'Drift';
+  return mood !== 'Raw' && Object.hasOwn(MOOD_PRESETS, mood) ? mood : 'Drift';
 }
 
 function renderVersion(moment) {
   const legacyMood = moment.record?.mood === moment.mood && !Object.hasOwn(MOOD_PRESETS, moment.mood);
-  return isSaved(moment) || legacyMood ? moment.record.engineVersion : ENGINE_VERSION;
+  return sameInterpretation(moment) || legacyMood ? moment.record.engineVersion : ENGINE_VERSION;
 }
 
 function syncMusicControls() {
@@ -98,8 +115,11 @@ function syncMusicControls() {
 
 const player = createPlayer((fraction, state) => {
   audioState = state;
-  const duration = current ? durationFor(current.mood, current.mapping, renderVersion(current)) : 0;
+  const duration = playback?.duration ?? 0;
   playedTime = fraction * duration;
+  get('played-audio').setAttribute('width', 640 * fraction);
+  loop.classList.toggle('at-end', state === 'ended');
+  loop.title = state === 'ended' ? 'Replay in a loop' : 'Loop';
   progress.value = fraction;
   progress.style.setProperty('--played', (fraction * 100) + '%');
   progress.setAttribute('aria-valuetext', clock(playedTime) + ' of ' + clock(duration));
@@ -116,6 +136,11 @@ const player = createPlayer((fraction, state) => {
   get('audio-status').hidden = !notice;
   drawPlayback();
 });
+const configureSpace = wireDial(player, null, null, () => {
+  if (!current) return;
+  current.space = get('character').valueAsNumber;
+  syncControls();
+});
 
 function syncControls() {
   const hasAudio = Boolean(pcm);
@@ -124,7 +149,7 @@ function syncControls() {
   const saved = isSaved(current);
   get('save').disabled = saving || !hasAudio || saved;
   const saveLabel = saved ? 'Saved' : current.record ? 'Save remix' : 'Save';
-  const editable = saved && current.record.id !== referenceMoment.id;
+  const editable = saved && !publicMoments.has(current.record.id);
   get('rename-form').hidden = get('delete').hidden = !editable;
   syncMusicControls();
   get('save').setAttribute('aria-label', saveLabel);
@@ -148,7 +173,9 @@ function prepareSound() {
     ? render(samples, current.mood, current.mapping, SAMPLE_RATE, version, instrumentBank, current.music)
     : null;
   timeline = pcm ? contourTimeline(samples, current.mood, current.mapping, version) : [];
-  drawInstrumentWave(pcm);
+  playback = pcm && playbackBuffer(pcm, repeatOn());
+  get('total').textContent = clock(playback?.duration ?? 0);
+  drawInstrumentWave(playback?.channels[0]);
   syncControls();
   if (unavailable && hasContour) {
     const status = get('audio-status');
@@ -209,7 +236,7 @@ function drawPhotoWave() {
   wave.toggleAttribute('hidden', !visible);
   if (!visible) return;
 
-  const scanDuration = durationFor(current.mood, current.mapping, renderVersion(current));
+  const scanDuration = playback.duration;
   const lastBin = waveEnvelope[0].length - 1;
   let right = 1;
   const bins = projected.map((_, i) => {
@@ -304,7 +331,7 @@ function updateConfidence() {
 function syncMoodSelector() {
   const selector = get('mood');
   selector.querySelector('[data-original-mood]')?.remove();
-  if (current.record && !Object.hasOwn(MOOD_PRESETS, current.record.mood)) {
+  if (current.record && (current.record.mood === 'Raw' || !Object.hasOwn(MOOD_PRESETS, current.record.mood))) {
     const original = new Option(current.record.mood, current.record.mood);
     original.dataset.originalMood = '';
     selector.add(original);
@@ -339,6 +366,7 @@ async function showMoment(moment, ticket) {
   picture = decoded;
   current = moment;
   current.music = musicSettings(current.music);
+  configureSpace('Space', moment.space ?? 0);
   if (!hasPitch(current.mapping)) current.music.enabled = false;
   get('moment').hidden = false;
   stage.style.setProperty('--moment-photo', 'url("' + decoded.url + '")');
@@ -357,7 +385,10 @@ function appendMomentCard(record) {
   const open = document.createElement('button');
   open.type = 'button';
   open.className = 'collection-card';
-  open.onclick = () => { location.hash = 'moment/' + record.id; };
+  open.onclick = () => {
+    if (record.listen) location.href = './listen.html#moment/' + record.id;
+    else location.hash = 'moment/' + record.id;
+  };
   const thumbnail = new Image();
   thumbnail.alt = '';
   thumbnail.loading = 'lazy';
@@ -370,10 +401,14 @@ function appendMomentCard(record) {
   const title = document.createElement('strong');
   title.textContent = record.title;
   const metadata = document.createElement('span');
-  const { enabled, root, scale, low, high } = musicSettings(record.music);
-  const octave = low === high ? String(low) : low + '–' + high;
-  const musical = enabled ? ' · ' + ROOTS[root] + ' ' + SCALES[scale].label.split(' / ')[0] + ' · ' + octave : '';
-  metadata.textContent = (MOOD_PRESETS[record.mood] ?? record.mood) + musical + ' · ' + clock(record.duration);
+  if (record.listen) {
+    metadata.textContent = record.listen.label + ' · ' + clock(record.duration);
+  } else {
+    const { enabled, root, scale, low, high } = musicSettings(record.music);
+    const octave = low === high ? String(low) : low + '–' + high;
+    const musical = enabled ? ' · ' + ROOTS[root] + ' ' + SCALES[scale].label.split(' / ')[0] + ' · ' + octave : '';
+    metadata.textContent = (MOOD_PRESETS[record.mood] ?? record.mood) + musical + ' · ' + clock(record.duration);
+  }
   open.append(thumbnail, title, metadata);
   item.append(open);
   get('moments').append(item);
@@ -382,7 +417,7 @@ function appendMomentCard(record) {
 async function showCollection(ticket) {
   get('collection').hidden = false;
   get('collection-title').focus();
-  appendMomentCard(referenceMoment);
+  for (const reference of publicMoments.values()) appendMomentCard(reference);
   const records = (await listMoments()).sort((a, b) => b.createdAt - a.createdAt);
   if (ticket !== routeTicket) return;
   get('empty').hidden = records.length > 0;
@@ -394,11 +429,12 @@ async function route() {
   ++analysisTicket;
   resumeAfterSeek = undefined;
   player.stop();
+  if (onboardingDialog.open) onboardingDialog.close();
   if (shareDialog.open) shareDialog.close();
   if (deleteDialog.open) deleteDialog.close();
   releasePhoto();
   current = null;
-  pcm = null;
+  pcm = playback = null;
   for (const url of collectionUrls) URL.revokeObjectURL(url);
   collectionUrls = [];
   get('moments').replaceChildren();
@@ -415,9 +451,14 @@ async function route() {
     else if (hash === 'draft' && draft) await showMoment(draft, ticket);
     else if (hash.startsWith('moment/')) {
       const id = hash.slice(7);
-      const record = await (id === referenceMoment.id ? loadReferenceMoment() : getMoment(id));
+      const published = publicMoments.get(id);
+      const record = await (published ? loadReferenceMoment(published) : getMoment(id));
       if (ticket !== routeTicket) return;
       if (!record) throw new Error('This moment is no longer in your collection.');
+      if (record.listen) {
+        location.replace('./listen.html#moment/' + record.id);
+        return;
+      }
       if (!SUPPORTED_ENGINE_VERSIONS.includes(record.engineVersion)) throw new Error('This moment was saved with a different audio engine version.');
       await showMoment({ ...record, record }, ticket);
     } else {
@@ -448,7 +489,7 @@ async function importPhoto(file) {
     const geometry = analyze(decoded.photo, FULL_REGION);
     draft = {
       title: file.name.replace(/\.[^.]+$/, '').slice(0, 80).trim() || 'Untitled moment',
-      originalImage: file, geometry, region: FULL_REGION, mapping: 'frequency', mood: geometry.suggested,
+      originalImage: file, geometry, region: FULL_REGION, mapping: 'frequency', mood: activeMood(geometry.suggested),
       music: musicSettings(CAPTURE_MUSIC)
     };
     if (location.hash === '#draft') await route();
@@ -528,7 +569,7 @@ regionForm.onsubmit = async event => {
   if (ticket !== analysisTicket || current !== original) return;
   try {
     const geometry = analyze(picture.photo, region);
-    const mood = current.mood === current.geometry.suggested ? geometry.suggested : activeMood(current.mood);
+    const mood = activeMood(current.mood === current.geometry.suggested ? geometry.suggested : current.mood);
     const revised = { ...current, geometry, region, mood, record: undefined };
     draft = revised;
     if (location.hash === '#draft') {
@@ -549,13 +590,21 @@ get('play').onclick = () => {
   if (isPlaying()) player.pause(Number(progress.value));
   else if (pcm) {
     const position = Number(progress.value);
-    void player.play(pcm, repeatOn(), position === 1 ? 0 : position);
+    void player.play(playback.channels, repeatOn(), position === 1 ? 0 : position);
   }
 };
 loop.onclick = () => {
   const enabled = !repeatOn();
   loop.setAttribute('aria-pressed', String(enabled));
-  player.setLoop(enabled);
+  if (!pcm) return;
+  const before = playback.duration;
+  const position = isPlaying() ? player.position() : Number(progress.value);
+  const resume = isPlaying() || (enabled && position >= 1);
+  playback = playbackBuffer(pcm, enabled);
+  drawInstrumentWave(playback.channels[0]);
+  const fraction = remapPosition(position, before, playback.duration);
+  if (resume) void player.play(playback.channels, enabled, fraction);
+  else player.pause(fraction);
 };
 progress.oninput = () => {
   resumeAfterSeek ??= isPlaying();
@@ -565,13 +614,13 @@ progress.onchange = () => {
   const position = Number(progress.value);
   const resume = resumeAfterSeek ?? isPlaying();
   resumeAfterSeek = undefined;
-  if (resume && pcm && position < 1) void player.play(pcm, repeatOn(), position);
+  if (resume && pcm && position < 1) void player.play(playback.channels, repeatOn(), position);
   else player.pause(position);
 };
 function refreshInterpretation() {
   const restart = isPlaying();
   prepareSound();
-  if (restart && pcm) void player.play(pcm, repeatOn());
+  if (restart && pcm) void player.play(playback.channels, repeatOn());
 }
 
 get('mood').onchange = () => {
@@ -604,17 +653,18 @@ get('save').onclick = async () => {
   const { title, originalImage, geometry, region, mood, mapping, record: original } = opened;
   const music = musicSettings(opened.music);
   const duration = pcm.length / SAMPLE_RATE;
+  const space = opened.space ?? 0;
   const engineVersion = renderVersion(opened);
   try {
     const thumbnail = await imageBlob(visual(picture.photo, geometry, region, 384), 'image/webp');
     const record = {
       id: crypto.randomUUID(), createdAt: Date.now(), title, originalImage, geometry, region,
-      mood, mapping, music, duration, engineVersion, thumbnail,
+      mood, mapping, music, duration, engineVersion, thumbnail, space,
       ...(original ? { remixOf: original.remixOf ?? original.id } : {})
     };
     await putMoment(record);
     if (routeTicket !== ticket || current !== opened) return;
-    if (current.mood === mood && sameMusic(current.music, music)) {
+    if (current.mood === mood && sameMusic(current.music, music) && (current.space ?? 0) === space) {
       current.record = record;
       syncMoodSelector();
       history.replaceState(null, '', '#moment/' + record.id);
@@ -631,7 +681,7 @@ get('save').onclick = async () => {
 get('rename-form').onsubmit = async event => {
   event.preventDefault();
   const opened = current;
-  if (!opened?.record || opened.record.id === referenceMoment.id) return;
+  if (!opened?.record || publicMoments.has(opened.record.id)) return;
   const title = get('title').value.trim();
   if (!title) { message('Enter a title for this moment.'); return; }
   const record = { ...opened.record, title };
@@ -654,7 +704,7 @@ get('rename-form').onsubmit = async event => {
 get('delete').onclick = () => { deleteDialog.returnValue = ''; deleteDialog.showModal(); };
 deleteDialog.onclose = async () => {
   const opened = current;
-  if (deleteDialog.returnValue !== 'delete' || !opened?.record || opened.record.id === referenceMoment.id) return;
+  if (deleteDialog.returnValue !== 'delete' || !opened?.record || publicMoments.has(opened.record.id)) return;
   try {
     await deleteMoment(opened.record.id);
     if (current === opened) {
@@ -666,85 +716,36 @@ deleteDialog.onclose = async () => {
   }
 };
 
-function setExportBusy(busy) {
-  for (const id of ['export-audio', 'export-photo', 'export-video']) get(id).disabled = busy;
-}
+wireShare({
+  player,
+  title: () => current.title,
+  audio: async signal => {
+    const [mono] = await renderOutput(playback.channels, 'Space', (current.space ?? 0) / 100, signal);
+    return mono;
+  },
+  photo: limit => visual(picture.photo, current.geometry, current.region, limit)
+});
 
-get('share').onclick = () => {
-  player.stop();
-  get('export-video').hidden = !videoType();
-  get('share-note').textContent = videoType()
-    ? 'Create a video with the photo, contour and sound, or export the audio or visual separately.'
-    : 'Video export is unavailable in this browser. You can export the audio and visual separately.';
-  get('export-ready').hidden = true;
-  get('export-status').textContent = '';
-  setExportBusy(false);
-  shareDialog.showModal();
-};
-
-shareDialog.onclose = () => {
-  ++exportTicket;
-  recording?.abort();
-  recording = null;
-  exportFile = null;
-};
-
-async function prepareExport(kind) {
-  const ticket = ++exportTicket;
-  const title = current.title.replace(/[^\p{L}\p{N}-]+/gu, '-').replace(/^-|-$/g, '') || 'soundscape';
-  get('export-ready').hidden = true;
-  setExportBusy(true);
-  get('export-status').textContent = kind === 'video' ? 'Recording the photo and sound…' : 'Preparing file…';
+const onboardingKey = 'soundscape:onboarding-seen';
+onboardingDialog.onclose = () => {
   try {
-    let blob, extension;
-    if (kind === 'audio') {
-      blob = wav(pcm);
-      extension = 'wav';
-    } else if (kind === 'photo') {
-      blob = await imageBlob(visual(picture.photo, current.geometry, current.region, 2048));
-      extension = 'png';
-    } else {
-      const mime = videoType();
-      recording = new AbortController();
-      const frame = visual(picture.photo, current.geometry, current.region, 960);
-      blob = await recordVideo(frame, pcm, mime, recording.signal);
-      extension = mime.includes('mp4') ? 'mp4' : 'webm';
-    }
-    if (ticket !== exportTicket || !shareDialog.open) return;
-    exportFile = new File([blob], title + '.' + extension, { type: blob.type });
-    get('native-share').hidden = !navigator.canShare?.({ files: [exportFile] });
-    get('export-ready').hidden = false;
-    get('export-status').textContent = exportFile.name + ' is ready.';
+    localStorage.setItem(onboardingKey, '1');
   } catch {
-    if (ticket === exportTicket) get('export-status').textContent = 'The file could not be created. Try another format.';
-  } finally {
-    if (ticket === exportTicket) {
-      recording = null;
-      setExportBusy(false);
-    }
+    // Browsers with blocked storage can only dismiss this visit's guide.
   }
-}
+  if (onboardingDialog.returnValue === 'example') location.hash = 'moment/' + composedWarmMoment.id;
+  else if (!get('capture').hidden) get('capture-title').focus();
+};
 
-get('export-audio').onclick = () => prepareExport('audio');
-get('export-photo').onclick = () => prepareExport('photo');
-get('export-video').onclick = () => prepareExport('video');
-get('native-share').onclick = async () => {
+void route().then(() => {
+  if (location.hash && location.hash !== '#capture') return;
   try {
-    await navigator.share({ files: [exportFile], title: current.title });
-  } catch (error) {
-    if (error.name !== 'AbortError' && shareDialog.open) get('export-status').textContent = 'Sharing is unavailable. Use Download to keep the file.';
+    if (localStorage.getItem(onboardingKey)) return;
+  } catch {
+    // Offer the guide even when storage is disabled.
   }
-};
-get('download').onclick = () => {
-  const url = URL.createObjectURL(exportFile);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = exportFile.name;
-  anchor.click();
-  setTimeout(() => URL.revokeObjectURL(url), 30000);
-};
-
-void route();
+  onboardingDialog.showModal();
+});
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {
     if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') console.info('Offline cache unavailable.');

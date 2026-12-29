@@ -5,6 +5,8 @@
 3. **Create** in the same player. Musical interpretation starts expanded. Change the root, scale or octave range, or uncheck Quantize pitch for the free interpretation. Adjust the settings and audition through Play. Changing a saved interpretation makes Save remix available. Open previous versions through Collection.
 4. **Share** a WAV of the active interpretation, a PNG of the photo with its measured contour, or a video where supported. Use native sharing when available and download as the fallback.
 
+The first visit to Explore offers a short guide with **Open example** and **Skip**. The example uses composed Warm in A natural minor and opens in the regular player. Either action dismisses the guide on that browser. Direct links to moments and Collection open immediately.
+
 Image interpretation is collapsed on entry. The measured contour remains visible, and the confidence message identifies recovery options. New captures start with A natural minor, octaves 2–5, and pitch quantization enabled. Existing saved moments reopen with their original engine and settings. Still, Depth and Pure remain selectable on their respective saved originals. Crop recovery still creates a draft from the source image. A remix retains that source and contour and is saved as its own collection item.
 
 Collection also includes the published **Referenz · Warm** entry with its original landscape, fixed contour, A Lydian and octaves 2–5. It opens in the regular player. A remix is saved locally as a separate moment. The full reference photo downloads when the example is first opened.

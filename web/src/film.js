@@ -256,7 +256,8 @@ export function createFilm(canvas, redraw) {
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
-    } else if (cached) return;
+    } else if (cached && !box.flatten) return;
     render(photo, box, style, fx);
+    if (box.flatten) ctx.drawImage(canvas, 0, 0, box.width, box.height);
   };
 }

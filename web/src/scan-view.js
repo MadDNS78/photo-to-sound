@@ -80,8 +80,9 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
   const style = sound?.visual ?? rawPrint;
   const accent = style.signal;
   const ctx = canvas.getContext('2d');
-  const width = canvas.clientWidth, height = canvas.clientHeight;
-  const scale = Math.min(2, devicePixelRatio);
+  const width = frame.output ? canvas.width : canvas.clientWidth;
+  const height = frame.output ? canvas.height : canvas.clientHeight;
+  const scale = frame.output ? 1 : Math.min(2, devicePixelRatio);
   if (!width || !height) return;
   if (canvas.width !== Math.round(width * scale) || canvas.height !== Math.round(height * scale)) {
     canvas.width = Math.round(width * scale);
@@ -111,7 +112,7 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
   const x = left + (active?.x ?? .5) * w;
   const y = top + (active?.y ?? .5) * h;
   const fx = active ? responseAt(sound, active.time, reduced) : {};
-  film(ctx, photo, { width, height, left, top, w, h, x, y }, style, fx);
+  film(ctx, photo, { width, height, left, top, w, h, x, y, flatten: frame.output }, style, fx);
   const shade = ctx.createLinearGradient(0, 0, 0, height);
   shade.addColorStop(0, '#0b100ff2');
   shade.addColorStop(.10, '#0f1712d4');

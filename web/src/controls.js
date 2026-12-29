@@ -11,7 +11,7 @@ document.addEventListener('pointerup', event => {
 });
 
 // The range handles keyboard and assistive input. Turn by dragging, tapping a graduation or scrolling.
-export function wireDial(player, rhythms = null, onRhythm) {
+export function wireDial(player, rhythms = null, onRhythm, onEffect) {
   const input = document.getElementById('character');
   const dial = input.closest('.level-dial');
   const readout = dial.querySelector('.level-readout');
@@ -37,6 +37,7 @@ export function wireDial(player, rhythms = null, onRhythm) {
       }
     } else {
       player.setEffect(mode, percent);
+      if (changed) onEffect?.();
     }
   }
 
@@ -49,8 +50,9 @@ export function wireDial(player, rhythms = null, onRhythm) {
     if (mode !== 'Groove') readout.textContent = mode;
   };
 
-  function select(next) {
-    if (next === mode) return;
+  function select(next, initial) {
+    if (next === mode && initial === undefined) return;
+    if (initial !== undefined) values[next] = initial;
     mode = next;
     input.max = mode === 'Groove' ? rhythms.length - 1 : 100;
     input.setAttribute('aria-label', mode);

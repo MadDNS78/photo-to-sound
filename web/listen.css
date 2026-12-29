@@ -20,19 +20,6 @@ body {
   background: var(--carbon);
   color: var(--ink);
 }
-.masthead {
-  position: absolute;
-  inset: 0 0 auto;
-  padding: max(12px,env(safe-area-inset-top)) var(--edge) 10px;
-  min-height: clamp(62px,8svh,85px);
-  background: transparent;
-  backdrop-filter: none;
-  border: 0;
-  text-shadow: 0 1px 9px #000b;
-}
-.masthead .wordmark { font-size: clamp(1.09rem,2vw,1.56rem); }
-.masthead nav { text-transform: none; font-size: .92rem; font-weight: 450; letter-spacing: -.025em; gap: clamp(1rem,3vw,3.8rem); }
-.masthead nav a[aria-current] { border-color: var(--muted); }
 .listen {
   position: relative;
   min-height: 100svh;
@@ -198,9 +185,6 @@ body {
   #profile svg { width: 21px; }
 }
 @media (max-width: 820px) {
-  .masthead { min-height: 64px; }
-  .masthead .wordmark { letter-spacing: -.055em; gap: .36rem; }
-  .masthead nav { font-size: .83rem; gap: 1.25rem; }
   .listen { padding-top: max(84px,10svh); }
   .listen-heading { padding-inline: 1.8vw 0; }
   .listen-options { display: grid; gap: 13px; }
@@ -213,9 +197,6 @@ body {
   .print-edge { font-size: .56rem; letter-spacing: .12em; }
 }
 @media (max-width: 560px) {
-  .masthead nav { gap: .85rem; font-size: .78rem; }
-  .masthead .wordmark { font-size: 1.06rem; }
-  .masthead .wordmark svg { width: 23px; }
   .listen { padding-bottom: max(16px,env(safe-area-inset-bottom)); grid-template-rows: auto minmax(241px,1fr) auto auto; }
   .listen-heading { padding-left: 3.6vw; }
   .listen-heading h1 { font-size: .68rem; }
@@ -248,14 +229,11 @@ body {
   .print-edge span:last-child::after { width: 14px; }
 }
 @media (max-width: 399px) {
-  .masthead .wordmark { font-size: 1rem; }
-  .masthead nav { gap: .67rem; font-size: .74rem; }
   .listen .listen-controls { padding-inline: 12px; }
   #beat { min-width: 44px; }
   .listen-controls .mapping select { font-size: .75rem; padding-inline: 9px 22px; }
 }
 @media (max-width: 369px) {
-  .masthead nav a[aria-current] { display: none; }
   .listen { grid-template-rows: auto minmax(212px,1fr) auto auto; }
   #profile, .mapping { gap: 5px; }
   #choose { font-size: .74rem; padding-inline: 9px; }
@@ -342,4 +320,39 @@ body #transport {
 @media (max-width: 369px) {
   .listen-transport .level-dial { --diameter: 46px; }
   .listen-transport { gap: 5px 6px; }
+}
+
+
+/* Print actions stay clear of both the transport and the scrub surface. */
+.print-actions {
+  display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end;
+  pointer-events: auto; gap: .55rem; position: relative;
+}
+.print-actions .player-actions { gap: .55rem; }
+body .print-actions #choose { order: 2; }
+#save-status {
+  position: absolute; right: 0; top: calc(100% + .5rem); max-width: 100%; text-align: right;
+  font-size: .79rem; color: var(--ink); text-shadow: 0 1px 5px #000;
+}
+#save-status:not(:empty) { padding: .3rem .6rem; border-radius: 8px; background: #101411cf; }
+@media (max-width: 760px) {
+  .print-actions { flex-direction: column; align-items: end; gap: 7px; }
+  body .print-actions #choose { order: 0; }
+  .print-actions .player-actions { gap: 7px; flex-wrap: nowrap; }
+  .print-actions .player-actions button { min-width: 44px; padding-inline: .7rem; font-size: .78rem; }
+  .print-actions .export-label { display: none; }
+  .print-actions .player-actions button svg { width: 18px; height: 18px; }
+}
+@media (max-width: 560px) {
+  .listen .print-actions .player-actions button { padding-inline: .6rem; font-size: .75rem; }
+  .listen .print-actions #choose { width: 100%; }
+  .print-actions .player-actions button svg { width: 15px; height: 15px; }
+  .listen .print-actions button { white-space: nowrap; }
+  .listen .print-actions #save[data-remix=true] svg { display: none; }
+}
+@media (max-width: 369px) {
+  .listen .print-actions .player-actions button { padding: 0; width: 44px; font-size: 0; gap: 0 !important; }
+  .listen .print-actions .player-actions button svg { width: 18px; height: 18px; }
+  .listen .print-actions #save[data-remix=true] svg { display: block; }
+  .listen .print-actions #choose { font-size: 0; gap: 0; }
 }

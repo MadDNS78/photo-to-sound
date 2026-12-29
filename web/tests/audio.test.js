@@ -1,3 +1,4 @@
+import { wav } from '../src/engine.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SAMPLE_RATE } from '../src/engine.js';
@@ -116,4 +117,20 @@ test('release detection trims the quiet recording tail without cutting a pause i
   assert.equal(loop.channels[0][SAMPLE_RATE * 1.6], 0);
   assert.equal(loop.channels[0].at(-1), signal[SAMPLE_RATE * 2]);
   assert.equal(playbackBuffer(signal, false).duration, 4);
+});
+
+
+test('WAV export interleaves stereo frames and preserves the mono byte layout', async () => {
+  const left = Float32Array.of(.25, -.5);
+  const right = Float32Array.of(-.25, 1);
+  const stereo = new DataView(await wav([left, right]).arrayBuffer());
+  assert.equal(stereo.getUint16(22, true), 2);
+  assert.equal(stereo.getUint32(28, true), SAMPLE_RATE * 4);
+  assert.equal(stereo.getUint16(32, true), 4);
+  assert.equal(stereo.getUint32(40, true), 8);
+  assert.deepEqual([44, 46, 48, 50].map(i => stereo.getInt16(i, true)), [8192, -8192, -16383, 32767]);
+  const mono = new DataView(await wav(left).arrayBuffer());
+  assert.equal(mono.getUint16(22, true), 1);
+  assert.equal(mono.getUint32(40, true), 4);
+  assert.equal(mono.getInt16(46, true), -16383);
 });

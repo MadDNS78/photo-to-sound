@@ -37,21 +37,69 @@ function ProfileKeys() {
   </fieldset>;
 }
 
+function ShareDialog() {
+  return <GlassSurface as="dialog" id="share-dialog" aria-labelledby="share-title">
+    <h2 id="share-title">Share &amp; export</h2>
+    <p id="share-note"></p>
+    <div className="actions">
+      <GlassButton id="export-audio" type="button">Audio · WAV</GlassButton>
+      <GlassButton id="export-photo" type="button">Photo and contour · PNG</GlassButton>
+      <GlassButton id="export-video" type="button">Create video</GlassButton>
+    </div>
+    <div id="export-ready" className="actions" hidden><GlassButton type="button" id="native-share">Share file</GlassButton><GlassButton type="button" id="download">Download</GlassButton></div>
+    <p id="export-status" role="status"></p>
+    <form method="dialog"><GlassButton type="submit">Close</GlassButton></form>
+  </GlassSurface>;
+}
+
+function DeleteDialog() {
+  return <GlassSurface as="dialog" id="delete-dialog" aria-labelledby="delete-title">
+    <h2 id="delete-title">Delete this moment?</h2>
+    <p>It will be removed from this browser’s collection.</p>
+    <form method="dialog" className="actions"><GlassButton type="submit" value="cancel" autoFocus>Cancel</GlassButton><GlassButton type="submit" value="delete">Delete moment</GlassButton></form>
+  </GlassSurface>;
+}
+
+function MomentActions() {
+  return <div className="actions player-actions">
+    <GlassButton id="save" type="button" aria-label="Save" title="Save">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path className="bookmark" d="M6 4h12v16l-6-4-6 4z" /><path className="saved-mark" d="m6 12 4 4 8-8" /></svg><span id="save-label">Save</span>
+    </GlassButton>
+    <GlassButton id="share" type="button" aria-label="Share & export" title="Share & export">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M7 10H4v10h16V10h-3" /></svg><span>Share<span className="export-label"> &amp; export</span></span>
+    </GlassButton>
+  </div>;
+}
+
+function EditMoment() {
+  return <Fragment>
+    <form id="rename-form" hidden>
+      <label htmlFor="title">Title</label>
+      <div className="actions"><GlassInput id="title" maxLength="80" required /><GlassButton type="submit">Rename</GlassButton></div>
+    </form>
+    <GlassButton type="button" id="delete" hidden>Delete moment</GlassButton>
+  </Fragment>;
+}
+
+function Masthead({ listen = false }) {
+  return <header className="masthead">
+    <a className="wordmark" href={listen ? "./" : "#capture"}>
+      <svg viewBox="0 0 34 24" width="34" height="24" aria-hidden="true">
+        <path d="M2 11v2m5-5v8m5-12v16m5-19v22m5-17v12m5-9v6m5-4v2"/>
+      </svg>
+      SoundScape.
+    </a>
+    <nav aria-label="Main">
+      <a id="nav-capture" href={listen ? "./#capture" : "#capture"}>Explore</a>
+      <a href="./listen.html" aria-current={listen ? "page" : undefined}>Listen</a>
+      <a id="nav-collection" href={listen ? "./#collection" : "#collection"}>Collection</a>
+    </nav>
+  </header>;
+}
+
 function Listen() {
   return <Fragment>
-    <header className="masthead">
-      <a className="wordmark" href="./">
-        <svg viewBox="0 0 34 24" width="34" height="24" aria-hidden="true">
-          <path d="M2 11v2m5-5v8m5-12v16m5-19v22m5-17v12m5-9v6m5-4v2"/>
-        </svg>
-        SoundScape.
-      </a>
-      <nav aria-label="Main">
-        <a href="./#capture">Explore</a>
-        <a href="./listen.html" aria-current="page">Listen</a>
-        <a href="./#collection">Collection</a>
-      </nav>
-    </header>
+    <Masthead listen />
     <main className="listen">
       <figure id="photograph">
         <canvas id="emulsion" aria-hidden="true" />
@@ -64,7 +112,11 @@ function Listen() {
           <p id="photo-title">Dust</p>
           <p id="photo-spec" />
         </div>
-        <GlassButton type="button" id="choose"><PhotoIcon />Import a photo</GlassButton>
+        <div className="print-actions">
+          <GlassButton type="button" id="choose" aria-label="Import a photo" title="Import a photo"><PhotoIcon />Import a photo</GlassButton>
+          <MomentActions />
+          <span id="save-status" role="status" />
+        </div>
         <input id="choose-file" type="file" accept="image/*" hidden />
       </div>
       <p id="feedback" role="status">Analyzing photo…</p>
@@ -116,20 +168,19 @@ function Listen() {
         <span>Explore · Listen · Create</span>
       </footer>
     </main>
+    <ShareDialog />
+    <GlassSurface as="dialog" id="manage-dialog" aria-labelledby="manage-title">
+      <h2 id="manage-title">Saved moment</h2>
+      <EditMoment />
+      <form method="dialog"><GlassButton type="submit">Close</GlassButton></form>
+    </GlassSurface>
+    <DeleteDialog />
   </Fragment>;
 }
 
 function App() {
   return <Fragment>
-  <header className="masthead">
-    <a className="wordmark" href="#capture">
-      <svg viewBox="0 0 34 24" width="34" height="24" aria-hidden="true">
-        <path d="M2 11v2m5-5v8m5-12v16m5-19v22m5-17v12m5-9v6m5-4v2"/>
-      </svg>
-      SoundScape.
-    </a>
-    <nav aria-label="Main"><a href="#capture" id="nav-capture">Explore</a><a href="#collection" id="nav-collection">Collection</a></nav>
-  </header>
+  <Masthead />
   <main>
     <p id="notice" className="status-note" role="status" hidden></p>
     <section id="capture" aria-labelledby="capture-title">
@@ -202,14 +253,7 @@ function App() {
               </GlassSelect>
               <p id="suggested" hidden></p>
             </div>
-            <div className="actions player-actions">
-              <GlassButton id="save" type="button" aria-label="Save" title="Save">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path className="bookmark" d="M6 4h12v16l-6-4-6 4z" /><path className="saved-mark" d="m6 12 4 4 8-8" /></svg><span id="save-label">Save</span>
-              </GlassButton>
-              <GlassButton id="share" type="button" aria-label="Share" title="Share">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M7 10H4v10h16V10h-3" /></svg>Share
-              </GlassButton>
-            </div>
+            <MomentActions />
           </div>
           <details id="interpretation" className="interpretation">
             <summary>Image interpretation</summary>
@@ -256,39 +300,28 @@ function App() {
       </div>
       <div className="moment-details">
         <p id="confidence" className="status-note" role="status" hidden></p>
-        <form id="rename-form" hidden>
-          <label htmlFor="title">Title</label>
-          <div className="actions"><GlassInput id="title" maxLength="80" required /><GlassButton type="submit">Rename</GlassButton></div>
-        </form>
-        <GlassButton type="button" id="delete" hidden>Delete moment</GlassButton>
+        <EditMoment />
       </div>
     </section>
     <section id="collection" aria-labelledby="collection-title" hidden>
       <h1 id="collection-title" tabIndex="-1">Your collection</h1>
       <p>Your saved moments stay in this browser. Export the ones you want to keep.</p>
-      <GlassSurface id="empty" hidden><p>Add your own moments to this collection.</p><GlassButton variant="contained" href="#capture">Explore</GlassButton></GlassSurface>
       <ul id="moments" className="collection-grid"></ul>
+      <GlassSurface id="empty" hidden><p>Add your own moments to this collection.</p><GlassButton variant="contained" href="#capture">Explore</GlassButton></GlassSurface>
     </section>
     <input id="import" type="file" accept="image/*" hidden />
     <input id="camera" type="file" accept="image/*" capture="environment" hidden />
   </main>
-  <GlassSurface as="dialog" id="share-dialog" aria-labelledby="share-title">
-    <h2 id="share-title">Share moment</h2>
-    <p id="share-note"></p>
-    <div className="actions">
-      <GlassButton id="export-audio" type="button">Audio · WAV</GlassButton>
-      <GlassButton id="export-photo" type="button">Photo and contour · PNG</GlassButton>
-      <GlassButton id="export-video" type="button">Create video</GlassButton>
-    </div>
-    <div id="export-ready" className="actions" hidden><GlassButton type="button" id="native-share">Share file</GlassButton><GlassButton type="button" id="download">Download</GlassButton></div>
-    <p id="export-status" role="status"></p>
-    <form method="dialog"><GlassButton type="submit">Close</GlassButton></form>
+  <GlassSurface as="dialog" id="onboarding-dialog" aria-labelledby="onboarding-title" aria-describedby="onboarding-description">
+    <h2 id="onboarding-title">From photo to sound.</h2>
+    <p id="onboarding-description">Import a photo and press Play to hear its outline. Open Listen to try Dust, Pulse and Drift.</p>
+    <form method="dialog" className="actions">
+      <GlassButton type="submit" variant="contained" value="example">Open example</GlassButton>
+      <GlassButton type="submit" value="skip" autoFocus>Skip</GlassButton>
+    </form>
   </GlassSurface>
-  <GlassSurface as="dialog" id="delete-dialog" aria-labelledby="delete-title">
-    <h2 id="delete-title">Delete this moment?</h2>
-    <p>It will be removed from this browser’s collection.</p>
-    <form method="dialog" className="actions"><GlassButton type="submit" value="cancel" autoFocus>Cancel</GlassButton><GlassButton type="submit" value="delete">Delete moment</GlassButton></form>
-  </GlassSurface>
+  <ShareDialog />
+  <DeleteDialog />
   </Fragment>;
 }
 
