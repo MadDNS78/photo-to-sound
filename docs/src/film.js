@@ -206,10 +206,10 @@ void main() {
     vec2 zone = floor(point / patch_) + floor(age * .4) * vec2(5., 9.);
     if (noise(zone + 83.) > .8) {
       vec2 d = mod(point, patch_) - patch_ * (.35 + .3 * vec2(noise(zone + 2.), noise(zone + 3.)));
-      float radius = 26. + 42. * noise(zone + 4.);
+      float radius = 12. + 20. * noise(zone + 4.);
       float arc = atan(d.y, d.x) - 6.28 * (noise(zone + 6.) - .5);
       float open = smoothstep(.1, .3, cos(arc) - .35);
-      dirt += .38 * open * (1. - smoothstep(.2, 1., abs(length(d) - radius)));
+      dirt += .28 * open * (1. - smoothstep(.2, 1., abs(length(d) - radius)));
     }
     tone += dirt * emulsion.x * 3.3 * (1. - .7 * quiet) * vec3(1., .94, .86);
   }

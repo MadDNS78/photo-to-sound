@@ -629,3 +629,29 @@ body #listen .desk #take { padding-bottom: 4px; min-width: 96px; }
 body #listen .desk #take::after { display: none; }
 @media (max-width: 1000px) { .tuning-controls { justify-content: flex-start; } .tuning-controls > div { flex: 1; width: auto; min-width: 0; } }
 @media (max-width: 369px) { body #listen .desk #take { min-width: 0; padding-inline: 9px; } body #listen .desk #beat { padding-inline: 9px; } }
+
+/* The photograph runs under the status bar and home indicator. Controls stay clear of both. */
+:root { --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px); }
+body {
+  --nav-height: calc(clamp(62px,8.8svh,92px) + var(--safe-top));
+  --edge: max(clamp(16px,4vw,82px), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+}
+body .masthead { padding-top: max(10px, var(--safe-top)); }
+#listen { padding-bottom: calc(max(14px, var(--safe-bottom)) + 8px); }
+#capture:not([hidden]) { padding-bottom: calc(max(18px, var(--safe-bottom)) + 8px); }
+.moment-stage { padding-top: var(--nav-height); }
+.moment-stage .moment-heading { top: var(--nav-height); }
+#collection { padding-bottom: calc(2rem + var(--safe-bottom)); }
+
+@media (max-width: 560px) {
+  #listen { padding-top: calc(var(--nav-height) + 6px); }
+  #capture:not([hidden]) { padding-top: calc(var(--nav-height) + 34px); }
+  /* A tighter desk gives the height back to the margin and the photograph. */
+  .timeline { height: clamp(48px,8svh,72px); }
+  .desk { gap: 9px 12px; padding-top: 4px; }
+  .desk .level-dial { --diameter: 68px !important; }
+  #listen #profile label { min-height: 54px; gap: 2px; }
+  #listen #profile svg { width: 23px; height: 16px; }
+  body #listen .desk :is(#beat,#take), body #listen .listen-controls select { min-height: 44px; height: 44px; }
+}
+@media (max-width: 369px) { .desk .level-dial { --diameter: 60px !important; } }
