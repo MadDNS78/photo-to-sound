@@ -424,6 +424,18 @@ photoSeek.onpointerdown = event => {
   scrubFrom(event, start);
 };
 
+// The cursor only promises what lies beneath it: a handle, the playhead or nothing.
+photoSeek.addEventListener('pointermove', event => {
+  if (event.buttons || event.pointerType !== 'mouse') return;
+  let cursor = '';
+  if (plan && imageBox?.active && !photoSeek.disabled) {
+    const playhead = canvas.getBoundingClientRect().left + imageBox.left + imageBox.active.x * imageBox.w;
+    if (handleUnder(event)) cursor = 'ns-resize';
+    else if (Math.abs(event.clientX - playhead) < 9) cursor = 'ew-resize';
+  }
+  photoSeek.style.cursor = cursor;
+});
+
 // A finger on a handle must not scroll the page.
 photoSeek.addEventListener('touchstart', event => {
   if (event.touches.length === 1 && plan && imageBox?.active && handleUnder(event.touches[0])) event.preventDefault();
@@ -489,6 +501,7 @@ function tapHandle(hold, { clientX, clientY, timeStamp: now }) {
 }
 
 function scrubFrom(event, start) {
+  photoSeek.style.cursor = 'ew-resize';
   const initial = (imageBox.active.x - plan.first) / plan.span;
   const { left, w } = imageBox;
   const bounds = canvas.getBoundingClientRect();
@@ -508,6 +521,7 @@ function scrubFrom(event, start) {
   photoSeek.onpointermove = move;
   photoSeek.onpointerup = photoSeek.onpointercancel = photoSeek.onlostpointercapture = () => {
     photoSeek.onpointermove = null;
+    photoSeek.style.cursor = '';
     finishSeek();
   };
 };

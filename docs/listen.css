@@ -10,7 +10,7 @@
 #emulsion, #scan { position: absolute; display: block; inset: 0; width: 100%; height: 100%; }
 #scan-seek {
   position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0;
-  cursor: ew-resize; touch-action: pan-y; appearance: none;
+  cursor: default; touch-action: pan-y; appearance: none;
 }
 #photograph:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: -4px; }
 .listen-heading { display: flex; padding-inline: 2.5vw 1.2vw; justify-content: space-between; align-items: start; gap: .75rem; pointer-events: none; }
