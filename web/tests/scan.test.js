@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SAMPLE_RATE } from '../src/engine.js';
-import { measure, scanPlan, frequencyAt, readingAt, synthesize, notes, duration } from '../src/scan.js';
+import { readFile } from 'node:fs/promises';
+import { SAMPLE_RATE, render, positionAt } from '../src/engine.js';
+import { measure, scanPlan, frequencyAt, readingAt, renderRaw, notes, duration } from '../src/scan.js';
+import { CAPTURE_MUSIC, midiToHz } from '../src/music.js';
+import { loadWarm, composeDust, mixDust } from '../src/dust.js';
 
 function image(edge, width = 240, height = 144) {
   const data = new Uint8ClampedArray(width * height * 4);
@@ -33,8 +36,8 @@ test('five silhouettes track the pixel edge and give distinct reproducible signa
       assert.ok(point.contrast > 0);
     }
     const plan = scanPlan(points, false);
-    const signal = synthesize(plan, 'raw', false).channels[0];
-    assert.deepEqual(signal, synthesize(scanPlan(measure(image(edge)), false), 'raw', false).channels[0]);
+    const signal = renderRaw(plan).channels[0];
+    assert.deepEqual(signal, renderRaw(scanPlan(measure(image(edge)), false)).channels[0]);
     assert.ok(signals.every(previous => !previous.every((value, i) => value === signal[i])));
     signals.push(signal);
   }
@@ -59,23 +62,44 @@ test('the optical cursor uses the exact unsnapped path and current oscillator fr
   assert.equal(readingAt(snapped, 1).index, shape.length - 1);
 });
 
-test('Dust has deterministic stereo ambience and only schedules visible beats if enabled', () => {
-  const plan = scanPlan(measure(image(silhouettes.trees)), true);
-  const raw = synthesize(plan, 'raw', true);
-  const air = synthesize(plan, 'dust', false);
-  const full = synthesize(plan, 'dust', true);
-  assert.equal(raw.hits.length, 0);
-  assert.equal(air.hits.length, 0);
-  assert.ok(full.hits.length > 0);
-  assert.deepEqual(raw.channels[0], raw.channels[1]);
-  assert.notDeepEqual(air.channels[0], air.channels[1]);
-  assert.deepEqual(full, synthesize(plan, 'dust', true));
+
+test('Dust uses the published Warm sample mix, with a separately switchable beat and synchronized notes', async () => {
+  const read = async file => readFile(new URL('../assets/' + file, import.meta.url));
+  const bank = await loadWarm(async name => Uint8Array.from(await read(name + '.wav')).buffer);
+  const geometry = JSON.parse(await read('reference-warm-contour.json'));
+  const { width, height, samples, segment } = geometry;
+  const pixels = image(x => segment[Math.max(0, Math.min(segment.length - 1, x - 1))][1] * height, width, height);
+  const points = measure(pixels, geometry);
+  const arrangement = composeDust(points, samples, bank);
+  const { plan } = arrangement;
+  const dry = mixDust(arrangement, false);
+  const full = mixDust(arrangement, true);
+  assert.deepEqual(dry.channels[0], render(samples, 'Warmth', 'frequency', SAMPLE_RATE, 17, bank, CAPTURE_MUSIC));
+  assert.deepEqual(dry.channels[0], dry.channels[1]);
+  assert.equal(dry.hits.length, 0);
+  assert.deepEqual(full, mixDust(arrangement, true));
+  assert.notDeepEqual(full.channels[0], full.channels[1]);
+  assert.ok(full.hits.some(hit => hit.kick) && full.hits.some(hit => hit.snare) && full.hits.some(hit => hit.hat));
   for (const channel of full.channels) {
-    assert.equal(channel.length, duration * SAMPLE_RATE);
+    assert.equal(channel.length, Math.round(plan.duration * SAMPLE_RATE));
     assert.ok(channel.every(sample => Number.isFinite(sample) && Math.abs(sample) < .9));
   }
-  for (const { time } of full.hits) {
-    const frame = Math.round(time * SAMPLE_RATE);
-    assert.ok(full.channels[0].subarray(frame, frame + 1024).some((sample, i) => sample !== air.channels[0][frame + i]));
+
+  for (const hit of full.hits) {
+    const frame = Math.round(hit.time * SAMPLE_RATE);
+    const difference = full.channels[0].subarray(frame, frame + 1536).map((sample, i) => sample - dry.channels[0][frame + i]);
+    const peak = Math.max(...difference.map(Math.abs));
+    assert.ok(peak > (hit.kick ? .12 : hit.snare ? .06 : .008));
   }
+  for (const voice of plan.voices.filter(voice => voice.instrument === 'piano')) {
+    const cursor = readingAt(plan, (voice.time + .002) / plan.duration);
+    const expected = positionAt(plan.timeline, cursor.time);
+    assert.ok(Math.abs((cursor.x - plan.first) / plan.span - expected) < 1e-8);
+    assert.equal(cursor.frequency, midiToHz(voice.note));
+  }
+  assert.equal(readingAt(plan, 1).index, points.length - 1);
+  assert.equal(readingAt(plan, 1).frequency, undefined);
+  const chord = composeDust(points, samples, bank, 'dm7');
+  assert.ok(chord.plan.voices.every(voice => [2, 5, 9, 0].includes(voice.note % 12)));
+  assert.notDeepEqual(chord.pcm, arrangement.pcm);
 });

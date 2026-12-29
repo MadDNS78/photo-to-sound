@@ -20,35 +20,48 @@ function Listen() {
         </svg>
         SoundScape.
       </a>
-      <GlassButton type="button" id="choose"><PhotoIcon />Import a photo</GlassButton>
-      <input id="choose-file" type="file" accept="image/*" hidden />
+      <nav aria-label="Main"><a href="./#capture">Explore</a><a href="./#collection">Collection</a></nav>
     </header>
     <main className="listen">
-      <div className="listen-heading">
-        <h1>Listen</h1>
-        <div className="reading"><output id="frequency" /> <span id="coordinates" /></div>
-      </div>
       <figure id="photograph">
-        <canvas id="scan" role="img" aria-label="Photograph with the measured contour and live frequency" />
+        <canvas id="scan" role="img" aria-label="Photograph with the measured contour, current note and scheduled rhythm" />
         <input id="scan-seek" type="range" min="0" max="1" step=".001" defaultValue="0" aria-label="Scrub the photograph" />
       </figure>
+      <div className="listen-heading">
+        <div><h1>Listen</h1><p id="photo-title">Dust · A Minor</p></div>
+        <GlassButton type="button" id="choose"><PhotoIcon />Import a photo</GlassButton>
+        <input id="choose-file" type="file" accept="image/*" hidden />
+      </div>
       <p id="feedback" role="status">Analyzing photo…</p>
       <GlassSurface className="listen-controls">
         <div className="listen-transport">
           <GlassIconButton id="transport" type="button" aria-label="Play" variant="contained">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path id="transport-icon" d="M7 4L20 12 7 20Z" /></svg>
           </GlassIconButton>
-          <RegionSlider id="seek" type="range" min="0" max="1" step=".001" defaultValue="0" aria-label="Playback position" disabled />
+          <svg id="sound-wave" viewBox="0 0 640 128" preserveAspectRatio="none" role="img" aria-label="Audio amplitude">
+            <g id="sound-envelope" />
+          </svg>
+          <GlassIconButton id="repeat" type="button" aria-label="Loop" aria-pressed="false" title="Loop">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15m-14 16-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3" /></svg>
+          </GlassIconButton>
+        </div>
+        <div className="listen-timing">
+          <PlaybackSlider id="seek" type="range" min="0" max="1" step=".001" defaultValue="0" aria-label="Playback position" disabled />
           <output id="clock">0:00</output>
         </div>
         <div className="listen-options">
+          <label htmlFor="profile">Mood</label>
           <GlassSelect id="profile" label="Sound profile">
-            <option value="raw">Raw</option><option value="dust">Dust</option>
+            <option value="dust">Dust</option><option value="raw">Raw</option>
           </GlassSelect>
+          <GlassButton type="button" id="beat" aria-pressed="true">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 8v4m4-8v12m4-10v8m4-12v16m4-10v4" /></svg>
+            Beat
+          </GlassButton>
           <GlassSelect id="tuning" label="Pitch mapping">
-            <option value="dm7">D minor 7</option><option value="continuous">Continuous</option>
+            <option value="minor">A minor</option><option value="dm7">D minor 7</option>
+            <option value="continuous" hidden>Continuous</option>
           </GlassSelect>
-          <GlassButton type="button" id="beat" aria-pressed="false" hidden>Beat</GlassButton>
           <GlassSelect id="view" label="Playhead">
             <option value="cursor">Moving cursor</option><option value="scroll">Moving photo</option>
           </GlassSelect>

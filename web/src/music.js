@@ -38,8 +38,8 @@ export const hasPitch = mapping => mapping === 'frequency';
 export const hzToMidi = hz => 69 + 12 * Math.log2(hz / 440);
 export const midiToHz = note => 440 * 2 ** ((note - 69) / 12);
 
-export function scaleNotes({ root, scale }) {
-  return SCALES[scale].steps.map(step => (root + step) % 12);
+export function scaleNotes({ root, scale, steps = SCALES[scale].steps }) {
+  return steps.map(step => (root + step) % 12);
 }
 
 export function makeQuantizer(settings) {
