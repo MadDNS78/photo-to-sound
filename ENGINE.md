@@ -138,3 +138,10 @@ Dust, Pulse and Drift now build eight bars with an opening, a build, a peak at h
 New layers are synthesized in `cinema.js`: detuned saw pads, a sub bass with audible upper partials, a rising breath with an impact, low brass and a shared stereo hall. The drum kit has ghost strokes, fills, open hats and its own room. The kick briefly lowers bass and pads. Beat now works in all three profiles. A stereo compressor, level matching and a soft limiter finish the mix.
 
 Take cycles through four interpretations of the same photograph. Take and contour seed the chord progression, sequence pattern, ghosts and fills, so a render is reproducible. New moments store `engine: 2` and `take`. Moments without an engine use the first Listen renderer unchanged.
+
+
+## Listen engine 3: breakbeats
+
+Engine 3 keeps the arrangement of engine 2 and replaces the drums. Six break families hold four bars each: call, answer, variation and turnaround. The Punch knob sets the home family for Dust, Pulse has its own set and Drift uses slow half-time breaks with skins and rims. The take rotates the bars and picks the family for the second half. Edge contrast, bends and slope add pickup kicks, ghost strokes, hats and chopped rolls, so different pictures and takes play different breaks.
+
+The kick settles at 41 Hz with a longer body and saturated partials. A squashed copy of the kit sits under the dry one. The compressor and the loudness match largely ignore the sub, so the kick no longer pushes the melody down. Moments saved with `engine: 2` keep their earlier beat bit for bit.

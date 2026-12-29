@@ -2,13 +2,18 @@ import { SAMPLE_RATE } from './engine.js';
 import { voiceEnvelope, voiceLevel, voiceMotion } from './profiles.js';
 
 // Calibrate only the print. The decoded photo and its geometric measurements stay outside this layer.
-const print = { saturation: .05, wear: .11, leak: .3, scan: .012, halation: .05, signal: '#f4573f' };
-// Each mood is exposed on its own dark stock: burnt red, plum and moss. The signal keeps one colour.
+const print = { saturation: .2, wear: .11, leak: .2, scan: .012, halation: .05, signal: '#f4573f', fog: [1, .24, .16] };
+// Each mood has its own light and three dyes that blend across the picture:
+// rust, amber and slate; ice, violet and rose; teal, moss and ochre.
 const stocks = {
-  dust: { ...print, shadow: [.074, .050, .044], white: [.80, .69, .61] },
-  pulse: { ...print, shadow: [.068, .044, .064], white: [.77, .66, .71] },
-  drift: { ...print, shadow: [.046, .060, .046], white: [.71, .75, .61] },
-  raw: { ...print, shadow: [.066, .062, .060], white: [.76, .74, .71], saturation: 0, wear: 0, leak: 0, scan: 0, halation: 0 }
+  dust: { ...print, shadow: [.066, .046, .046], white: [.84, .70, .56],
+    tints: [[.84, .56, .48], [.84, .73, .62], [.60, .65, .69]] },
+  pulse: { ...print, shadow: [.044, .040, .080], white: [.66, .62, .84],
+    tints: [[.52, .72, .82], [.70, .65, .84], [.84, .60, .71]], signal: '#6fdbe4', fog: [.52, .16, .95] },
+  drift: { ...print, shadow: [.036, .054, .046], white: [.66, .73, .54],
+    tints: [[.50, .68, .65], [.70, .75, .58], [.84, .71, .50]], signal: '#ecdc5a', fog: [.62, .74, .12] },
+  raw: { ...print, shadow: [.066, .062, .060], white: [.76, .74, .71],
+    tints: [[.76, .74, .71], [.76, .74, .71], [.76, .74, .71]], saturation: 0, wear: 0, leak: 0, scan: 0, halation: 0 }
 };
 
 export function opticalProfile(id, visual) {
@@ -92,11 +97,12 @@ uniform vec3 printSettings;
 uniform vec3 impulse;
 uniform vec2 light;
 uniform vec3 shadows;
-uniform vec3 highlights;
 uniform vec4 emulsion;
 uniform float retention;
 uniform vec2 zones;
 uniform float age;
+uniform vec3 fog;
+uniform mat3 tints;
 float grey(vec2 uv) { return dot(texture(photo, uv).rgb, vec3(.2126, .7152, .0722)); }
 float noise(vec2 xy) {
   vec3 p = fract(vec3(xy.xyx) * .1031);
@@ -153,7 +159,10 @@ void main() {
     value += printSettings.z * haze * (1. - value);
   }
   value += light.x * (.06 + .94 * near) * luma;
-  vec3 tone = mix(shadows, highlights, clamp(value, 0., 1.)) + retention * (original - luma);
+  // Three dyes run into each other across the print, like an unevenly developed negative.
+  float run = screen.x * .66 + screen.y * .34 + .42 * (field(screen * vec2(1.9, 1.5) + age * .012) - .5);
+  vec3 dye = mix(mix(tints[0], tints[1], smoothstep(.04, .5, run)), tints[2], smoothstep(.5, .96, run));
+  vec3 tone = mix(shadows * .6 + dye * .035, dye, clamp(value, 0., 1.)) + retention * (original - luma);
   if (printSettings.y > .0) {
     float step12 = floor(age * 12. + .5);
     vec2 shift = mod(step12, 61.) * vec2(37., 17.);
@@ -163,9 +172,9 @@ void main() {
     // Warm diffusion around highlights and a finite exposure at the edge of the negative.
     tone += emulsion.w * vec3(1., .48, .26) * haze * max(0., .84 - luma);
     float edgeLight = (exp(-7. * screen.x) + .45 * exp(-9. * (1. - screen.x)) * screen.y) * (.68 + .32 * field(point * .017));
-    tone += emulsion.y * vec3(1., .24, .16) * edgeLight * (.92 + .08 * sin(age * .6));
+    tone += emulsion.y * fog * edgeLight * (.92 + .08 * sin(age * .6));
     // A narrow amber fog on the far edge.
-    tone += emulsion.y * .42 * vec3(1., .62, .2) * exp(-22. * (1. - screen.x)) * (.55 + .45 * field(vec2(3., screen.y * 2.4 + age * .05)));
+    tone += emulsion.y * .42 * mix(fog, vec3(1., .62, .2), .5) * exp(-22. * (1. - screen.x)) * (.55 + .45 * field(vec2(3., screen.y * 2.4 + age * .05)));
   }
   if (light.y > .0) {
     vec2 edge = vec2(light.y / crop.z, 0.);
@@ -237,8 +246,8 @@ function prepareFilm(gl) {
   const uniform = key => gl.getUniformLocation(program, key);
   const size = uniform('size'), crop = uniform('crop'), focus = uniform('focus');
   const print = uniform('printSettings'), impulse = uniform('impulse'), light = uniform('light');
-  const shadows = uniform('shadows'), highlights = uniform('highlights');
-  const emulsion = uniform('emulsion'), retention = uniform('retention'), burn = uniform('zones'), clock = uniform('age');
+  const shadows = uniform('shadows');
+  const emulsion = uniform('emulsion'), retention = uniform('retention'), burn = uniform('zones'), clock = uniform('age'), glow = uniform('fog'), dyes = uniform('tints');
   let uploaded, stock;
   return (photo, box, style, fx, time) => {
     gl.uniform1f(clock, time);
@@ -248,7 +257,8 @@ function prepareFilm(gl) {
     }
     if (style !== stock) {
       gl.uniform3fv(shadows, style.shadow);
-      gl.uniform3fv(highlights, style.white);
+      gl.uniform3fv(glow, style.fog);
+      gl.uniformMatrix3fv(dyes, false, style.tints.flat());
       gl.uniform4f(emulsion, style.wear, style.leak, style.scan, style.halation);
       gl.uniform1f(retention, style.saturation);
       stock = style;

@@ -4,9 +4,11 @@ import { CAPTURE_MUSIC, hzToMidi, midiToHz } from './music.js';
 import { dMinor7 } from './dust.js';
 import { readingAt, scanPlan } from './scan.js';
 
-// Listen engine 2. Eight bars with an arc: opening, build, peak and release.
+// Listen engines 2 and 3. They share the arrangement; engine 3 plays breakbeats.
+// Eight bars with an arc: opening, build, peak and release.
 // Every decision comes from the measured contour and the chosen take, so a render is reproducible.
 export const TAKES = 4;
+export const LISTEN_ENGINE = 3;
 const forms = {
   dust: { bpm: 80, mood: 'Warmth', lead: 'piano', source: 2.1, pad: .62, bass: .5, verb: .85 },
   pulse: { bpm: 96, lead: 'synth', source: 1, pad: .6, bass: .5, verb: .8 },
@@ -363,6 +365,174 @@ function drums(arrangement, pattern) {
   return { left, right, send, key, hits, phrase };
 }
 
+// ---- Engine 3: breakbeats. A phrase moves through two families and never repeats a bar unchanged.
+
+function breakKit() {
+  const rand = random(40961);
+  let air = 0, dull = 0;
+  const noise = high => { air += high * (2 * rand() - 1 - air); return air; };
+  // The body settles at 41 Hz and rings on. Saturation adds the partials a phone speaker can play.
+  const kick = hit(.95, age => {
+    const phase = tau * (41 * age + 118 / 27 * (1 - Math.exp(-27 * age)) + 1.5 * (1 - Math.exp(-260 * age)));
+    return .84 * Math.tanh(2.5 * Math.sin(phase) * Math.exp(-4.9 * age)) + .85 * noise(.5) * Math.exp(-140 * age);
+  });
+  const snare = hit(.36, age => {
+    const wire = noise(.8);
+    dull += .1 * (wire - dull);
+    return .55 * Math.sin(tau * (196 * age + .9 * (1 - Math.exp(-70 * age)))) * Math.exp(-24 * age)
+      + .25 * Math.sin(tau * 331 * age) * Math.exp(-33 * age) + .85 * (wire - dull) * Math.exp(-15 * age);
+  });
+  return { kick, snare, reversed: snare.slice().reverse() };
+}
+
+// X accent, x stroke, o light, g ghost. Four bars each: call, answer, variation, turnaround.
+const breaks = {
+  roll: {
+    swing: .1, kick: ['X.x.......xo....', 'X.x.......x..x..', 'X..x......xo....', '..xx......x...o.'],
+    snare: ['....X..g.g..X..g', '....X..g.g..X.g.', '....X..g.g....X.', '.g..X..g.g....X.']
+  },
+  funk: {
+    swing: .14, kick: ['X.....xX..x.....', 'X..x..x...x..o..', 'X.....xX.x......', 'X..x....x.x...x.'],
+    snare: ['....X..g.g..X...', '....X..g..g.X..g', '.g..X....g..X.g.', '....X.g..g..X.gg']
+  },
+  step: {
+    swing: .12, kick: ['X.........x.....', 'X..o...x..x.....', 'X......x...x....', 'X.x.......x..x..'],
+    snare: ['....X.......X..g', '....X..g....X.g.', '....X.g.....X...', '....X..g.g..X.x.']
+  },
+  heavy: {
+    swing: .16, kick: ['X......o..x.....', 'X.x.......x..x..', 'X.....x...x.....', 'X.x....x..xx....'],
+    snare: ['....X..g....X...', '....X....g..X..g', '....X..g.g..X...', '....X..g....X.g.']
+  },
+  half: {
+    swing: .1, kick: ['X.....x.......x.', 'X..x......xo....', 'X.x..........x..', 'X..x..x...x...x.'],
+    snare: ['........X......g', '...g....X..g..g.', '......g.X....g..', '........X..g.gxg']
+  },
+  fractured: {
+    swing: .08, kick: ['X..x..x...X.....', '..X..x....x..x..', 'X....x.x..X.....', '.x.X..x...x..o..'],
+    snare: ['....X....g..X...', '....X.g....X..g.', '..g.X....x..X...', '....X..g.X..g.X.']
+  }
+};
+const partners = {
+  classic: ['heavy', 'funk', 'step', 'roll'], punch: ['funk', 'roll', 'heavy', 'fractured'], break: ['roll', 'fractured', 'funk', 'step'],
+  half: ['half', 'heavy', 'fractured', 'roll'], reverse: ['fractured', 'half', 'roll', 'funk'], pulse: ['step', 'roll', 'funk', 'fractured']
+};
+const strokes = { X: 1, x: .8, o: .5, g: .24 };
+
+function breakbeat(arrangement, pattern) {
+  const { plan, form, id, seed, take, frames } = arrangement;
+  const rand = random(seed ^ 0x2c1b3c6d);
+  const kit = arrangement.kit;
+  const deep = arrangement.breakKit ??= breakKit();
+  const left = new Float32Array(frames), right = new Float32Array(frames);
+  const send = new Float32Array(frames), key = new Float32Array(frames);
+  const hits = [];
+  const sixteenth = 15 / form.bpm;
+  const drift = id === 'drift';
+  const families = drift ? ['half', 'half', 'heavy', 'half'] : partners[id === 'pulse' ? 'pulse' : pattern];
+  // The knob or profile sets the home break. The take chooses where the second half goes.
+  const home = breaks[drift ? families[take - 1] : families[0]];
+  const away = breaks[drift ? 'heavy' : families[1 + (take - 1) % 3]];
+  const turned = pattern === 'reverse' && id === 'dust';
+
+  function place(sound, time, level, pan = 0, wet = 0) {
+    const start = frameAt(time);
+    for (let i = Math.max(0, -start); i < sound.length && start + i < frames; i++) {
+      const value = sound[i] * level;
+      left[start + i] += value * (1 - Math.max(0, pan));
+      right[start + i] += value * (1 + Math.min(0, pan));
+      send[start + i] += value * wet;
+    }
+  }
+  function mark(time, kind, strength, reverse = false) {
+    if (time < 0) return;
+    hits.push({ time: frameAt(time) / SAMPLE_RATE, kick: kind === 'kick', snare: kind === 'snare', hat: kind === 'hat', strength: clamp(strength, .3, 1), reverse });
+  }
+  function kick(time, force) {
+    place(deep.kick, time, (drift ? .5 : .54) * force, 0, drift ? .3 : .03);
+    const start = frameAt(time);
+    for (let i = 0; i < frameAt(.4) && start + i < frames; i++) {
+      const age = i / SAMPLE_RATE;
+      key[start + i] = Math.max(key[start + i], force * Math.min(1, age / .004) * Math.exp(-7.5 * age));
+    }
+    mark(time, 'kick', force);
+  }
+
+  for (let bar = 0; bar < bars; bar++) {
+    const family = bar < 4 ? home : away;
+    // Rotate the four bars with the take, but keep each half closing on its turnaround.
+    const row = bar % 4 === 3 ? 3 : (bar + take - 1) % 3;
+    const arc = [.74, .84, .9, .96, 1, 1, 1, 1][bar];
+    const closing = bar % 4 === 3;
+    for (let slot = 0; slot < 16; slot++) {
+      const step = bar * 16 + slot;
+      const time = step * sixteenth + (slot % 2 ? family.swing * sixteenth : 0);
+      const event = plan.events[readingAt(plan, time / plan.duration).index];
+      const image = clamp(event.contrast * .8 + event.curvature + .25 * Math.min(1, Math.abs(event.slope)));
+      const force = arc * (.8 + .2 * image);
+      const loose = (rand() - .5) * .007;
+      const silent = bar === 3 && slot >= 14;
+      if (silent) continue;
+
+      let stroke = strokes[family.kick[row][slot]] ?? 0;
+      // A busy edge adds a pickup kick, away from the backbeat.
+      if (!stroke && slot % 2 && slot % 8 !== 4 && bar > 1 && rand() < .04 + .26 * image) stroke = .5;
+      if (stroke && (!drift || bar > 1 || slot === 0)) kick(time, stroke * force);
+
+      if (bar || slot >= 12) {
+        const sign = family.snare[row][slot];
+        const level = strokes[sign] ?? 0;
+        if (level && (!drift || bar > 1)) {
+          const ghost = sign === 'g';
+          if (turned && !ghost) {
+            place(deep.reversed, time - deep.reversed.length / SAMPLE_RATE, .3 * force, -.1, .3);
+            mark(time, 'snare', force, true);
+          }
+          const sound = drift ? kit.rim : ghost && rand() < .3 ? kit.rim : deep.snare;
+          place(sound, time + (ghost ? loose : .004), (drift ? .34 : ghost ? .84 : .74) * level * force * (ghost ? .75 + .5 * rand() : 1),
+            ghost ? .16 : 0, ghost ? .2 : drift ? .8 : .26);
+          mark(time, 'snare', ghost ? .32 : force);
+        }
+      }
+
+      if (closing && slot >= 10 && !drift) {
+        // Chopped turnaround: short rolls whose density follows the edge.
+        const pieces = slot % 2 === 0 && rand() < .35 + .5 * image ? 3 : rand() < .45 ? 2 : 0;
+        for (let i = 0; i < pieces; i++) {
+          const at = time + i * sixteenth / pieces;
+          const rise = .2 + .03 * (slot - 10) + .035 * i;
+          place((slot + take) % 4 === 0 ? kit.tom : deep.snare, at, rise * force, (i - 1) * .28, .22);
+          if (!i) mark(at, 'snare', .5);
+        }
+      }
+      if (closing && drift && slot >= 12) { place(kit.tom, time, (.12 + .04 * (slot - 12)) * force, slot % 2 ? .35 : -.35, .7); mark(time, 'snare', .45); }
+
+      // Hats lean on the off-beats, open before a kick and double up near the peak.
+      const lively = bar >= 4 ? .75 : bar >= 2 ? .5 : .3;
+      if (drift ? bar >= 4 && slot % 4 === 2 : slot % 2 === 0 || rand() < lively * (.35 + .6 * image)) {
+        const accent = slot % 4 === 2 ? 1 : slot % 4 === 0 ? .62 : .4;
+        const opens = !drift && slot % 8 === 6 && (row % 2 === 1 || bar >= 6);
+        place(opens ? kit.open : kit.hats[Math.floor(rand() * 3)], time + loose, (opens ? .24 : .31) * accent * force * (.75 + .5 * rand()), slot % 4 === 2 ? .24 : -.18, drift ? .4 : .05);
+        mark(time, 'hat', accent * force);
+        if (!drift && bar >= 4 && slot % 8 === 7 && rand() < .5) {
+          place(kit.hats[1], time + sixteenth / 2, .08 * force, .3, .05);
+        }
+      }
+    }
+  }
+  if (drift) for (const [bar, slot] of [[0, 0], [2, 0], [4, 0], [4, 11], [6, 0], [6, 6], [7, 8]]) place(kit.drum, (bar * 16 + slot) * sixteenth, .42, 0, .55);
+
+  // Squash a copy of the whole kit and slip it underneath, as on a sampled break.
+  let level = 0;
+  for (let i = 0; i < frames; i++) {
+    level = Math.max(Math.abs(left[i]), Math.abs(right[i]), level * .99985);
+    const lift = drift ? 0 : .34 / (.12 + level);
+    left[i] = Math.tanh(1.25 * left[i] + .5 * Math.tanh(left[i] * lift)) / 1.18;
+    right[i] = Math.tanh(1.25 * right[i] + .5 * Math.tanh(right[i] * lift)) / 1.18;
+  }
+  hits.sort((a, b) => a.time - b.time);
+  return { left, right, send, key, hits };
+}
+
 // ---- Arrangement
 
 export function arrangeCinema({ points, samples }, id, tuning, bank, take = 1) {
@@ -508,9 +678,9 @@ export function arrangeCinema({ points, samples }, id, tuning, bank, take = 1) {
 
 // ---- Mix. Changing the beat reuses the arrangement.
 
-export function renderCinema(arrangement, beat = true, pattern = 'punch') {
+export function renderCinema(arrangement, beat = true, pattern = 'punch', engine = 3) {
   const { plan, form, id, frames, source, bass, effects, airLeft, airRight } = arrangement;
-  const kit = beat ? drums(arrangement, pattern) : null;
+  const kit = !beat ? null : engine === 2 ? drums(arrangement, pattern) : breakbeat(arrangement, pattern);
   const room = kit && hall(reduce(kit.send), reduce(kit.send), id === 'drift' ? 3.2 : 1.5, 4600);
   const left = new Float32Array(frames), right = new Float32Array(frames);
   if (room) { addHalf(left, room[0], .8); addHalf(right, room[1], .8); }
@@ -518,7 +688,9 @@ export function renderCinema(arrangement, beat = true, pattern = 'punch') {
   const follow = 1 - Math.exp(-1 / (.012 * SAMPLE_RATE)), recover = 1 - Math.exp(-1 / (.19 * SAMPLE_RATE));
   const barLength = 240 / form.bpm;
   const arc = [.6, .7, .78, .84, 1.12, 1.1, 1.06, .94, .82];
-  let subLeft = 0, subRight = 0, power = 0;
+  // From engine 3 the deep kick no longer steers the compressor or the loudness match.
+  const deaf = engine >= 3 ? 1 - Math.exp(-tau * 105 / SAMPLE_RATE) : 0;
+  let subLeft = 0, subRight = 0, power = 0, deepLeft = 0, deepRight = 0;
   for (let i = 0; i < frames; i++) {
     // The kick opens a short window in the low end and the pads.
     const key = kit?.key[i] ?? 0;
@@ -529,7 +701,9 @@ export function renderCinema(arrangement, beat = true, pattern = 'punch') {
     subLeft += lowCut * (l - subLeft); l -= subLeft;
     subRight += lowCut * (r - subRight); r -= subRight;
     // One stereo compressor holds the layers together.
-    const level = .5 * (l * l + r * r);
+    deepLeft += deaf * (l - deepLeft);
+    deepRight += deaf * (r - deepRight);
+    const level = .5 * ((l - deepLeft) ** 2 + (r - deepRight) ** 2);
     power += (level - power) * (level > power ? follow : recover);
     const over = 10 * Math.log10(Math.max(1e-9, power)) + 19;
     const gain = over > 0 ? 10 ** (-over * .42 / 20) : 1;
@@ -546,6 +720,16 @@ export function renderCinema(arrangement, beat = true, pattern = 'punch') {
   for (let start = 0; start + block <= frames; start += block) {
     let sum = 0;
     for (let i = start; i < start + block; i += 3) sum += left[i] ** 2 + right[i] ** 2;
+    if (deaf) {
+      // Count only part of the sub, which phones barely play.
+      let slow = 0, low = 0;
+      for (let i = start; i < start + block; i++) {
+        const value = .5 * (left[i] + right[i]);
+        slow += deaf * (value - slow);
+        if (i % 3 === 0) low += slow * slow;
+      }
+      sum = Math.max(sum * .3, sum - 1.3 * low);
+    }
     levels.push(Math.sqrt(sum / (2 * block / 3)));
   }
   levels.sort((a, b) => a - b);

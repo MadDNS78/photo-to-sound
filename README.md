@@ -127,3 +127,5 @@ The print was checked on a landscape and on synthetic bright, dark and busy imag
 All 35 checks pass. The new tests cover reproducible output, notes in key, the rise toward the peak, headroom, decay, loop length, distinct takes and distinct pictures for each profile. Earlier Listen moments keep their renderer. On the development machine an arrangement takes about two seconds and a beat change about half a second. Levels and spectrum were measured; human listening on phone speakers and headphones is still open.
 
 Playback declares a media audio session so the iPhone speaker also plays with the silent switch on. Older iOS versions use a silent media element. Both paths were simulated in Chromium and need confirmation on a physical iPhone.
+
+Engine 3 beats and the blended colour prints passed all 35 tests. Engine 2 renders matched their earlier PCM hashes. Listening on devices is still open.

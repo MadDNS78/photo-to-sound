@@ -230,9 +230,9 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
     const alpha = value => Math.round(255 * clamp(value, 0, 1)).toString(16).padStart(2, '0');
     // The struck marker opens like a shutter while the hairline lights up around it.
     const glow = ctx.createLinearGradient(0, y - 130, 0, y + 130);
-    glow.addColorStop(0, '#ffd9cc00');
-    glow.addColorStop(.5, '#ffd9cc' + alpha(.85 * pulse));
-    glow.addColorStop(1, '#ffd9cc00');
+    glow.addColorStop(0, '#fff4ea00');
+    glow.addColorStop(.5, '#fff4ea' + alpha(.85 * pulse));
+    glow.addColorStop(1, '#fff4ea00');
     line(x, y - 130, x, y + 130, glow, 1.2);
     const open = 7 + 24 * (1 - Math.exp(-6 * struck.age));
     ctx.strokeStyle = accent + alpha(.9 * pulse);
@@ -242,7 +242,7 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
     const travel = struck.age / .32;
     if (travel < 1) {
       const at = y + (bottom - y) * travel ** 1.5;
-      line(x, at - 9, x, at + 3, '#ffd9cc' + alpha(.9 * (1 - travel)), 2);
+      line(x, at - 9, x, at + 3, '#fff4ea' + alpha(.9 * (1 - travel)), 2);
     }
   }
   square(x, y, point + 3 * pulse, accent);

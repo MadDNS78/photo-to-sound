@@ -5,7 +5,7 @@ import { imageBlob, visual, analyze, decode, FULL_REGION } from './pictures.js';
 import { extract } from './engine.js';
 import { measure, readingAt, duration as dustBars, grooves } from './scan.js';
 import { profiles, arrangeProfile, renderProfile } from './profiles.js';
-import { TAKES, arrangeCinema, renderCinema } from './cinema.js';
+import { LISTEN_ENGINE, TAKES, arrangeCinema, renderCinema } from './cinema.js';
 import { createFilm, measureOutput, opticalProfile } from './film.js';
 import { plot, drawEnvelope } from './scan-view.js';
 
@@ -28,7 +28,7 @@ let region = FULL_REGION;
 // Saved moments keep the view they were stored with.
 let view = 'cursor';
 // Engine 1 is the first Listen renderer. Its saved moments keep it.
-let engine = 2, take = 1;
+let engine = LISTEN_ENGINE, take = 1;
 const envelope = get('sound-envelope');
 const clock = seconds => '00:' + String(Math.floor(seconds)).padStart(2, '0');
 let picture, points, plan, sound, playing = false, fraction = 0, importId = 0;
@@ -132,7 +132,7 @@ async function prepare() {
   const id = selectedProfile();
   const preset = profiles[id];
   const selection = ++selectionId;
-  const cinematic = engine === 2 && id !== 'raw';
+  const cinematic = engine >= 2 && id !== 'raw';
   beat.hidden = !cinematic && id !== 'dust';
   takeKey.hidden = !cinematic;
   takeKey.querySelector('span').textContent = 'Take ' + take;
@@ -169,7 +169,7 @@ async function prepare() {
       composition.id = id;
       composition.tuning = tuning.value;
     }
-    sound = cinematic ? renderCinema(composition, pressed(beat), groove) : renderProfile(composition, id, pressed(beat), groove);
+    sound = cinematic ? renderCinema(composition, pressed(beat), groove, engine) : renderProfile(composition, id, pressed(beat), groove);
     sound.visual = opticalProfile(id, preset.visual);
     plan = sound.plan;
   } catch (error) {
@@ -224,7 +224,7 @@ export async function openPhoto(source, record = null) {
   if (!record?.listen) {
     profile.querySelector('input[value=dust]').checked = true;
     groove = 'punch';
-    engine = 2;
+    engine = LISTEN_ENGINE;
     take = 1;
     beat.setAttribute('aria-pressed', 'true');
     loop.setAttribute('aria-pressed', 'false');
@@ -365,11 +365,11 @@ export const currentGeometry = () => picture?.geometry;
 function settings() {
   const id = selectedProfile();
   const pattern = id === 'dust' && pressed(beat) ? grooves[groove].label : '';
-  const cinematic = engine === 2 && id !== 'raw';
+  const cinematic = engine >= 2 && id !== 'raw';
   return {
     id, label: [profiles[id].label, cinematic && 'Take ' + take, pattern, tuning.selectedOptions[0].text].filter(Boolean).join(' · '),
     tuning: tuning.value, groove, beat: pressed(beat), dial: id === 'raw' ? 0 : dial.valueAsNumber,
-    loop: pressed(loop), view, ...(engine === 2 && { engine, take })
+    loop: pressed(loop), view, ...(engine >= 2 && { engine, take })
   };
 }
 

@@ -68,5 +68,13 @@ test('every Dust groove gives its own beat over the same arrangement', async () 
   const source = piece.source.slice();
   const beats = Object.keys(grooves).map(groove => JSON.stringify(renderCinema(piece, true, groove).hits));
   assert.equal(new Set(beats).size, beats.length);
+  for (const groove of Object.keys(grooves)) {
+    const { hits, boundary } = renderCinema(piece, true, groove);
+    const bar = boundary / 8;
+    const shapes = Array.from({ length: 8 }, (_, i) => hits.filter(hit => !hit.hat && hit.time >= i * bar - .01 && hit.time < (i + 1) * bar - .01)
+      .map(hit => (hit.kick ? 'k' : 's') + Math.round((hit.time - i * bar) * 100)).join());
+    assert.ok(new Set(shapes).size >= 7, groove);
+    assert.notDeepEqual(renderCinema(piece, true, groove, 2).hits, hits);
+  }
   assert.deepEqual(piece.source, source);
 });
