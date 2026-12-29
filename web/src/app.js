@@ -1,6 +1,7 @@
+import { wireDial } from './controls.js';
 import { loadInstruments } from './instruments.js';
 import { ENGINE_VERSION, SUPPORTED_ENGINE_VERSIONS, SAMPLE_RATE, contourTimeline, durationFor, positionAt, render, wav } from './engine.js';
-import { createPlayer } from './audio.js';
+import { createPlayer, playbackBuffer, remapPosition } from './audio.js';
 import { CAPTURE_MUSIC, MOOD_PRESETS, ROOTS, SCALES, hasPitch, musicSettings, sameMusic, scaleNotes } from './music.js';
 import { FULL_REGION, analyze, decode, drawTrace, drawTracePlayback, imageBlob, projectPoint, visual } from './pictures.js';
 import { deleteMoment, getMoment, listMoments, putMoment } from './storage.js';
@@ -47,7 +48,7 @@ const interpretation = get('interpretation');
 const musicPanel = get('musical-interpretation');
 const musicInputs = ['enabled', 'root', 'scale', 'low', 'high'].map(field => get('music-' + field));
 const regionFields = [...regionForm.querySelectorAll('input')];
-let current, draft, picture, pcm;
+let current, draft, picture, pcm, playback;
 let analysisTicket = 0, routeTicket = 0;
 let collectionUrls = [];
 let audioState = 'idle';
@@ -70,7 +71,7 @@ function isSaved(moment) {
 }
 
 function activeMood(mood) {
-  return Object.hasOwn(MOOD_PRESETS, mood) ? mood : 'Drift';
+  return mood !== 'Raw' && Object.hasOwn(MOOD_PRESETS, mood) ? mood : 'Drift';
 }
 
 function renderVersion(moment) {
@@ -98,8 +99,11 @@ function syncMusicControls() {
 
 const player = createPlayer((fraction, state) => {
   audioState = state;
-  const duration = current ? durationFor(current.mood, current.mapping, renderVersion(current)) : 0;
+  const duration = playback?.duration ?? 0;
   playedTime = fraction * duration;
+  get('played-audio').setAttribute('width', 640 * fraction);
+  loop.classList.toggle('at-end', state === 'ended');
+  loop.title = state === 'ended' ? 'Replay in a loop' : 'Loop';
   progress.value = fraction;
   progress.style.setProperty('--played', (fraction * 100) + '%');
   progress.setAttribute('aria-valuetext', clock(playedTime) + ' of ' + clock(duration));
@@ -116,6 +120,7 @@ const player = createPlayer((fraction, state) => {
   get('audio-status').hidden = !notice;
   drawPlayback();
 });
+wireDial(player);
 
 function syncControls() {
   const hasAudio = Boolean(pcm);
@@ -148,7 +153,9 @@ function prepareSound() {
     ? render(samples, current.mood, current.mapping, SAMPLE_RATE, version, instrumentBank, current.music)
     : null;
   timeline = pcm ? contourTimeline(samples, current.mood, current.mapping, version) : [];
-  drawInstrumentWave(pcm);
+  playback = pcm && playbackBuffer(pcm, repeatOn());
+  get('total').textContent = clock(playback?.duration ?? 0);
+  drawInstrumentWave(playback?.channels[0]);
   syncControls();
   if (unavailable && hasContour) {
     const status = get('audio-status');
@@ -209,7 +216,7 @@ function drawPhotoWave() {
   wave.toggleAttribute('hidden', !visible);
   if (!visible) return;
 
-  const scanDuration = durationFor(current.mood, current.mapping, renderVersion(current));
+  const scanDuration = playback.duration;
   const lastBin = waveEnvelope[0].length - 1;
   let right = 1;
   const bins = projected.map((_, i) => {
@@ -304,7 +311,7 @@ function updateConfidence() {
 function syncMoodSelector() {
   const selector = get('mood');
   selector.querySelector('[data-original-mood]')?.remove();
-  if (current.record && !Object.hasOwn(MOOD_PRESETS, current.record.mood)) {
+  if (current.record && (current.record.mood === 'Raw' || !Object.hasOwn(MOOD_PRESETS, current.record.mood))) {
     const original = new Option(current.record.mood, current.record.mood);
     original.dataset.originalMood = '';
     selector.add(original);
@@ -398,7 +405,7 @@ async function route() {
   if (deleteDialog.open) deleteDialog.close();
   releasePhoto();
   current = null;
-  pcm = null;
+  pcm = playback = null;
   for (const url of collectionUrls) URL.revokeObjectURL(url);
   collectionUrls = [];
   get('moments').replaceChildren();
@@ -448,7 +455,7 @@ async function importPhoto(file) {
     const geometry = analyze(decoded.photo, FULL_REGION);
     draft = {
       title: file.name.replace(/\.[^.]+$/, '').slice(0, 80).trim() || 'Untitled moment',
-      originalImage: file, geometry, region: FULL_REGION, mapping: 'frequency', mood: geometry.suggested,
+      originalImage: file, geometry, region: FULL_REGION, mapping: 'frequency', mood: activeMood(geometry.suggested),
       music: musicSettings(CAPTURE_MUSIC)
     };
     if (location.hash === '#draft') await route();
@@ -528,7 +535,7 @@ regionForm.onsubmit = async event => {
   if (ticket !== analysisTicket || current !== original) return;
   try {
     const geometry = analyze(picture.photo, region);
-    const mood = current.mood === current.geometry.suggested ? geometry.suggested : activeMood(current.mood);
+    const mood = activeMood(current.mood === current.geometry.suggested ? geometry.suggested : current.mood);
     const revised = { ...current, geometry, region, mood, record: undefined };
     draft = revised;
     if (location.hash === '#draft') {
@@ -549,13 +556,21 @@ get('play').onclick = () => {
   if (isPlaying()) player.pause(Number(progress.value));
   else if (pcm) {
     const position = Number(progress.value);
-    void player.play(pcm, repeatOn(), position === 1 ? 0 : position);
+    void player.play(playback.channels, repeatOn(), position === 1 ? 0 : position);
   }
 };
 loop.onclick = () => {
   const enabled = !repeatOn();
   loop.setAttribute('aria-pressed', String(enabled));
-  player.setLoop(enabled);
+  if (!pcm) return;
+  const before = playback.duration;
+  const position = isPlaying() ? player.position() : Number(progress.value);
+  const resume = isPlaying() || (enabled && position >= 1);
+  playback = playbackBuffer(pcm, enabled);
+  drawInstrumentWave(playback.channels[0]);
+  const fraction = remapPosition(position, before, playback.duration);
+  if (resume) void player.play(playback.channels, enabled, fraction);
+  else player.pause(fraction);
 };
 progress.oninput = () => {
   resumeAfterSeek ??= isPlaying();
@@ -565,13 +580,13 @@ progress.onchange = () => {
   const position = Number(progress.value);
   const resume = resumeAfterSeek ?? isPlaying();
   resumeAfterSeek = undefined;
-  if (resume && pcm && position < 1) void player.play(pcm, repeatOn(), position);
+  if (resume && pcm && position < 1) void player.play(playback.channels, repeatOn(), position);
   else player.pause(position);
 };
 function refreshInterpretation() {
   const restart = isPlaying();
   prepareSound();
-  if (restart && pcm) void player.play(pcm, repeatOn());
+  if (restart && pcm) void player.play(playback.channels, repeatOn());
 }
 
 get('mood').onchange = () => {

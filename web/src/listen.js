@@ -1,7 +1,8 @@
-import { createPlayer } from './audio.js';
+import { wireDial } from './controls.js';
+import { createPlayer, playbackBuffer, remapPosition } from './audio.js';
 import { analyze, decode, FULL_REGION } from './pictures.js';
 import { extract } from './engine.js';
-import { measure, readingAt } from './scan.js';
+import { measure, readingAt, duration as dustBars, grooves } from './scan.js';
 import { profiles, arrangeProfile, renderProfile } from './profiles.js';
 import { createFilm, measureOutput, opticalProfile } from './film.js';
 import { plot, drawEnvelope } from './scan-view.js';
@@ -49,8 +50,9 @@ function showPosition(position) {
   fraction = position;
   seek.value = fraction;
   photoSeek.value = fraction;
-  const seconds = plan?.duration ?? 0;
-  const timecode = clock(fraction * seconds) + ' / ' + clock(seconds);
+  const seconds = sound?.playback?.duration ?? 0;
+  const total = clock(Math.round(seconds));
+  const timecode = (fraction >= 1 ? total : clock(fraction * seconds)) + ' / ' + total;
   if (get('clock').value !== timecode) {
     get('clock').value = timecode;
     seek.setAttribute('aria-valuetext', timecode);
@@ -72,13 +74,32 @@ const player = createPlayer((position, state) => {
     feedback.hidden = false;
     feedback.textContent = 'Playback stopped. Press Play to try again.';
   }
+  loop.classList.toggle('at-end', state === 'ended');
+  loop.title = state === 'ended' ? 'Replay in a loop' : 'Loop';
   showPosition(position);
+});
+const patterns = Object.keys(grooves);
+let groove = 'punch';
+const configureDial = wireDial(player, Object.values(grooves), value => {
+  groove = patterns[value];
+  if (!pressed(beat)) beat.setAttribute('aria-pressed', 'true');
+  void prepare();
 });
 
 function play() {
-  if (!sound) return;
+  if (!sound?.playback) return;
   feedback.hidden = true;
-  void player.play(sound.channels, pressed(loop), fraction >= 1 ? 0 : fraction);
+  void player.play(sound.playback.channels, pressed(loop), fraction >= 1 ? 0 : fraction);
+}
+
+function preparePlayback() {
+  const id = selectedProfile();
+  // Respect the last bar even when a room return continues beyond it.
+  const boundary = id === 'dust' && sound.hits.length ? dustBars :
+    id === 'pulse' ? plan.timeline.at(-1).time : undefined;
+  sound.playback = playbackBuffer(sound.channels, pressed(loop), boundary);
+  sound.energy = measureOutput(sound.playback.channels);
+  drawEnvelope(envelope, sound.playback.channels);
 }
 
 async function prepare() {
@@ -86,11 +107,12 @@ async function prepare() {
   const preset = profiles[id];
   const selection = ++selectionId;
   beat.hidden = id !== 'dust';
-  tuning.querySelector('[value=continuous]').hidden = id !== 'raw';
-  tuning.querySelector('[value=minor]').hidden = id === 'raw';
+  configureDial(id === 'dust' ? 'Groove' : id === 'pulse' ? 'Phase' : 'Space');
   if (!points?.length) return;
+  const previous = sound?.playback.duration;
+  const liveBeat = playing && composition?.id === 'dust' && id === 'dust' && composition.tuning === tuning.value;
   pendingPlay ||= playing;
-  player.pause(fraction);
+  if (!liveBeat) player.pause(fraction);
   transport.disabled = seek.disabled = photoSeek.disabled = true;
   if (preset.load && !banks.has(id)) {
     feedback.hidden = false;
@@ -106,20 +128,18 @@ async function prepare() {
       composition.id = id;
       composition.tuning = tuning.value;
     }
-    sound = renderProfile(composition, id, pressed(beat));
-    sound.energy = measureOutput(sound.channels);
+    sound = renderProfile(composition, id, pressed(beat), groove);
     sound.visual = opticalProfile(id, preset.visual);
     plan = sound.plan;
   } catch (error) {
     if (selection !== selectionId) return;
     banks.delete(id);
     pendingPlay = false;
-    if (id !== 'raw') {
-      profile.querySelector('input[value=raw]').checked = true;
-      tuning.value = 'continuous';
+    if (preset.load) {
+      profile.querySelector('input[value=pulse]').checked = true;
       await prepare();
       if (selectionId !== selection + 1) return;
-      feedback.textContent = preset.label + ' could not load. Playing is available in Raw.';
+      feedback.textContent = preset.label + ' could not load. Pulse is available.';
     } else {
       feedback.textContent = error.message;
     }
@@ -131,7 +151,6 @@ async function prepare() {
   const bpm = preset.bpm && (id !== 'dust' || pressed(beat)) ? preset.bpm + ' BPM' : '';
   get('photo-title').textContent = preset.label;
   get('photo-spec').textContent = [bpm, tuning.selectedOptions[0].text].filter(Boolean).join(' / ');
-  get('tuning').labels[0].textContent = id === 'raw' ? 'Pitch' : 'Key';
   document.body.dataset.profile = id;
   plan.highest = Math.min(...plan.events.map(point => point.y));
   plan.center = plan.events.reduce((sum, point) => sum + point.y, 0) / plan.events.length;
@@ -139,7 +158,8 @@ async function prepare() {
     const notes = plan.voices.map(voice => voice.note);
     plan.range = { low: Math.min(...notes), high: Math.max(...notes) };
   }
-  drawEnvelope(envelope, sound.channels);
+  preparePlayback();
+  if (liveBeat) fraction = remapPosition(player.position(), previous, sound.playback.duration);
   plan.markers = plan.voices
     ? plan.voices.filter(voice => voice.instrument === plan.lead).map(voice => {
       const event = readingAt(plan, voice.time / plan.duration);
@@ -210,15 +230,19 @@ get('choose-file').onchange = event => {
   event.target.value = '';
   if (file) void openPhoto(file);
 };
-profile.onchange = () => {
-  if (selectedProfile() === 'raw') tuning.value = 'continuous';
-  else if (tuning.value === 'continuous') tuning.value = 'minor';
-  prepare();
-};
+profile.onchange = prepare;
 tuning.onchange = prepare;
 loop.onclick = () => {
-  loop.setAttribute('aria-pressed', String(!pressed(loop)));
-  player.setLoop(pressed(loop));
+  const enabled = !pressed(loop);
+  loop.setAttribute('aria-pressed', String(enabled));
+  if (!sound?.playback) return;
+  if (playing) fraction = player.position();
+  const before = sound.playback.duration;
+  const restart = playing || (enabled && fraction >= 1);
+  preparePlayback();
+  fraction = remapPosition(fraction, before, sound.playback.duration);
+  if (restart) play();
+  else player.pause(fraction);
 };
 beat.onclick = () => {
   beat.setAttribute('aria-pressed', String(!pressed(beat)));
@@ -259,7 +283,7 @@ photoSeek.onpointerdown = event => {
     const point = plan.events[Math.floor(index)];
     const next = plan.events[Math.ceil(index)];
     const time = point.time + (index % 1) * (next.time - point.time);
-    seekTo(time / plan.duration);
+    seekTo(time / sound.playback.duration);
   }
   move(event);
   photoSeek.onpointermove = move;

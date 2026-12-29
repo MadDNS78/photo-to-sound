@@ -41,7 +41,7 @@ export function drawEnvelope(group, channels) {
 function drawEvents(ctx, sound, time, width, bottom, reduced) {
   const { plan, hits, visual } = sound;
   if (!plan.voices) return;
-  const x = t => width * t / plan.duration;
+  const x = t => width * t / sound.playback.duration;
   const { low, high } = plan.range;
   const depth = clamp(bottom * .097, 18, 75);
   const lane = hits.length ? 24 : 0;
@@ -63,7 +63,7 @@ function drawEvents(ctx, sound, time, width, bottom, reduced) {
     ctx.fillRect(x(note.time), y, Math.max(1.25, x(note.length) - 1), .8 + 1.15 * level);
   }
   for (const hit of hits) {
-    const age = time - hit.time;
+    const age = hit.reverse ? hit.time - time : time - hit.time;
     const h = hit.kick ? 16 : hit.snare ? 10 : 5;
     ctx.globalAlpha = .52 + .42 * hit.strength;
     ctx.fillStyle = age >= 0 && age < .09 ? visual.signal : '#e5e0c3';
@@ -88,7 +88,7 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
     canvas.height = Math.round(height * scale);
   }
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  const active = plan && readingAt(plan, fraction);
+  const active = plan && readingAt(plan, fraction * sound.playback.duration / plan.duration);
   const fixed = scroll && active && !reduced;
   // With reduced motion, expose the full width once. Only the signal traverses this print.
   const fit = reduced ? width / photo.width :

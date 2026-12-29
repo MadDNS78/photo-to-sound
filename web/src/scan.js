@@ -86,7 +86,17 @@ export function readingAt(plan, fraction) {
   };
 }
 
-export function rhythmTrack(plan, frames) {
+// All patterns share the photograph, four bars, attack clock and the same three drum voices.
+export const grooves = {
+  classic: { label: 'Classic', swing: .14, kicks: [0, 10], snares: [4, 12], hats: [2, 6, 10, 14], drive: 1 },
+  punch: { label: 'Punch', swing: .14, kicks: [0, 10], snares: [4, 12], hats: [2, 6, 10, 14], drive: 1.36 },
+  break: { label: 'Break', swing: .21, kicks: [0, 3, 10, 13], snares: [4, 9, 12], hats: [2, 5, 6, 11, 14, 15], drive: 1.34 },
+  half: { label: 'Half', swing: .08, kicks: [0, 6, 13], snares: [8], hats: [2, 6, 10, 14], drive: 1.42 },
+  reverse: { label: 'Reverse', swing: .1, kicks: [0, 6], snares: [4, 12], hats: [2, 5, 10, 14], drive: 1.36 }
+};
+
+export function rhythmTrack(plan, frames, pattern = 'classic') {
+  const groove = grooves[pattern];
   const rhythm = new Float32Array(frames);
   let seed = 8917;
   const noise = () => {
@@ -97,18 +107,20 @@ export function rhythmTrack(plan, frames) {
   const hits = [];
   // Four bars, then let the piano and its hall decay.
   for (let step = 0; step < 64; step++) {
-    const time = (step + (step % 2 ? .14 : 0)) * subdivision;
+    const time = (step + (step % 2 ? groove.swing : 0)) * subdivision;
     const event = plan.events[readingAt(plan, time / plan.duration).index];
     const weight = clamp(event.curvature + event.contrast);
     const slot = step % 16;
-    const kick = slot === 0 || slot === 10 || (slot === 7 && weight > .42);
-    const snare = slot === 4 || slot === 12;
-    const hat = step % 4 === 2 || (step % 2 && Math.abs(event.slope) > .55);
+    const kick = groove.kicks.includes(slot) || (slot === 7 && weight > .42 && pattern !== 'half');
+    const snare = groove.snares.includes(slot);
+    const hat = groove.hats.includes(slot) || (step % 2 && Math.abs(event.slope) > .55);
     if (!kick && !snare && !hat) continue;
     const frame = Math.round(time * SAMPLE_RATE);
     const strength = (.72 + .28 * weight) * (step >= 48 ? .84 : 1);
-    hits.push({ time: frame / SAMPLE_RATE, kick, snare, hat, strength });
-    const length = Math.min(frames - frame, Math.round(SAMPLE_RATE * (kick ? .55 : snare ? .32 : .11)));
+    // Reverse the brushes into the target beat. The kick keeps its forward leading edge.
+    const reverse = pattern === 'reverse' && !kick;
+    const length = Math.min(reverse ? frame : frames - frame, Math.round(SAMPLE_RATE * (kick ? .55 : snare ? .32 : .11)));
+    hits.push({ time: frame / SAMPLE_RATE, kick, snare, hat, strength, reverse });
     let dust = 0;
     for (let i = 0; i < length; i++) {
       const t = i / SAMPLE_RATE;
@@ -121,7 +133,12 @@ export function rhythmTrack(plan, frames) {
       const brush = snare ? (.34 * dust + .086 * Math.sin(tau * 167 * t) + .059 * (grain - dust)) * Math.exp(-16 * t) : 0;
       const tick = hat ? .051 * (grain - dust) * Math.exp(-48 * t) : 0;
       const release = Math.min(1, (length - 1 - i) / (.01 * SAMPLE_RATE));
-      rhythm[frame + i] += (thump + brush + tick) * attack * release * strength;
+      const destination = reverse ? frame - 1 - i : frame + i;
+      const shell = pattern === 'break' ? .067 * Math.sin(tau * 286 * t) * Math.exp(-32 * t) : 0;
+      const crack = pattern === 'punch' ? .04 * (grain - dust) * Math.exp(-42 * t) : 0;
+      const body = pattern === 'half' ? .083 * Math.sin(phase * .5) * Math.exp(-6 * t) : 0;
+      const drum = thump + brush + tick + (kick ? body : 0) + (snare ? shell + crack : 0);
+      rhythm[destination] += drum * attack * release * strength * groove.drive;
     }
   }
   return { rhythm, hits };

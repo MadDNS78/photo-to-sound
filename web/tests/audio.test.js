@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPlayer } from '../src/audio.js';
+import { SAMPLE_RATE } from '../src/engine.js';
+import { createPlayer, playbackBuffer, remapPosition } from '../src/audio.js';
 
 test('playback cancels pending starts, handles loop progress, and cleans up interrupted nodes', async () => {
   const priorRequest = globalThis.requestAnimationFrame;
@@ -81,4 +82,38 @@ test('playback cancels pending starts, handles loop progress, and cleans up inte
     globalThis.requestAnimationFrame = priorRequest;
     globalThis.cancelAnimationFrame = priorCancel;
   }
+});
+
+test('loop buffers preserve both channels, exact frame boundaries and the original export', () => {
+  const size = SAMPLE_RATE * 2;
+  const left = Float32Array.from({ length: size }, (_, i) => .21 * Math.sin(i * .05));
+  const right = left.map(sample => -sample);
+  const original = [left.slice(), right.slice()];
+  const audio = [left, right];
+  const normal = playbackBuffer(audio, false, 1.5);
+  assert.equal(normal.duration, 2);
+  assert.equal(normal.channels[0], left);
+  const loop = playbackBuffer(audio, true, 1.5);
+  const boundary = 1.5 * SAMPLE_RATE;
+  assert.equal(loop.duration, 1.5);
+  for (const [i, channel] of loop.channels.entries()) {
+    assert.equal(channel.length, boundary);
+    assert.equal(channel[0], audio[i][boundary]);
+    assert.ok(Math.abs(channel.at(-1) - channel[0]) < .012);
+    assert.equal(channel.at(-1), audio[i][boundary - 1]);
+  }
+  assert.deepEqual(audio, original);
+  assert.equal(remapPosition(.4, 2, 1), .8);
+  assert.equal(remapPosition(.9, 2, 1), 0);
+});
+
+test('release detection trims the quiet recording tail without cutting a pause inside the phrase', () => {
+  const signal = new Float32Array(SAMPLE_RATE * 4);
+  signal.fill(.006, 120, SAMPLE_RATE);
+  signal.fill(.004, SAMPLE_RATE * 2, SAMPLE_RATE * 3);
+  const loop = playbackBuffer(signal, true);
+  assert.ok(loop.duration > 2.94 && loop.duration < 3.01);
+  assert.equal(loop.channels[0][SAMPLE_RATE * 1.6], 0);
+  assert.equal(loop.channels[0].at(-1), signal[SAMPLE_RATE * 2]);
+  assert.equal(playbackBuffer(signal, false).duration, 4);
 });

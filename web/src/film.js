@@ -47,7 +47,7 @@ export function responseAt(sound, time, reduced) {
   const bin = Math.floor(time * 100);
   if (!energy[bin]) return fx;
   for (const hit of hits) {
-    const age = time - hit.time;
+    const age = hit.reverse ? hit.time - time : time - hit.time;
     if (age < 0 || age > .55) continue;
     const rise = clamp(age / .018);
     const attack = hit.strength * rise * rise * (3 - 2 * rise);

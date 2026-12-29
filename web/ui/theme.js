@@ -4,18 +4,21 @@ import NativeSelect from '@mui/material/NativeSelect';
 import { createTheme, styled } from '@mui/material/styles';
 
 export const variables = {
-  '--canvas': '#101010',
-  '--ink': '#fff',
-  '--muted': '#c3c3c3',
-  '--dim': '#a7a7a7',
-  '--glass': 'rgba(255,255,255,.09)',
-  '--glass-hover': 'rgba(255,255,255,.17)',
-  '--line': 'rgba(255,255,255,.18)',
-  '--control-line': 'rgba(255,255,255,.46)',
-  '--track': '#747474',
-  '--radius': '24px',
-  '--pill': '999px',
-  '--blur': 'blur(24px)',
+  '--canvas': '#101211',
+  '--ink': '#eae8d8',
+  '--muted': '#cacbbb',
+  '--dim': '#a4ad9b',
+  '--metal': '#4c554c',
+  '--signal': '#c65379',
+  '--live': '#ff408c',
+  '--glass': '#222723c7',
+  '--glass-hover': '#394038ef',
+  '--line': '#dfd6ae47',
+  '--control-line': '#dccfaf69',
+  '--track': '#b3bba475',
+  '--radius': '20px',
+  '--pill': '12px',
+  '--blur': 'blur(15px) saturate(.8)',
   '--font': 'Inter, Arial, sans-serif',
   '--micro': '.72rem',
   '--tracking': '.085em',
@@ -35,6 +38,7 @@ const glass = {
 const control = {
   ...glass,
   borderColor: 'var(--control-line)',
+  boxShadow: 'inset 0 1px 0 #f6f1c91a, inset 0 -2px 3px #0003, 0 1px 2px #0002',
   borderRadius: 'var(--pill)',
   color: 'var(--ink)'
 };
@@ -47,9 +51,9 @@ const focus = {
 
 export const theme = createTheme({
   palette: {
-    mode: 'dark', primary: { main: '#fff', contrastText: '#101010' },
-    background: { default: '#101010', paper: '#191919' },
-    text: { primary: '#fff', secondary: '#c3c3c3' }
+    mode: 'dark', primary: { main: '#eae8d8', contrastText: '#101211' },
+    background: { default: '#101211', paper: '#222723' },
+    text: { primary: '#eae8d8', secondary: '#cacbbb' }
   },
   typography: { fontFamily: 'var(--font)', button: { fontWeight: 500 } },
   shape: { borderRadius: 12 },
@@ -66,8 +70,8 @@ export const theme = createTheme({
           '&:disabled': { color: 'var(--dim)', borderColor: 'var(--line)', backgroundColor: 'var(--glass)' }
         },
         contained: {
-          color: '#101010', backgroundColor: '#fff', borderColor: '#fff',
-          '&:hover': { color: '#101010', backgroundColor: '#e1e1e1' }
+          color: 'var(--canvas)', backgroundColor: 'var(--ink)', borderColor: 'var(--ink)',
+          '&:hover': { color: 'var(--canvas)', backgroundColor: '#dadbc8' }
         }
       }
     },

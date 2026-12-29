@@ -15,8 +15,15 @@ const signals = {
   dust: 'M2 12h.2M6 9h.2M6 15h.2M11 6h.2M11 12h.2M11 18h.2M16 3h.2M16 9h.2M16 15h.2M16 21h.2M21 6h.2M21 12h.2M21 18h.2M26 9h.2M26 15h.2M30 12h.2',
   pulse: 'M2 9v6m5-9v12m5-16v20m5-15v10m5-13v16m5-11v6',
   drift: 'M1 12C6 -1 12 0 16 12S26 25 31 12',
-  raw: 'M3 5h.2M9 5h.2M15 5h.2M21 5h.2M27 5h.2M3 12h.2M9 12h.2M15 12h.2M21 12h.2M27 12h.2M3 19h.2M9 19h.2M15 19h.2M21 19h.2M27 19h.2'
 };
+
+function ToneDial() {
+  return <label className="level-dial">
+    <input id="character" type="range" min="0" max="100" step="1" defaultValue="0" aria-label="Space" />
+    <span className="dial-face" aria-hidden="true" />
+    <span className="level-readout" aria-hidden="true">Space</span>
+  </label>;
+}
 
 function ProfileKeys() {
   return <fieldset id="profile">
@@ -66,7 +73,7 @@ function Listen() {
           <GlassIconButton id="transport" type="button" aria-label="Play" variant="contained">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path id="transport-icon" d="M7 4L20 12 7 20Z" /></svg>
           </GlassIconButton>
-          <GlassIconButton id="repeat" type="button" aria-label="Loop" aria-pressed="false" title="Loop">
+          <GlassIconButton id="repeat" type="button" aria-label="Loop" aria-pressed="false" title="Loop · play seamlessly">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15m-14 16-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3" /></svg>
           </GlassIconButton>
           <div className="listen-timing">
@@ -80,6 +87,7 @@ function Listen() {
             <PlaybackSlider id="seek" type="range" min="0" max="1" step=".001" defaultValue="0" aria-label="Playback position" disabled />
           </div>
           <output id="clock">00:00 / 00:00</output>
+          <ToneDial />
         </div>
         <div className="listen-options">
           <ProfileKeys />
@@ -93,7 +101,6 @@ function Listen() {
             <div><label className="dial-label" htmlFor="tuning">Key</label>
               <GlassSelect id="tuning" label="Pitch mapping">
                 <option value="minor">A minor</option><option value="dm7">D minor 7</option>
-                <option value="continuous" hidden>Continuous</option>
               </GlassSelect>
             </div>
             <div><label className="dial-label" htmlFor="view">Playhead</label>
@@ -172,11 +179,14 @@ function App() {
               </svg>
             </GlassIconButton>
             <svg id="audio-wave" viewBox="0 0 640 128" preserveAspectRatio="none" role="img" aria-label="Amplitude of the rendered audio" hidden>
+              <defs><clipPath id="heard-clip"><rect id="played-audio" width="0" height="128" /></clipPath></defs>
               <g id="rendered-amplitude" />
+              <use href="#rendered-amplitude" clipPath="url(#heard-clip)" />
             </svg>
-            <GlassIconButton id="loop" type="button" aria-label="Loop" aria-pressed="false" title="Loop">
+            <GlassIconButton id="loop" type="button" aria-label="Loop" aria-pressed="false" title="Loop · play seamlessly">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15m-14 16-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3" /></svg>
             </GlassIconButton>
+            <ToneDial />
           </div>
           <div className="timing">
 
@@ -188,7 +198,7 @@ function App() {
             <div className="mood">
               <label htmlFor="mood">Mood</label>
               <GlassSelect id="mood" label="Mood">
-                {Object.entries(MOOD_PRESETS).map(([mood, label]) => <option key={mood} value={mood}>{label}</option>)}
+                {Object.entries(MOOD_PRESETS).filter(([id]) => id !== 'Raw').map(([mood, label]) => <option key={mood} value={mood}>{label}</option>)}
               </GlassSelect>
               <p id="suggested" hidden></p>
             </div>
@@ -291,7 +301,7 @@ function Lab() {
 <label>Mapping <GlassSelect id="mapping"><option>frequency</option><option>wavetable</option><option>amplitude</option></GlassSelect></label>
 <h2>Geometry</h2><canvas id="geometry" width="600" height="100" role="img" aria-label="Synthetic test contour"></canvas>
 <h2>Audio waveform</h2><canvas id="waveform" width="600" height="100" role="img" aria-label="Rendered audio waveform"></canvas>
-<div className="actions"><GlassButton type="button" id="play">Play</GlassButton><GlassButton type="button" id="stop">Stop</GlassButton><label><input id="loop" type="checkbox" /> Loop</label></div>
+<div className="actions"><GlassButton type="button" id="play">Play</GlassButton><GlassButton type="button" id="stop">Stop</GlassButton><label><input id="loop" type="checkbox" /> Loop</label><ToneDial /></div>
 <PlaybackProgress id="progress" max="1" value="0" aria-label="Playback progress" />
 <p id="status" role="status"></p>
 </GlassSurface></main>

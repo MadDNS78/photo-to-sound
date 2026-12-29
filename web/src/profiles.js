@@ -161,9 +161,9 @@ export function arrangeProfile(geometry, id, tuning, bank) {
   return { plan: scanPlan(points, tuning === 'dm7') };
 }
 
-export function renderProfile(arrangement, id, beat = true) {
+export function renderProfile(arrangement, id, beat = true, pattern = 'classic') {
   const preset = profiles[id];
   const sound = preset.pad ? addSpace(arrangement, preset)
-    : preset.mix(arrangement, beat);
+    : preset.mix(arrangement, beat, pattern);
   return { ...sound, plan: arrangement.plan };
 }

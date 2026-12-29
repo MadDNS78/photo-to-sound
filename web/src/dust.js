@@ -28,9 +28,9 @@ export function composeSampled(points, samples, bank, tuning, mood, lead) {
   return { pcm, plan, music };
 }
 
-export function mixDust({ plan, pcm }, enabled) {
+export function mixDust({ plan, pcm }, enabled, pattern = 'classic') {
   if (!enabled) return { channels: [pcm, pcm], hits: [] };
-  const { rhythm, hits } = rhythmTrack(plan, pcm.length);
+  const { rhythm, hits } = rhythmTrack(plan, pcm.length, pattern);
   const left = new Float32Array(pcm.length);
   const right = new Float32Array(pcm.length);
   const reflection = Math.round(.021 * SAMPLE_RATE);
