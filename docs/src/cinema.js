@@ -290,6 +290,19 @@ function playGrowl(output, note, time, length, level, grit, noise) {
   }
 }
 
+// A hum that never stops: two slightly detuned lows that beat slowly, with a trace of the octave for small speakers.
+function playHum(output, note, time, length, level) {
+  const start = frameAt(time), fade = .9;
+  const frames = Math.min(output.length - start, frameAt(length + fade));
+  const step = tau * midiToHz(note) / SAMPLE_RATE, drift = tau * .21 / SAMPLE_RATE;
+  for (let i = 0; i < frames; i++) {
+    const age = i / SAMPLE_RATE;
+    const low = Math.sin((step + drift) * i) + Math.sin((step - drift) * i);
+    const value = .5 * Math.tanh(1.3 * low) + .16 * Math.sin(2 * step * i + .4) + .07 * Math.sin(3 * step * i);
+    output[start + i] += level * value * smooth(age / fade) * smooth((length + fade - age) / fade);
+  }
+}
+
 // Rain, wind, distant thunder and a little sun. All of it follows the line, the energy and the light of the picture.
 function weather(plan, { frames, phrase, peak, storm, sun, seed, chordAt, section }) {
   const rand = random(seed ^ 0x3ad8025f), noise = () => 2 * rand() - 1;
@@ -301,19 +314,19 @@ function weather(plan, { frames, phrase, peak, storm, sun, seed, chordAt, sectio
     const time = i / SAMPLE_RATE;
     if (i % 512 === 0) {
       const event = plan.events[readingAt(plan, time / plan.duration).index];
-      // The wind climbs with the ridge. Rain thickens on hard edges and toward the peak.
-      gust += .02 * (1 - (event.y - high) / range - gust);
-      wet += .02 * (.45 + .3 * event.contrast + .25 * Math.exp(-(((time - summit) / 5) ** 2)) - wet);
+      // The wind climbs with the ridge. Rain stays even: a swelling veil would sound like surf.
+      gust += .008 * (1 - (event.y - high) / range - gust);
+      wet += .004 * (.55 + .2 * event.contrast - wet);
     }
     const edge = smooth(time / 2.2) * smooth((frames / SAMPLE_RATE - time) / 4.6);
     airL += .52 * (noise() - airL); airR += .52 * (noise() - airR);
     floorL += .13 * (airL - floorL); floorR += .13 * (airR - floorR);
-    const rain = (.1 + .15 * storm) * wet * edge;
+    const rain = (.045 + .075 * storm) * wet * edge;
     wind += .05 * (noise() - wind);
     const k = 1 - Math.exp(-tau * (150 + 520 * gust + 90 * Math.sin(time * .53)) / SAMPLE_RATE);
     wander += k * (wind - wander);
     band += .006 * (wander - band);
-    const blow = (.5 + 1.1 * storm) * (.35 + .65 * gust) * edge * (wander - band);
+    const blow = (.2 + .5 * storm) * (.35 + .65 * gust) * edge * (wander - band);
     const lean = .3 * Math.sin(time * .37);
     left[i] += rain * (airL - floorL) + blow * (1 - lean);
     right[i] += rain * (airR - floorR) + blow * (1 + lean);
@@ -851,6 +864,8 @@ export function arrangeCinema({ points, samples: line, origin = line, character 
     }
     // The bass waits for the second quarter, then follows the root.
     if (id === 'drift' && character?.weather) {
+      // The hum sits an octave below the line where a speaker can still move, at 41 Hz and up.
+      playHum(bass, chord.root - 12 >= 28 ? chord.root - 12 : chord.root, start, section, .34 * (.75 + .25 * rise));
       // A slow line instead of one held root: root, fifth, root, and a step up into the next chord.
       const fifth = chord.tones.includes((chord.root + 7) % 12) ? 7 : 12;
       for (const [at, length, jump, force] of [[0, 3.3, 0, 1], [3.5, 1.2, fifth, .74], [5, 1.8, 0, .92], [7, .8, 12, .6]]) {
@@ -991,7 +1006,7 @@ export function arrangeCinema({ points, samples: line, origin = line, character 
   if (sky) {
     // The weather is mostly dry. A share of it goes through the same hall, so it surrounds the instruments.
     const [farLeft, farRight] = hall(reduce(sky.left), reduce(sky.right), 3.6, 3200);
-    addHalf(sky.left, farLeft, .3); addHalf(sky.right, farRight, .3);
+    addHalf(sky.left, farLeft, .1); addHalf(sky.right, farRight, .1);
   }
   const airLeft = new Float32Array(frames), airRight = new Float32Array(frames);
   addHalf(airLeft, padLeft, 1); addHalf(airRight, padRight, 1);

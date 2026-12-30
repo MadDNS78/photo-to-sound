@@ -1,4 +1,4 @@
-const VERSION = 'soundscape-build-001-52c31538bfc4';
+const VERSION = 'soundscape-build-001-c3e9f31c160b';
 const PREFIX = 'soundscape:' + self.registration.scope + ':';
 const CACHE = PREFIX + VERSION;
 const shell = [

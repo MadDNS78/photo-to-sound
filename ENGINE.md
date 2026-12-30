@@ -196,6 +196,6 @@ Beat, Take, Key and the single dial are replaced by six knobs in a sheet that li
 
 ## Listen engine 7: Drift in the weather
 
-Drift trades its single held root for a slow bass line of root, fifth and octave. A sine carries each note and a driven, bowed saw above it adds the scratch that small speakers can still play. Pads step back to make room.
+Drift trades its single held root for a slow bass line of root, fifth and octave. A sine carries each note and a driven, bowed saw above it adds the scratch that small speakers can still play. Below it a steady hum on the root, 41 Hz and up, beats slowly and never stops. Pads step back to make room.
 
-A synthesized weather layer surrounds the instruments: rain with single close drops, wind that climbs with the ridge, distant thunder near the start and a stronger clap at the summit, and high chord tones as sun behind haze after the peak. Energy runs from mist and drizzle to storm, the brightness of the picture sets the sun. The layer stays when Beat is off. No recordings are used. Dust, Pulse and moments of earlier engines are unchanged.
+A synthesized weather layer surrounds the instruments: an even, mostly dry veil of rain with single close drops, a little wind that climbs with the ridge, distant thunder near the start and a stronger clap at the summit, and high chord tones as sun behind haze after the peak. Energy runs from mist and drizzle to storm, the brightness of the picture sets the sun. The layer stays when Beat is off. No recordings are used. Dust, Pulse and moments of earlier engines are unchanged.
