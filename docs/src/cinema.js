@@ -331,14 +331,14 @@ function weather(plan, { frames, phrase, peak, storm, sun, seed, chordAt, sectio
     left[i] += rain * (airL - floorL) + blow * (1 - lean);
     right[i] += rain * (airR - floorR) + blow * (1 + lean);
   }
-  // Single drops close to the ear.
-  const drops = Math.round(phrase * (5 + 20 * storm));
+  // A few single drops close to the ear. Many, or drops that chirp upward, would sound like a brook.
+  const drops = Math.round(phrase * (1.2 + 3.8 * storm));
   for (let n = 0; n < drops; n++) {
-    const start = frameAt(1 + rand() * (phrase + 1)), pitch = 1100 + 2900 * rand() ** 2, rate = 90 + 160 * rand();
-    const level = (.02 + .06 * rand() ** 3), pan = rand();
+    const start = frameAt(1 + rand() * (phrase + 1)), pitch = 1100 + 2900 * rand() ** 2, rate = 150 + 200 * rand();
+    const level = (.014 + .036 * rand() ** 3), pan = rand();
     for (let i = 0; i < 1800 && start + i < frames; i++) {
       const age = i / SAMPLE_RATE;
-      const value = level * Math.min(1, age / .0008) * Math.sin(tau * pitch * age * (1 + 1.6 * age)) * Math.exp(-rate * age);
+      const value = level * Math.min(1, age / .0008) * Math.sin(tau * pitch * age) * Math.exp(-rate * age);
       left[start + i] += value * (1 - pan); right[start + i] += value * pan;
     }
   }
