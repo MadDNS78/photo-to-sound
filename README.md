@@ -135,3 +135,7 @@ Engine 3 beats and the blended colour prints passed all 35 tests. Engine 2 rende
 Twenty test photographs were arranged with engine 4 and engine 5. The mean correlation of their loudness curves fell from .96 to .59 in Dust, .99 to .70 in Pulse and .93 to .51 in Drift. The single tempo per profile became 15, 18 and 14 tempos. The highest sample peak was .948 and RMS stayed between −18.7 and −15.8 dB (A minor, all profiles). 48 of 48 comparison renders of engines 2 to 4 matched the previous code bit for bit. These numbers measure difference, not musical quality.
 
 Dragging, saving, reopening, resetting by double tap, sideways scrubbing and dragging during playback were checked in headless Chromium with a mouse and with emulated touch. Physical phones, Safari and Firefox still need review.
+
+### Framing low lines
+
+The photograph is placed so that its line ends above the controls. A line in the lower part moves the photograph up and crops it at the top, and the picture scales down as long as it still fills the width. Only a line taller than the whole stage, mostly with the sound sheet open on a phone, makes the view follow the playhead. Checked in headless Chromium with a synthetic low line and the lake photograph at 393 × 852 and 1280 × 800.

@@ -56,6 +56,9 @@ function measureFrame() {
   const origin = canvas.getBoundingClientRect().top;
   frame = { panelTop: controls.getBoundingClientRect().top - origin,
     headingBottom: heading.getBoundingClientRect().bottom - origin };
+  // Nothing of the reading runs on behind the keys and knobs, and behind the title it only shimmers.
+  const mask = `linear-gradient(#0003 ${frame.headingBottom - 34}px, #000 ${frame.headingBottom + 6}px, #000 ${frame.panelTop - 12}px, transparent ${frame.panelTop + 12}px)`;
+  canvas.style.maskImage = canvas.style.webkitMaskImage = mask;
   draw();
 }
 
@@ -321,7 +324,9 @@ async function prepare() {
   document.body.dataset.profile = id;
   get('photo-title').textContent = preset.label;
   // Frame the measured line, so the photograph never jumps while its line is bent.
-  plan.highest = Math.min(...source.map(point => point.y));
+  plan.home = source.map(point => point.y);
+  plan.highest = Math.min(...plan.home);
+  plan.lowest = Math.max(...plan.home);
   plan.center = source.reduce((sum, point) => sum + point.y, 0) / source.length;
   if (plan.voices) {
     const notes = plan.voices.map(voice => voice.note);

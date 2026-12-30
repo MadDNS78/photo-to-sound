@@ -103,6 +103,17 @@ function drawEvents(ctx, sound, time, width, bottom, reduced, { ink, edge }) {
   ctx.restore();
 }
 
+// Height of the measured line around a moment, averaged over a breath so the view glides.
+function followed(plan, time) {
+  const { events, home } = plan;
+  let sum = 0, weight = 0;
+  for (let i = 0; i < events.length; i++) {
+    const near = 1 - ((events[i].time - time) / 1.7) ** 2;
+    if (near > 0) { sum += near * home[i]; weight += near; }
+  }
+  return weight ? sum / weight : home.at(-1);
+}
+
 export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduced) {
   const { panelTop, headingBottom } = frame;
   const plan = sound?.plan;
@@ -121,8 +132,17 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
   const active = plan && readingAt(plan, fraction * sound.playback.duration / plan.duration);
   const fixed = scroll && active && !reduced;
   // With reduced motion, expose the full width once. Only the signal traverses this print.
-  const fit = reduced ? width / photo.width :
+  let fit = reduced ? width / photo.width :
     Math.max(width / photo.width, height / photo.height) * (fixed ? 1.45 : 1);
+  // The window between the masthead and the controls. The line has to be seen inside it.
+  const framed = plan?.home && !fixed && !reduced;
+  const ceilingY = headingBottom + (frame.output ? 24 : 14), floorY = panelTop - (frame.output ? 40 : 30);
+  const reach = framed ? plan.lowest - plan.highest : 0;
+  if (reach * photo.height * fit > floorY - ceilingY) {
+    // Zoom out as far as the print still fills the width and the space above the controls.
+    const least = Math.max(width / photo.width, panelTop / photo.height);
+    fit = Math.min(fit, Math.max(least, (floorY - ceilingY) / (reach * photo.height)));
+  }
   const w = photo.width * fit, h = photo.height * fit;
   const first = plan?.first ?? 0, span = plan?.span ?? 1;
   // A wide landscape pans under the marker in portrait. Use the same transform for all layers.
@@ -135,8 +155,16 @@ export function plot(canvas, film, photo, sound, fraction, scroll, frame, reduce
   const target = Math.min(height * .45, panelTop * .62);
   const desired = target - (fixed ? active.y : middle) * h;
   const clearance = fixed || !plan ? 0 : clamp(headingBottom + 27 - plan.highest * h, 0, headroom);
-  const top = reduced ? clamp(desired, Math.min(0, panelTop - h), Math.max(0, panelTop - h))
+  let top = reduced ? clamp(desired, Math.min(0, panelTop - h), Math.max(0, panelTop - h))
     : clamp(Math.max(desired, clearance), height - h, headroom);
+  if (framed) {
+    const lowest = floorY - plan.lowest * h, highest = ceilingY - plan.highest * h;
+    // A low line crops the photograph at the top, even up behind the title. The view stands still.
+    // Only a line taller than the whole stage makes it follow the playhead.
+    const stands = lowest + plan.highest * h >= Math.min(ceilingY, 24);
+    top = stands ? Math.min(top, lowest)
+      : clamp((ceilingY + floorY) / 2 - followed(plan, active.time) * h, lowest, Math.max(lowest, Math.min(highest, Math.max(headroom, ceilingY - .5 * h))));
+  }
   ctx.clearRect(0, 0, width, height);
   const x = left + (active?.x ?? .5) * w;
   const y = top + (active?.y ?? .5) * h;
